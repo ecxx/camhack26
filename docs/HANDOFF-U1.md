@@ -1,4 +1,4 @@
-# Crossed Wings: Handoff to U1 (2026-11-28)
+# CrossedWings: Handoff to U1 (2026-11-28)
 
 This document tells the U1 developer (or the U1 agent) the state of the project and the next work. Read it before you start. It follows the language rules in `CLAUDE.md`. The U2 side has its own document: [HANDOFF-U2.md](HANDOFF-U2.md).
 
@@ -12,7 +12,7 @@ This document tells the U1 developer (or the U1 agent) the state of the project 
 | `npm test` | 389 tests pass |
 | `npm run e2e` (live database) | 31 checks pass |
 
-The rebrand to "Crossed Wings" is on `main` (branch `brand/crossed-wings`). It changed the product name and the UI text in most pages and components. If your branch started before the rebrand, merge `main` into it before you start §3.2 or §3.4.
+The rebrand to "CrossedWings" is on `main` (branch `brand/crossed-wings`). It changed the product name and the UI text in most pages and components. If your branch started before the rebrand, merge `main` into it before you start §3.2 or §3.4.
 
 ### 1.1 What U1 owns and where it is
 | Area | Files | Status |

@@ -47,7 +47,7 @@ export default function Onboarding() {
         </div>
         <div className="relative max-w-md text-center">
           <p className="font-display text-5xl leading-none font-bold">
-            Crossed <span className="text-coral">Wings</span>
+            Crossed<span className="text-coral">Wings</span>
           </p>
           <p className="mt-3 text-lg text-ink-soft">Messages at the speed of a pigeon. They’ll turn up late, out of order, or not at all.</p>
         </div>
@@ -59,7 +59,7 @@ export default function Onboarding() {
       <div className="relative mx-auto flex min-h-full w-full max-w-xl flex-col px-5 py-8 lg:max-w-lg lg:justify-center lg:px-10">
         <div className="mb-8 flex items-center justify-between lg:mb-10">
           <Link to="/" className="font-display text-xl font-bold lg:invisible">
-            Crossed <span className="text-coral">Wings</span>
+            Crossed<span className="text-coral">Wings</span>
           </Link>
           <ol className="flex items-center gap-2" aria-label="Progress">
             {STEPS.map((s, i) => (

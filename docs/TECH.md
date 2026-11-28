@@ -1,4 +1,4 @@
-# Crossed Wings – Tech Plan (24–36h, 2–4 devs)
+# CrossedWings – Tech Plan (24–36h, 2–4 devs)
 
 **Core idea:** each flight is a pure function of `(route, departsAt, pigeon, seed)`. The system computes the whole timeline once, when it creates the flight, and stores it. Clients only interpolate from timestamps. There is no simulation server and no cron job that moves pigeons.
 

@@ -101,7 +101,7 @@ function TrackerView({ f }: { f: MockFlight }) {
           <Pigeon size={36} skin="golden" personality="showoff" />
           <div className="leading-tight">
             <p className="font-display text-lg font-bold">
-              Crossed Wings <span className="italic text-coral">Airmail</span>
+              CrossedWings <span className="italic text-coral">Express</span>
             </p>
             <p className="text-[11px] font-bold tracking-widest text-ink/70 uppercase">Parcel tracking · arrives eventually</p>
           </div>
@@ -206,7 +206,7 @@ function TrackerView({ f }: { f: MockFlight }) {
           </Card>
           <Card tone="sun" className="p-4 text-sm">
             <p className="font-display font-semibold">The small print</p>
-            <p className="text-ink-soft">Crossed Wings Airmail accepts no responsibility for hawks, falconers, wind turbines, sudden drizzle, toddlers with a bag of chips, or the roof of York Minster.</p>
+            <p className="text-ink-soft">CrossedWings Express accepts no responsibility for hawks, falconers, wind turbines, sudden drizzle, toddlers with a bag of chips, or the roof of York Minster.</p>
           </Card>
         </aside>
       </main>

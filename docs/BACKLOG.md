@@ -1,4 +1,4 @@
-# Crossed Wings: Idea Backlog 🗃️
+# CrossedWings: Idea Backlog 🗃️
 
 These suggestions are not in the current scope. The team has not planned any of them. If there is time, or if one idea is a better fit, move it into [IDEA.md](IDEA.md).
 

@@ -1,6 +1,6 @@
-# Crossed Wings UI playground
+# CrossedWings UI playground
 
-This folder contains a design prototype of the Crossed Wings user interface. The prototype uses mock data only. It does not connect to Supabase, Open-Meteo or a tile server.
+This folder contains a design prototype of the CrossedWings user interface. The prototype uses mock data only. It does not connect to Supabase, Open-Meteo or a tile server.
 
 The playground is a separate Vite app. It uses the `node_modules` folder at the repo root. It does not import code from `src/`.
 

@@ -1,4 +1,4 @@
-# Crossed Wings: Interface Spec (U1 and U2)
+# CrossedWings: Interface Spec (U1 and U2)
 
 This document lets two developers build the app in parallel. It follows the language rules in `CLAUDE.md`.
 

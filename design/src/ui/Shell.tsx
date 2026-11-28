@@ -120,7 +120,7 @@ function Logo() {
     <Link to="/" className="flex items-center gap-1.5" title="Back to the design index">
       <Pigeon size={34} skin="classic" personality="showoff" />
       <span className="font-display text-xl font-bold tracking-tight whitespace-nowrap">
-        Crossed <span className="text-coral">Wings</span>
+        Crossed<span className="text-coral">Wings</span>
       </span>
     </Link>
   );

@@ -1,4 +1,4 @@
-# Crossed Wings: Browser test results (2026-11-28)
+# CrossedWings: Browser test results (2026-11-28)
 
 This document gives the results of the browser tests in [HANDOFF-TESTS.md](HANDOFF-TESTS.md). The tests ran on `b00d0fb` against the live database, in the `rehearsal` clock world.
 

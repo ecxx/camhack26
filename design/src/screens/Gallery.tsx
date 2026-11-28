@@ -36,7 +36,7 @@ export default function Gallery() {
           <div>
             <Chip tone="sun">UI playground · mock data only</Chip>
             <h1 className="mt-4 text-5xl leading-[0.95] font-bold md:text-7xl">
-              Crossed <span className="text-coral">Wings</span>
+              Crossed<span className="text-coral">Wings</span>
             </h1>
             <Squiggle className="mt-2 !w-48" />
             <p className="mt-4 max-w-md text-lg">

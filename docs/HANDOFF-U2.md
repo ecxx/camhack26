@@ -1,4 +1,4 @@
-# Crossed Wings: Handoff to U2 (2026-11-28)
+# CrossedWings: Handoff to U2 (2026-11-28)
 
 This document tells the U2 developer (or the U2 agent) the state of the project and the next work. Read it before you start. It follows the language rules in `CLAUDE.md`.
 

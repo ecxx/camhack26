@@ -1,4 +1,4 @@
-# Crossed Wings 🐦
+# CrossedWings 🐦
 
 > **Messaging at the speed of carrier pigeons.** Virtual pigeons fly the messages over real distances, in real weather. The messages do not always arrive in order. Sometimes they do not arrive at all.
 
@@ -8,7 +8,7 @@
 
 ## 1. The pitch
 
-Every messaging app is built to be instant. Crossed Wings is slow on purpose. A pigeon that you own and look after carries each message. The pigeon flies the real distance to your friend at real pigeon speed. Real wind pushes the pigeon off course. On the way, the pigeon can meet hawks, wind turbines and the occasional Greggs.
+Every messaging app is built to be instant. CrossedWings is slow on purpose. A pigeon that you own and look after carries each message. The pigeon flies the real distance to your friend at real pigeon speed. Real wind pushes the pigeon off course. On the way, the pigeon can meet hawks, wind turbines and the occasional Greggs.
 
 Pigeons take different routes and fly at different speeds. Because of this, **conversations get out of sync**. A reply can arrive before the question. In a group chat, each person reads a different conversation.
 
@@ -112,7 +112,7 @@ Random events that cause delays, detours or lost messages:
 |---|---|
 | **Out of Sync, not only slow.** Slowness alone fits the theme only in part. | The main features are out-of-order delivery, group desync, and delayed receipts and typing. |
 | **Demo time.** Nobody waits 6 hours in a 3-minute pitch. | A **shared time-warp slider** makes the clock faster for all users at the same time. The team also sends messages **the night before**, so they arrive live on stage. |
-| **Prior art.** *Slowly* is a pen-pal app that already delivers letters based on distance. | The app is different because of **pigeon care + chaos + out-of-sync mechanics**. Slowly is calm and wholesome. Crossed Wings is chaotic and funny. |
+| **Prior art.** *Slowly* is a pen-pal app that already delivers letters based on distance. | The app is different because of **pigeon care + chaos + out-of-sync mechanics**. Slowly is calm and wholesome. CrossedWings is chaotic and funny. |
 
 ---
 
@@ -153,7 +153,7 @@ For hour estimates and the order to cut features, see [TECH.md §11](TECH.md).
 ---
 
 ## 7. Open questions
-- ~~Name~~ **Decided (2026-11-28):** the name of the product is "Crossed Wings". The other names on the list were PigeonPost (the draft title), Coo-rier, Squawk and Flock.
+- ~~Name~~ **Decided (2026-11-28):** the name of the product is "CrossedWings". The other names on the list were PigeonPost (the draft title), Coo-rier, Squawk and Flock.
 - How long does a pigeon wait to be read before it stops? (Proposed: 2 hours of in-game time.)
 - How severe is the penalty for pigeon neglect? A penalty that is a nuisance is acceptable for a joke, but it must not stop the demo.
 - Do we use the real locations of users (this needs permission), or do users pick a home loft on a map?
