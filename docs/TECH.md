@@ -234,14 +234,25 @@ Compute `bearing` for each path segment, because it changes along a great circle
 
 | Event | Base prob / bucket | Effect | Modifiers |
 |---|---|---|---|
-| Distracted by a Greggs | 6% | stall 20–90 min | lazy ×2 |
-| Toddler with bread | 4% | stall 10–30 min, -3% speed after | |
-| Wind turbine dodge | 3% | detour: stall worth +5 km of flight | |
-| Hawk / falconer | 2% | **lost** (4%), else scared detour: stall worth +20–60 km | gov_drone halves, fussy ×0.3 |
-| Rival corporate pigeons | 3% | race: lose → delay, win → bonus | showoff ×3 |
+| Distracted by a Greggs | 4.5% | stall 20–90 min | lazy ×2 (stall group) |
+| Toddler with bread | 3% | stall 10–30 min, -3% speed after | stall group |
+| Wetherspoons beer garden | 2.5% | stall 30–120 min | stall group |
+| Wind turbine dodge | 1.5% | detour: stall worth +5 km of flight | |
+| Hawk / falconer | 1.5% | **lost** (4%), else scared detour: stall worth +20–60 km | gov_drone halves, fussy ×0.3 |
+| Rival corporate pigeons | 2% | race: lose → delay, win → bonus | showoff ×3 |
+| Flew into a tree | 1% | stall 5–15 min | |
+| Roundabout (Swindon joke) | 1% | detour: stall worth +8–25 km | |
+| Hitched a ride on a 747 | 0.5% | hop of 40–150 km at 800 km/h, at most 70% of the remaining distance | |
+| Dropped part of the scroll | 0.48% | stall 5–15 min, damage +0.1–0.25 | deliveries only |
+| Married and retired | 0.02% | **retired** (the flight ends like a loss) | deliveries with `canMarry` only |
 | Rain / storm | weather-driven | speed ×0.6 or grounded 1h | fussy: speed ×0.4, grounded from 4 mm/h |
-| Wrong turn | 0% | detour: stall worth +10–30 km | disorganised 5% |
+| Wrong turn | 0% | detour: stall worth +10–30 km | disorganised 5% (not in the fixed totals) |
 | Power line rest | 4% | +10% speed after | needs battery_pack (stretch) |
+
+The base probabilities have fixed totals. More kinds of event do not give more events:
+- The stall group (Greggs, toddler, Wetherspoons) sums to 10%. `stallMult` multiplies this group.
+- The other events sum to 8%.
+- The new events (Wetherspoons to marriage) use their own RNG stream, `events-more`. Thus they do not change the draws of the first five events.
 
 Each event does one of three actions:
 - It adds timeline entries (`kmPerMs: 0, state: 'stalled'`).
@@ -251,10 +262,19 @@ Each event does one of three actions:
 More rules:
 - **Detours never change the path.** A detour is a stall with a duration of `extra_km / speed`. This keeps the distance along the path consistent.
 - **There is no global loss cap.** A cap makes a flight depend on other flights. Tune the hawk probability instead.
-  - Each bucket is 15 km. A hawk event has a probability of 2% in each bucket, and 4% of hawk events cause a loss (`HAWK_LOSS` in `timeline.ts`).
-  - The measured loss rate is approximately 1% for a 200 km flight and 2.6% for a 470 km flight (`events.test.ts`).
+  - Each bucket is 15 km. A hawk event has a probability of 1.5% in each bucket, and 4% of hawk events cause a loss (`HAWK_LOSS` in `timeline.ts`).
+  - The measured hawk loss rate is approximately 1% for a 210 km flight and 2.2% for a 470 km flight (`events.test.ts`).
+  - The marriage adds 0.02% in each bucket. The hawk loss and the marriage together have the loss rate of the old hawk table (2% × 4%).
 - **Interceptors and return flights also roll events.** This gives the best drama.
 - **The system does not delete lost pigeons.** The client of the sender gives each lost pigeon a slow return flight (2× duration, label "limping home").
+- **A married pigeon retires.** The rules are:
+  1. Only a delivery can end in a marriage, and only when the planner gets `canMarry: true`.
+  2. The send flow sets `canMarry` only when the loft keeps 2 or more pigeons after the marriage (`MARRIAGE_MIN_PIGEONS` = 3).
+  3. The flight ends with `outcome = 'lost'` and a last timeline entry with the event `married`. `isMarried(flight)` tests this.
+  4. The pigeon gets the status `retired` at `arrives_at`. It gets no return flight. The system does not delete the row.
+  5. The receipt of the sender changes to `married` at `arrives_at`.
+  6. The egg sweeper lays one egg for the loft (`milestone = MARRIAGE_EGG_MILESTONE`). The chick replaces the retired pigeon.
+  7. If an interceptor catches the pigeon before the marriage, the marriage did not occur. The pigeon limps home as usual.
 
 Personality is a modifier object:
 - `lazy {speed: 0.9, stallMult: 2}`
@@ -267,7 +287,7 @@ Personality is a modifier object:
 The default values are `rainSpeed: 0.6`, `stormMm: 8`, `hawkMult: 1` and `wrongTurnP: 0`. A fussy pigeon stops for 1 h when the rain is 4 mm/h or more. Below 8 mm/h, the label is "☔ Refused to fly in this rain". A wrong turn uses the RNG stream `wrongturn`, so it does not move the other events of a seed.
 
 **Determinism:**
-- Use separate RNG sub-streams (`events`, `scenic`, `smudge`, `wrongturn`; a cyrb128 hash that feeds mulberry32). Then a fallback code path cannot shift later draws.
+- Use separate RNG sub-streams (`events`, `events-more`, `scenic`, `smudge`, `wrongturn`; a cyrb128 hash that feeds mulberry32). Then a fallback code path cannot shift later draws.
 - Store each discrete outcome on the flight. Never derive it again on another client, because `Math.sin`/`cos` are not bit-identical across browsers.
 
 ---

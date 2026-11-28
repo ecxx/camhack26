@@ -37,7 +37,13 @@ export type EventKind =
   | 'limping'
   | 'jetlag'
   | 'chase'
-  | 'caught';
+  | 'caught'
+  | 'spoons'
+  | 'tree'
+  | 'roundabout'
+  | 'plane'
+  | 'dropped'
+  | 'married';
 
 export interface EventInput {
   kind: EventKind;
@@ -120,6 +126,23 @@ export function eventText(e: EventInput): EventText {
       return { label: 'Chasing at full flap (×1.25)', icon: 'siren' };
     case 'caught':
       return { label: e.who ? `Caught ${e.who}` : 'Caught them', icon: 'target', bubble: 'Gotcha' };
+    case 'spoons':
+      return { label: `Stopped at a Wetherspoons beer garden${at}`, icon: 'sunglasses', bubble: 'Pint', why: `at a Wetherspoons beer garden${at}` };
+    case 'tree':
+      return { label: `Flew into a tree${near}. Shook it off.`, icon: 'bandage', bubble: 'Bonk', why: `after flying into a tree${near}` };
+    case 'roundabout':
+      return {
+        label: `Took a wrong turn at a roundabout${at}. Practice for Swindon.`,
+        icon: 'spiral',
+        bubble: 'Dizzy',
+        why: `to find the way off a roundabout${at}`,
+      };
+    case 'plane':
+      return { label: `Hitched a ride on a 747${near}`, icon: 'send', bubble: 'Whoosh' };
+    case 'dropped':
+      return { label: `Dropped part of the scroll${near}. Some words are gone.`, icon: 'question', bubble: 'Oops', why: `to look for a bit of the scroll${near}` };
+    case 'married':
+      return { label: `Met someone special${near}. Married, retired, not coming back.`, icon: 'heart', bubble: 'Love' };
   }
 }
 
@@ -151,10 +174,10 @@ export const weightFromMult = (mult: number) => weightOf(Math.round(40 + ((1 - m
 export interface PigeonNoteInput {
   name: string;
   personality: Personality;
-  status: 'home' | 'outbound' | 'waiting' | 'returning' | 'limping';
+  status: 'home' | 'outbound' | 'waiting' | 'returning' | 'limping' | 'retired';
   /** The person the pigeon is flying to, waiting at, or coming back from. */
   person?: string;
-  /** Nearest town where a delivery was lost. */
+  /** Nearest town where a delivery was lost (or where the pigeon married). */
   lostOver?: string;
   jetlag?: boolean;
 }
@@ -189,6 +212,8 @@ export function pigeonNote(p: PigeonNoteInput): string {
       return p.jetlag ? `Coming back from ${who}. Jet-lagged, so taking it slowly.` : `Coming back from ${who}. No word yet on whether they read it.`;
     case 'limping':
       return `Had a run-in with a hawk${p.lostOver ? ` over ${p.lostOver}` : ''}. ${p.name} is fine. The message is not.`;
+    case 'retired':
+      return `Met someone special${p.lostOver ? ` near ${p.lostOver}` : ''} and retired. Sends love, and an egg.`;
   }
 }
 
@@ -225,6 +250,13 @@ export const lostCard = (person: string, town: string, pigeon: string): CardText
   text: `Your message to ${person} was lost over ${town}.`,
   sub: `${pigeon} had a run-in with a hawk. ${pigeon} is fine, and on the way home.`,
   action: `Follow ${pigeon}`,
+});
+
+export const marriedCard = (person: string, town: string, pigeon: string): CardText => ({
+  icon: 'heart',
+  text: `Your message to ${person} was lost over ${town}.`,
+  sub: `${pigeon} met someone special, got married and retired. An egg is on its way to your loft.`,
+  action: 'See the loft',
 });
 
 export const jetlagReturnCard = (pigeon: string, fromTown: string, person: string, zones: number): CardText => ({
@@ -281,6 +313,7 @@ export const breadcrumbsToast = () => ({ title: 'Crumbs are out', body: 'A wild 
 
 export const loftTitle = (userName: string) => `${userName}’s loft`;
 export const eggLine = (parent: string, deliveries: number) => `${parent} laid it after ${deliveries} deliveries. Expect a chip off the old block.`;
+export const marriageEggLine = (parent: string) => `${parent} sent it home from the honeymoon. A new pigeon for the loft.`;
 export const ledgerLine = {
   homeFrom: (pigeon: string, town: string) => `${pigeon} got back from ${town}`,
   delivered: (pigeon: string, person: string) => `${pigeon} delivered to ${person}`,

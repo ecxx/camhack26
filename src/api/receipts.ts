@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { now, realNow, useClock } from '../clock';
-import { kmAt, type Flight } from '../engine';
+import { isMarried, kmAt, type Flight } from '../engine';
 import {
   ContractError,
   flightRecFromRow,
@@ -59,6 +59,7 @@ export interface ReturnDecision {
  * has no return (kinds `return` and `wild`).
  * - intercept (chaser): returns when it lands; a lost chaser limps home from the loss point.
  * - delivery caught by `interceptChild` (caughtAt set): returns from the catch point at caughtAt.
+ * - delivery married (event 'married', not caught): no return, the pigeon retired.
  * - delivery lost: returns at arrivesAt from the loss point.
  * - delivery landed: departs at min(readAt, arrivesAt + RETURN_WAIT_MS); no read = the timeout.
  */
@@ -89,6 +90,8 @@ export function returnTiming(input: {
     const fromKm = interceptChild.catchKm ?? kmAt(parent, caughtAt, caughtAt).km;
     return { reason: 'caught', dueAt: caughtAt, departsAt: toVirtualMs(caughtAt), fromKm, limping: true };
   }
+  // A married pigeon retires: it never flies home (TECH 7).
+  if (isMarried(parent)) return null;
   if (parent.outcome === 'lost') {
     const km = kmAt(parent, parent.arrivesAt).km;
     return { reason: 'lost', dueAt: parent.arrivesAt, departsAt: toVirtualMs(parent.arrivesAt), fromKm: km, limping: true };

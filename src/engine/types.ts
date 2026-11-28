@@ -21,7 +21,13 @@ export type EventKind =
   | 'rain'
   | 'storm'
   | 'lost'
-  | 'wrongturn';
+  | 'wrongturn'
+  | 'spoons'
+  | 'tree'
+  | 'roundabout'
+  | 'plane'
+  | 'dropped'
+  | 'married';
 
 export interface Segment {
   durMs: number;

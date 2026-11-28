@@ -9,6 +9,7 @@ import {
   effectiveEnd,
   haversineKm,
   indexPath,
+  isMarried,
   jetlagUntil,
   offsetHoursBetween,
   makeRng,
@@ -99,6 +100,7 @@ export async function planFlightImpl(
     departsAt: input.departsAt,
     chars: input.chars,
     jetLagged: input.jetLagged,
+    canMarry: input.canMarry,
     towns: TOWNS,
   };
   // First pass only yields the path (its scenic roll has its own RNG stream, so it is stable).
@@ -233,7 +235,10 @@ export function derivePigeonStatusImpl(
     if (!latest || f.departsAt >= latest.departsAt) latest = f;
   }
   if (!latest) return 'home';
-  const running = nowMs < pigeonEnd(latest, flights);
+  const end = pigeonEnd(latest, flights);
+  const running = nowMs < end;
+  // Married and retired: the flight ended at the marriage, not at an interceptor (TECH 7).
+  if (latest.kind === 'delivery' && isMarried(latest) && !running && end >= latest.arrivesAt) return 'retired';
   switch (latest.kind) {
     case 'return':
       return running ? 'returning' : 'home';

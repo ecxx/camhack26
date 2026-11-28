@@ -172,7 +172,8 @@ Serves TECH.md section 2.4 (status), section 3 and section 8.6.
 | `getPigeons(ids)` and `usePigeonsByIds(ids)` | Return the `pigeons` rows for the ids, of all owners. Unknown ids are not in the result. | the map (names of the pigeons in `useMyFlights()`) | `network` |
 | `createStarterFlock()` | Inserts 2 starter pigeons. Does not insert a pigeon if the user has pigeons. RLS allows at most 4 for each owner. | `signUpAnonymous` | `forbidden` over the cap |
 | `usePigeonStatuses()` | Returns my pigeons with a derived `PigeonStatus` and the id of the flight that sets the status. | pigeon picker, compose | none |
-| `derivePigeonStatus(pigeonId, flights, nowMs)` | Pure. Returns `home`, `outbound`, `waiting`, `returning` or `incoming`. | `usePigeonStatuses` | none |
+| `derivePigeonStatus(pigeonId, flights, nowMs)` | Pure. Returns `home`, `outbound`, `waiting`, `returning`, `incoming` or `retired`. | `usePigeonStatuses` | none |
+| `marriedPigeonIds(flights)` and `marriageSlots(pigeonIds, flights)` | Pure. Give the pigeons that married on a delivery, and the number of deliveries of one send that can end in a marriage. | `sendMessage`, `retryDeliveries` | none |
 | `feedPigeon(pigeonId)` | Sets `fed_at` to `now()`. Inserts a `seed_spend` row of kind `feed`. | pigeon page | `invalid` if the balance is too low |
 | `renamePigeon(pigeonId, name)` | Updates `name`. The owner can update only `name`, `fed_at` and `skin`. | pigeon page | `forbidden` |
 
@@ -181,6 +182,7 @@ Rules for `derivePigeonStatus` (owner U1):
 - A `delivery` or `intercept` in progress gives `outbound`.
 - A `delivery` that landed with no `return` gives `waiting`.
 - A `delivery` that was lost with no `return` also gives `waiting`.
+- A `delivery` that ended in a marriage (`isMarried`) gives `retired` from `arrivesAt`. This status does not change. If an interceptor caught the delivery first, the marriage did not occur.
 - A `return` in progress gives `returning`.
 - A `wild` flight in progress gives `incoming`.
 - Other cases give `home`.
@@ -242,7 +244,14 @@ Rules for the swap, for U2:
 
 If the insert gives `23505`, `storeSwaps` ignores it. A swap error never fails a send or an unsend. `storeSwaps` writes the error to the console and shows no toast.
 
-Input of `planFlight`: `{ id, pigeon: PigeonSpec, origin, dest, departsAt, chars, jetLagged? }`. The caller builds `PigeonSpec` with `pigeonSpecFromRow`.
+Input of `planFlight`: `{ id, pigeon: PigeonSpec, origin, dest, departsAt, chars, jetLagged?, canMarry? }`. The caller builds `PigeonSpec` with `pigeonSpecFromRow`.
+
+Rules for `canMarry` (TECH.md section 7):
+1. The default is `false`. Then the pigeon cannot marry on the flight.
+2. The send flow gets the number of marriage slots from `marriageSlots`. A slot is a pigeon above `MARRIAGE_MIN_PIGEONS - 1` (3 - 1 = 2) pigeons that are not retired.
+3. If there are no slots, the send flow sets `canMarry` to `false`.
+4. If a group send gives more marriages than slots, the send flow plans the extra deliveries again with `canMarry: false`. It keeps the flight ids.
+5. If the read of the slots fails, the send flow uses 0 slots. The send does not fail.
 
 `planReturnFlight` and `planInterceptFlight` also accept the optional `jetLagged?` (same meaning). The caller calls `isPigeonJetLagged` for the pigeon and passes the result. A jet-lagged flight has 0.7 times the speed and twice the stall rate. The flows get the value from `pigeonJetLagged(pigeonId, departsAt, known)` in `src/api/jetlag.ts`. This helper loads the latest delivered deliveries of the pigeon and the `tz` of their users. A failed request gives `false`.
 
@@ -345,7 +354,8 @@ Serves TECH.md section 8.8.
 - Show `ViewerMessage.body`. Do not show `message.body`.
 - For a received message, `body` is `smudge(message.body, flight.damage, flight.seed)`. The flight is my delivery flight.
 - `ViewerMessage.rain` is a `RainDamage` if the rain changed the text. Otherwise, it is `null`.
-- `RainDamage` has the damaged `body`, the `damage` and the first rain `label` of the timeline.
+- `RainDamage` has the damaged `body`, the `damage`, the first rain `label` of the timeline and `dropped`.
+- `dropped` is `true` when the pigeon dropped part of the scroll (event `dropped`). Copy: *"arrived with bits missing"*.
 - For a sent message, `body` is `message.body` and `rain` is `null`.
 - The sender sees the damaged copy of each member in `receipts[member].rain`. This field is set only when the state is `seen` or `delivered`. Copy: *"Your message arrived a bit soggy 💧"*.
 - Each member has a different flight. Thus, each member gets a different copy.
@@ -371,14 +381,17 @@ States of `Receipt.state`:
 | `seen` | The return landed and `read_at <= return.departsAt`. |
 | `delivered` | The return landed and the message was not read in time. |
 | `lost` | The delivery was lost. The pigeon limped home. |
+| `married` | The pigeon married on the way and retired. There is no return flight. |
 | `intercepted` | An interceptor caught the delivery. |
 
 The sender must not learn the result before the return lands. `deriveReceipt` returns `in_flight` until `returnFlight.arrivesAt <= nowMs`.
 
+A married delivery has no return. Thus `deriveReceipt` returns `married` from `delivery.arrivesAt` (the time of the marriage). If an interceptor caught the delivery first, the normal rules apply.
+
 A return flight is due in these cases:
 1. The recipient read the message. The recipient client creates the return.
 2. Nobody read it and `now() > arrivesAt + RETURN_WAIT_MS`. The sender client creates the return.
-3. The delivery was lost. The sender client creates the return.
+3. The delivery was lost. The sender client creates the return. A married delivery has no return.
 4. An interceptor caught the target. The sender client creates a return for the target and one for the chaser.
 
 ## 9. Interception (owner U2 for the steps, owner U1 for the planning)
@@ -433,7 +446,7 @@ The balance is derived. It is the sum of `ceil(distance_km / 10)` over my landed
 
 Serves TECH.md section 8.6. The code is in `src/api/lures.ts` and `src/api/eggs.ts`. The contract re-exports it.
 
-New row types: `LureRow` and `EggRow`. New constants: `EGG_MILESTONE_DELIVERIES` (5) and `EGG_HATCH_MS` (4 h).
+New row types: `LureRow` and `EggRow`. New constants: `EGG_MILESTONE_DELIVERIES` (5), `EGG_HATCH_MS` (4 h), `MARRIAGE_MIN_PIGEONS` (3) and `MARRIAGE_EGG_MILESTONE` (1000).
 
 | Function | Description | Called by | Errors |
 |---|---|---|---|
@@ -446,6 +459,7 @@ New row types: `LureRow` and `EggRow`. New constants: `EGG_MILESTONE_DELIVERIES`
 | `useEggs()` | Returns my eggs. The egg with the first `hatch_at` is first. Live (Realtime `INSERT` on `eggs`). | `/loft`, `useEggSweeper` | `network` |
 | `deliveryCounts(recs, pigeonIds, nowMs)` | Pure. Counts the delivered `delivery` flights of each pigeon. | `/loft`, `useEggSweeper` | none |
 | `eggsToLay(pigeons, counts, eggs)` | Pure. Gives the eggs to lay now. | `useEggSweeper` | none |
+| `marriageEggsToLay(pigeons, flights, eggs, nowMs)` | Pure. Gives the marriage eggs to lay now. | `useEggSweeper` | none |
 | `eggInsert`, `chickName`, `chickInsert`, `unhatchedEggs` | Pure. Give the `eggs` row, the name of the chick, the `pigeons` row of the chick, and the eggs that have no chick. | `useEggSweeper`, `/loft` | none |
 | `useEggSweeper(opts?)` | Lays the eggs and hatches the chicks. Calls `onHatched`. | `Shell` | logs errors, does not throw |
 
@@ -459,9 +473,10 @@ Rules for breadcrumbs:
 Rules for eggs:
 1. A delivery counts if its end (`flightEndInfo`) is `delivered` and is not after `now()`. A delivery that an interceptor caught does not count.
 2. The milestone is `floor(count / EGG_MILESTONE_DELIVERIES)`. The sweeper lays an egg for this milestone only. It does not lay an egg for an earlier milestone.
-3. The sweeper does not lay an egg if the pigeon has an egg with this milestone or a higher milestone.
+3. The sweeper does not lay an egg if the pigeon has an egg with this milestone or a higher milestone. A marriage egg does not count for this rule.
 4. `hatch_at` is `laid_at + EGG_HATCH_MS`.
-5. At `hatch_at`, the sweeper inserts the chick: `source = 'egg'`, `egg_id`, `parent_id`, `personality = hatchPersonality(egg id, parent personality)`, the name "<parent> Jr." and `fed_at = hatch_at`.
+5. A pigeon that married on a delivery sends one egg home. The sweeper lays it at the marriage time or later, with `milestone = MARRIAGE_EGG_MILESTONE`. A delivery that an interceptor caught first does not give this egg.
+6. At `hatch_at`, the sweeper inserts the chick: `source = 'egg'`, `egg_id`, `parent_id`, `personality = hatchPersonality(egg id, parent personality)`, the name "<parent> Jr." and `fed_at = hatch_at`.
 
 Rules for the two sweepers:
 - Mount them one time, in `Shell`.

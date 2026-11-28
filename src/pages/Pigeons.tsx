@@ -26,7 +26,7 @@ import { LureCard } from '../components/loft/LureCard';
 import { PigeonCard, type CardStatus } from '../components/loft/PigeonCard';
 import { breadcrumbsToast, fedToast, loftTitle, pigeonNote } from '../copy/templates';
 import towns from '../../fixtures/towns.json';
-import { hungry, nearestTown, type Town } from '../engine';
+import { hungry, nearestTown, positionAt, type Town } from '../engine';
 import Icon from '../ui/Icon';
 import { useToast } from '../ui/Shell';
 import { Button, Card, SectionTitle, Squiggle } from '../ui/kit';
@@ -90,7 +90,13 @@ export default function Pigeons() {
         const personId = other?.meta.toUser && other.meta.toUser !== session.userId ? other.meta.toUser : other?.meta.fromUser;
         const person = personId ? usersById.get(personId)?.username : undefined;
         const lostPoint = parent?.flight.path[parent.flight.path.length - 1];
-        const lostOver = lost && lostPoint ? nearestTown(townList, lostPoint, 80)?.town.name : undefined;
+        // A retired pigeon married at the end of its last delivery (rec).
+        const wedding = item.status === 'retired' && rec ? positionAt(rec.flight, rec.flight.arrivesAt) : null;
+        const lostOver = wedding
+          ? nearestTown(townList, [wedding.lng, wedding.lat], 80)?.town.name
+          : lost && lostPoint
+            ? nearestTown(townList, lostPoint, 80)?.town.name
+            : undefined;
         const note = pigeonNote({
           name: pigeon.name,
           personality: pigeon.personality,
@@ -101,7 +107,9 @@ export default function Pigeons() {
         });
         const deliveries = counts.get(pigeon.id) ?? 0;
         return { item, status, jetlag, note, deliveries, hunger: hungry(t, pigeon.fed_at) };
-      }),
+      })
+      // Retired pigeons go to the end of the flock.
+      .sort((a, b) => Number(a.status === 'retired') - Number(b.status === 'retired')),
     [pigeons.data, recById, flights.data, tzByUser, usersById, session.userId, t, counts],
   );
 
@@ -181,7 +189,7 @@ export default function Pigeons() {
                 deliveries={deliveries}
                 note={note}
                 busy={busyId === item.pigeon.id}
-                canFeed={seeds >= FEED_COST_SEEDS}
+                canFeed={status !== 'retired' && seeds >= FEED_COST_SEEDS}
                 onFeed={() =>
                   void run(item.pigeon.id, () => feedPigeon(item.pigeon.id), () =>
                     push({ icon: <Icon name="grain" size={26} />, ...fedToast(item.pigeon.name, FEED_COST_SEEDS), tone: 'sun' }),

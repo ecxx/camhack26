@@ -8,7 +8,7 @@ import { useMemo, useRef } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import towns from '../../fixtures/towns.json';
 import { now, useNow } from '../clock';
-import type { Town } from '../engine';
+import { isMarried, type Town } from '../engine';
 import {
   ContractError,
   flightFromRow,
@@ -33,7 +33,7 @@ import { notifyConversationsChanged, useConversation } from './conversations';
 import { buildInterceptTeasers, buildViewerMessages, type InterceptTeaser } from './derive';
 import { createFlights, onFlightInsert, useConversationFlights } from './flights';
 import { pigeonJetLagged } from './jetlag';
-import { pigeonStatuses } from './pigeons';
+import { marriageSlots, pigeonStatuses } from './pigeons';
 import { storeSwaps, useSwaps } from './swaps';
 import { requireClient, requireUserId, toContractError, uniqueChannelName, unwrap, useLive, useSessionState } from './internal';
 
@@ -121,6 +121,24 @@ async function checkHomePigeons(
   return new Map(recipients.map((r) => [r, byId.get(pigeonByRecipient[r])!]));
 }
 
+/**
+ * How many deliveries of this send can end in a marriage (see marriageSlots). Never throws: a failed
+ * read gives 0, so the send never fails because of it and no pigeon marries.
+ */
+async function loadMarriageSlots(client: SupabaseClient, me: string): Promise<number> {
+  try {
+    const pigeonRes = await client.from('pigeons').select('id').eq('owner_id', me);
+    const ids = ((unwrap(pigeonRes, 'load my pigeons') as { id: string }[] | null) ?? []).map((p) => p.id);
+    if (ids.length === 0) return 0;
+    const flightRes = await client.from('flights').select('*').in('pigeon_id', ids);
+    const flights = ((unwrap(flightRes, 'load my pigeon flights') as FlightRow[] | null) ?? []).map(flightFromRow);
+    return marriageSlots(ids, flights);
+  } catch (e) {
+    console.warn('marriage check failed; no pigeon can marry on this send', e);
+    return 0;
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Deliveries (steps 3 and 4 of §8.1)
 // ---------------------------------------------------------------------------------------------
@@ -131,32 +149,40 @@ async function planAndInsertDeliveries(
   recipients: readonly string[],
   pigeons: ReadonlyMap<string, PigeonRow>,
   users: ReadonlyMap<string, UserRow>,
+  slots: number,
 ): Promise<FlightRec[]> {
   const departsAt = toVirtualMs(now());
   const chars = charLength(message.body);
-  const items = await Promise.all(
-    recipients.map(async (to) => {
-      const dest = users.get(to);
-      if (!dest) throw new ContractError('invalid', `recipient ${to} has no profile`);
-      const pigeon = pigeons.get(to)!;
-      // Never rejects: a failed jet lag check gives false (TECH 8.10).
-      const jetLagged = await pigeonJetLagged(pigeon.id, departsAt);
-      // The flight id is set before planning: the engine uses it as the default seed.
-      const flight = await planFlight({
-        id: newId(),
-        pigeon: pigeonSpecFromRow(pigeon),
-        origin: [me.home_lng, me.home_lat],
-        dest: [dest.home_lng, dest.home_lat],
-        departsAt,
-        chars,
-        jetLagged,
-      });
-      return {
-        flight: { ...flight, kind: 'delivery' as const },
-        extra: { conversationId: message.conversation_id, messageId: message.id, fromUser: me.id, toUser: to },
-      };
-    }),
-  );
+  const plan = async (to: string, id: string, canMarry: boolean) => {
+    const dest = users.get(to);
+    if (!dest) throw new ContractError('invalid', `recipient ${to} has no profile`);
+    const pigeon = pigeons.get(to)!;
+    // Never rejects: a failed jet lag check gives false (TECH 8.10).
+    const jetLagged = await pigeonJetLagged(pigeon.id, departsAt);
+    // The flight id is set before planning: the engine uses it as the default seed.
+    const flight = await planFlight({
+      id,
+      pigeon: pigeonSpecFromRow(pigeon),
+      origin: [me.home_lng, me.home_lat],
+      dest: [dest.home_lng, dest.home_lat],
+      departsAt,
+      chars,
+      jetLagged,
+      canMarry,
+    });
+    return {
+      flight: { ...flight, kind: 'delivery' as const },
+      extra: { conversationId: message.conversation_id, messageId: message.id, fromUser: me.id, toUser: to },
+    };
+  };
+  const items = await Promise.all(recipients.map((to) => plan(to, newId(), slots > 0)));
+  // A group send can marry more pigeons than the loft can spare: plan the extra ones again without marriage.
+  let married = 0;
+  for (let i = 0; i < items.length; i++) {
+    if (!isMarried(items[i].flight)) continue;
+    married += 1;
+    if (married > slots) items[i] = await plan(recipients[i], items[i].flight.id, false);
+  }
   const created = await createFlights(items);
   // A swap error never fails the send: storeSwaps logs it and returns (TECH 8.9).
   await storeSwaps(created);
@@ -204,7 +230,7 @@ export async function sendMessage(input: SendMessageInput): Promise<SendMessageR
   notifyConversationsChanged();
 
   try {
-    const flights = await planAndInsertDeliveries(message, me, recipients, pigeons, users);
+    const flights = await planAndInsertDeliveries(message, me, recipients, pigeons, users, await loadMarriageSlots(client, meId));
     return { message, flights };
   } catch (e) {
     throw withMessageId(e, message.id, 'send flights');
@@ -242,7 +268,7 @@ export async function retryDeliveries(
   ]);
   const me = users.get(meId);
   if (!me) throw new ContractError('not_signed_in', 'finish onboarding first (no profile)');
-  const created = await planAndInsertDeliveries(message, me, missing, pigeons, users);
+  const created = await planAndInsertDeliveries(message, me, missing, pigeons, users, await loadMarriageSlots(client, meId));
   return [...existing, ...created];
 }
 

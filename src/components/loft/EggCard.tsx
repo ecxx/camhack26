@@ -1,5 +1,5 @@
-import { EGG_HATCH_MS, type EggRow, type PigeonRow } from '../../api/contract';
-import { eggLine } from '../../copy/templates';
+import { EGG_HATCH_MS, MARRIAGE_EGG_MILESTONE, type EggRow, type PigeonRow } from '../../api/contract';
+import { eggLine, marriageEggLine } from '../../copy/templates';
 import Icon from '../../ui/Icon';
 import { Card, Meter } from '../../ui/kit';
 import { durText } from '../../ui/time';
@@ -24,7 +24,7 @@ export function EggCard({ egg, parent, deliveries, nowMs }: EggCardProps) {
     <Card tone="mint" className="flex flex-col gap-3 p-5 xl:p-4">
       <Icon name="egg" size={44} stroke={1.8} className={due ? 'animate-bob' : undefined} />
       <h3 className="text-xl font-semibold">An egg from {name}</h3>
-      <p className="text-sm text-ink-soft">{eggLine(name, deliveries)}</p>
+      <p className="text-sm text-ink-soft">{egg.milestone === MARRIAGE_EGG_MILESTONE ? marriageEggLine(name) : eggLine(name, deliveries)}</p>
       <Meter value={progress} tone="sun" label="Time until the egg hatches" />
       <p className="text-sm font-bold" aria-live="polite">
         {due ? 'Hatching…' : `Hatches in ${durText(Math.ceil(left / 60_000))}`}

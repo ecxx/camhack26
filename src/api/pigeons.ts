@@ -3,9 +3,10 @@
 import { useMemo } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { now, useNow } from '../clock';
-import type { Flight, Personality } from '../engine';
+import { effectiveEnd, isMarried, type Flight, type Personality } from '../engine';
 import {
   ContractError,
+  MARRIAGE_MIN_PIGEONS,
   derivePigeonStatus,
   newId,
   toVirtualMs,
@@ -178,6 +179,33 @@ export function usePigeonsByIds(ids: readonly string[]): Live<PigeonRow[]> {
   });
   if (key && !session.userId && session.loading) return { ...live, loading: true };
   return live;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Marriage (TECH 7): a married pigeon retires
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Pure. Pigeons that married on a delivery, now or later (the outcome is stored at send time). A delivery
+ * that an interceptor caught before the marriage does not count. `flights`: the flights of my pigeons.
+ */
+export function marriedPigeonIds(flights: readonly Flight[]): Set<string> {
+  const out = new Set<string>();
+  for (const f of flights) {
+    if (f.kind !== 'delivery' || !f.pigeonId || !isMarried(f)) continue;
+    if (effectiveEnd(f, flights) >= f.arrivesAt) out.add(f.pigeonId);
+  }
+  return out;
+}
+
+/**
+ * Pure. How many deliveries of one send can end in a marriage. Each marriage takes a pigeon out of the
+ * loft, and the loft must keep MARRIAGE_MIN_PIGEONS - 1 pigeons. 0 when the loft is too small.
+ */
+export function marriageSlots(pigeonIds: readonly string[], flights: readonly Flight[]): number {
+  const married = marriedPigeonIds(flights);
+  const active = pigeonIds.filter((id) => !married.has(id)).length;
+  return Math.max(0, active - (MARRIAGE_MIN_PIGEONS - 1));
 }
 
 let warnedDerive = false;
