@@ -199,3 +199,41 @@ These items were not checked: the chip "only if it stops", the chip for a target
 ## 7. Messages that the tests sent
 
 `test: chip check`, `test: chip check 2`, `test: chip check 3`, `test: race with a lead`, `test: not caught please ignore`, `test: verify eta`, `test: hello cam`, `test: second hello cam`, `test: third hello cam`, `test: group 1`, `test: group 2`, `test: group 3`, `test: please do not read this` and `test: too late to unsend`. The group chat has the name `test: group order`.
+
+## 8. Tests of task 1a and task 16 (2026-11-28)
+
+The tests ran in the `rehearsal` world. The screenshots are in `/tmp/claude-1000/-home-alice-git-camhack26/c9d60ce9-72b5-4520-99ca-235a22a84644/scratchpad/bt/`. The step S20 (Confirm email off) was done before the tests.
+
+| Test | Result | Bugs | Screenshot |
+|---|---|---|---|
+| A0. `npm run e2e -- --signup` | Pass (34 checks, 0 fail) | – | – |
+| A1. The sign-up page has a password field and the hint "At least 6 characters." | Pass | – | `a1-onboarding.png` |
+| A2. A username with a space is refused (the "Next" button is disabled) | Pass | – | `a2-space.png` |
+| A3. Sign-up with a new username and a Cambridge home lands in the app with 2 starter pigeons | Pass | – | `a6-loft.png` |
+| A4. The log out dialog has no "no password" warning | Pass | – | `a7-logout-dialog.png` |
+| A5. Sign in again with the form, same context | Pass | – | `a8-resignin.png` |
+| A6. Sign in with the same username and password in a fresh context | Pass | – | `a9-ctx2.png` |
+| A7. Sign-up with the name `edi` shows "That name is taken." | Pass | – | `a10-taken.png` |
+| A8. A wrong password shows "Coo? No loft answers to that name and password." | Pass | – | `a11-wrongpw.png` |
+| B1. `bri` and `edi` sign in; the chat of the pair opens | Pass | – | `b-bri-chat.png`, `b-edi-chat.png` |
+| B2. The received scroll shows the carried body and the swap label | Pass | – | `b-bri-chat.png`, `b-edi-chat.png` |
+| B3. A 1:1 crossing: the own message shows one time as sent and one time as received | Pass | – | `b-bri-chat.png`, `b-edi-chat.png` |
+| B4. The word "Liverpool" is not in the chat | Pass | – | `b-bri-chat.png`, `b-edi-chat.png` |
+| B5. No Unsend button in the chat of the swapped flights | Pass | – | `b-bri-chat.png`, `b-edi-chat.png` |
+| B6. The sender receipt is "delivered" | Pass | – | `b-bri-chat.png` |
+| B7. The home map shows the swap icon | Blocked | – | `b-bri-home.png` |
+| B8. No console error or page error in the `bri` and `edi` contexts | Pass | – | – |
+
+### Notes for test A
+
+- The test made the accounts `bt<6 digits>` (three accounts) and `e2e<random>` (the e2e run). They stay in the database.
+- Each sign-up gave 2 starter pigeons that were at home.
+- The only console errors were one `422` (sign-up with the taken name) and one `400` (the wrong password). Both are correct results.
+
+### Notes for test B
+
+- The seeded flights had already landed. The `rehearsal` clock is at 2026-12-11. The swap happened on 28 Nov. The test did not change the clock.
+- Both users see the swapped scroll as a received message with the swap label and the swap card "Your own message came back." Each user also sees the own sent message. This is correct for a 1:1 crossing.
+- The headless browser has no emoji font. The emoji in the swap label shows as an empty box. This is not a bug in the app.
+- Both chats show "arrived a bit soggy" and a smudged body on the received scroll. This is rain damage (task 15) on the seeded flights. It is not a swap bug.
+- B7 is blocked. The `/sky` map shows only the flights that are in the air. The seeded swap flights landed, so the map shows no flight and no swap icon (`b-bri-home.png`). A test of the icon needs a swap that is in the air. The unit tests of `swapPoint` do not replace this test.
