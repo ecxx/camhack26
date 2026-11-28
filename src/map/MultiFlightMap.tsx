@@ -352,7 +352,7 @@ export function MultiFlightMap({
     <div className="relative h-full w-full">
       {mapError ? (
         <div className="flex h-full w-full items-center justify-center bg-sea p-6 text-center text-sm text-ink-soft">
-          The map cannot start on this device (no WebGL).
+          The map will not unfold on this device (no WebGL).
         </div>
       ) : (
         <div ref={container} className="h-full w-full" />
@@ -364,7 +364,7 @@ export function MultiFlightMap({
             {selected.flight.pigeonId ? ` · ${pigeonsById?.get(selected.flight.pigeonId)?.name ?? ''}` : ''}
           </p>
           <ul className="mt-1 space-y-1">
-            {feed.length === 0 && <li className="text-ink-soft">Nothing yet.</li>}
+            {feed.length === 0 && <li className="text-ink-soft">Nothing to report yet.</li>}
             {feed.map((e, i) => (
               <li key={`${e.atMs}-${i}`} className="flex items-start gap-1.5">
                 <Icon name={feedIcon(e.event)} size={14} className="mt-0.5 shrink-0" />

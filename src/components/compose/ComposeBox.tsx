@@ -97,7 +97,7 @@ export default function ComposeBox({ me, others, pigeons, nowMs, onSend, onTypin
               }}
               placeholder="Write on the scroll…"
               className="block w-full resize-none bg-transparent px-4 pt-2.5 pb-1 text-[15px] leading-7 outline-none placeholder:text-ink-soft/70"
-              aria-label="Message"
+              aria-label="Your message on the scroll"
             />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 text-xs font-bold">
               <span className={cx('inline-flex items-center gap-1 rounded-full border-2 border-ink px-2 py-0.5', TONE_SOFT[w.tone])}>
@@ -114,7 +114,7 @@ export default function ComposeBox({ me, others, pigeons, nowMs, onSend, onTypin
                     ETA <b className="text-ink tabular-nums">{durText(eta.etaMs / 60_000)}</b> · {Math.round(eta.speedKmh)} km/h (unless hawks)
                   </>
                 ) : (
-                  'Pick a pigeon for an ETA'
+                  'Pick a pigeon to see the ETA'
                 )}
               </span>
               {windText && <span className="basis-full text-right font-semibold text-ink-soft">{windText}</span>}

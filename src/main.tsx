@@ -12,6 +12,7 @@ import SessionGate from './app/SessionGate';
 import Inbox from './pages/Inbox';
 import NewChat from './pages/NewChat';
 import Pigeons from './pages/Pigeons';
+import NotFound from './pages/NotFound';
 import SecretsIndex from './pages/secrets/Index';
 import SecretsUsers from './pages/secrets/Users';
 import SecretsKit from './pages/secrets/Kit';
@@ -64,6 +65,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/secrets/users" element={<SecretsUsers />} />
           <Route path="/secrets/kit" element={<SecretsKit />} />
         </Route>
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

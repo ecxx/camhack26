@@ -269,8 +269,8 @@ export default function Conversation() {
       } else {
         setNotice(
           e instanceof Error
-            ? `Could not send: ${e.message}`
-            : "Could not send",
+            ? `The pigeons would not take off: ${e.message}`
+            : "The pigeons would not take off. Try again.",
         );
       }
       return false;
@@ -289,7 +289,7 @@ export default function Conversation() {
       void pigeons.refetch();
     } catch (e) {
       setNotice(
-        e instanceof Error ? `Retry failed: ${e.message}` : "Retry failed",
+        e instanceof Error ? `Still grounded: ${e.message}` : "Still grounded. Try again in a moment.",
       );
     } finally {
       setSending(false);
@@ -316,13 +316,13 @@ export default function Conversation() {
       navigate(raceTarget ? `/sky?race=1&flight=${raceTarget}` : `/sky?flight=${target.rec.flight.id}`);
       return null;
     } catch (e) {
-      return e instanceof Error ? `The unsend failed: ${e.message}` : "The unsend failed";
+      return e instanceof Error ? `The chase never left the loft: ${e.message}` : "The chase never left the loft. Try again.";
     }
   };
 
   const title =
     conv.data?.conversation.title ??
-    (others.map((o) => o.username).join(", ") || "Conversation");
+    (others.map((o) => o.username).join(", ") || "Just you");
   const place = isGroup ? `${members.length} lofts` : (others[0]?.home_label ?? "");
   const homePigeons = pigeons.data.filter((p) => p.status === "home");
 
@@ -330,7 +330,7 @@ export default function Conversation() {
     <div className="flex h-full">
       <div className="flex h-full min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-3 border-b-2 border-ink bg-paper px-3 py-2 md:px-6">
-          <IconButton label="Back to letters" onClick={() => navigate("/inbox")} className="lg:hidden">
+          <IconButton label="Back to your letters" onClick={() => navigate("/inbox")} className="lg:hidden">
             ←
           </IconButton>
           <Avatar tone={toneOf(conversationId)} size={44}>
@@ -358,7 +358,7 @@ export default function Conversation() {
               </p>
             )}
             {messages.loading ? (
-              <p className="text-sm text-ink-soft">Loading…</p>
+              <p className="text-sm text-ink-soft">Unrolling the scrolls…</p>
             ) : (
               <MessageList
                 items={messages.data}
@@ -385,7 +385,7 @@ export default function Conversation() {
                 onClick={() => void doRetry()}
                 className="ml-2 underline disabled:opacity-40"
               >
-                Retry
+                Retry the take-off
               </button>
             )}
           </div>

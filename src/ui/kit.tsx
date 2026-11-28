@@ -121,7 +121,7 @@ export function SectionTitle({ children, aside, className }: { children: ReactNo
 
 export function SeedPill({ seeds, className }: { seeds: number; className?: string }) {
   return (
-    <span className={cx('inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sun px-3 py-1 font-display text-sm font-semibold shadow-sticker-sm', className)} title="Seeds">
+    <span className={cx('inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sun px-3 py-1 font-display text-sm font-semibold shadow-sticker-sm', className)} title="Seeds in the jar">
       <Icon name="grain" size={16} /> {seeds}
     </span>
   );

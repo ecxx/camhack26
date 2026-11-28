@@ -34,7 +34,7 @@ export const PERSONALITY: Record<Personality, { icon: IconName; label: string; b
 
 /** 'limping' is a display-only extra: a pigeon that flies home after a lost delivery. */
 export const STATUS: Record<PigeonStatus | 'limping', { label: string; icon: IconName; tone: Tone }> = {
-  home: { label: 'Home', icon: 'home', tone: 'mint' },
+  home: { label: 'Home and dry', icon: 'home', tone: 'mint' },
   outbound: { label: 'On the way', icon: 'bird', tone: 'sky' },
   waiting: { label: 'At a window', icon: 'window', tone: 'sun' },
   returning: { label: 'Heading home', icon: 'return', tone: 'lilac' },
@@ -54,7 +54,7 @@ export const FLIGHT_COLOR: Record<FlightColorKey, string> = {
 };
 
 export const FLIGHT_LABEL: Record<FlightColorKey, string> = {
-  delivery: 'Your delivery',
+  delivery: 'Your post',
   return: 'Flying home',
   intercept: 'Interceptor',
   wild: 'Wild pigeon',

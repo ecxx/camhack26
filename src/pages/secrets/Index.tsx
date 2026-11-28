@@ -12,7 +12,7 @@ const PAGES: readonly { to: string; label: string; note: string; icon: IconName 
 /** Staff index. Nothing in the player app links here. */
 export default function SecretsIndex() {
   return (
-    <StaffFrame title="Secrets" note="Staff tools. Players never see these pages.">
+    <StaffFrame title="Secrets" note="Staff tools. Players never see these pages. Shh.">
       <ul className="space-y-3">
         {PAGES.map((p) => (
           <li key={p.to}>

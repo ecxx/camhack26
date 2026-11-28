@@ -41,9 +41,9 @@ export default function SessionGate({ children }: { children: ReactNode }) {
       <div className="grid min-h-full place-items-center bg-paper p-6">
         <Card className="max-w-sm space-y-3 p-6 text-center">
           <Icon name="warning" size={36} className="mx-auto" />
-          <p className="font-display text-xl font-semibold">Could not load your profile.</p>
+          <p className="font-display text-xl font-semibold">Your loft door is stuck. The profile did not load.</p>
           <Button tone="sun" onClick={() => location.reload()}>
-            Reload
+            Reload the loft
           </Button>
         </Card>
       </div>

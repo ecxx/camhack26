@@ -40,7 +40,7 @@ describe('buildMilestones', () => {
   });
   it('starts with collected and departed', () => {
     const m = buildMilestones({ flight: f, now: T0, towns, fromLabel: 'Cambridge' });
-    expect(m.map((x) => x.label)).toEqual(['Collected from Cambridge', 'Departed']);
+    expect(m.map((x) => x.label)).toEqual(['Scroll collected from Cambridge', 'Took to the skies']);
   });
   it('never has an entry after now, and grows with now', () => {
     let prev = 0;
@@ -59,7 +59,7 @@ describe('buildMilestones', () => {
       expect(passing[i].label).not.toBe(passing[i - 1].label);
       expect(timeAtKm(f, 1)).toBeLessThan(passing[i].atMs);
     }
-    expect(m.some((x) => x.label === 'Out for delivery')).toBe(true);
+    expect(m.some((x) => x.label === 'Out for delivery, circling for the window')).toBe(true);
     expect(m[m.length - 1].label).toMatch(/Delivered/);
   });
   it('does not reveal a loss before it happens', () => {

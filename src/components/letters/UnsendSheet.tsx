@@ -85,7 +85,7 @@ export default function UnsendSheet({ body, targets, chasers, nowMs, onClose, on
 
         {targets.length > 1 && (
           <div className="mt-4 space-y-1.5">
-            <p className="font-display font-semibold">Chase the pigeon to</p>
+            <p className="font-display font-semibold">Chase the pigeons headed to</p>
             {targets.map((t) => (
               <label key={t.rec.flight.id} className="flex items-center gap-2 text-sm font-semibold">
                 <input
@@ -125,7 +125,7 @@ export default function UnsendSheet({ body, targets, chasers, nowMs, onClose, on
         )}
 
         <p className="mt-4 mb-2 font-display font-semibold">Send someone faster</p>
-        {sorted.length === 0 && <p className="text-sm text-ink-soft">No pigeon is at home to chase.</p>}
+        {sorted.length === 0 && <p className="text-sm text-ink-soft">No pigeon is at home to give chase. Everyone is out on a job.</p>}
         <div className="space-y-2">
           {sorted.map(({ pigeon: p }) => {
             const urgent = Math.round(p.base_speed_kmh * 1.25);

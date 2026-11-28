@@ -9,7 +9,7 @@ import { PERSONALITY, STATUS, skinOf } from '../../ui/meta';
 export type CardStatus = keyof typeof STATUS;
 
 const ORIGIN_ICON: Record<PigeonSource, IconName> = { starter: 'gift', egg: 'egg', wild: 'bread', stray: 'bread' };
-const ORIGIN_TEXT: Record<PigeonSource, string> = { starter: 'starter', egg: 'egg', wild: 'wild', stray: 'stray' };
+const ORIGIN_TEXT: Record<PigeonSource, string> = { starter: 'starter', egg: 'hatched here', wild: 'wild', stray: 'stray' };
 
 /** hunger: 0 = fed, 1 = starving (engine `hungry`). */
 export function hungerText(h: number): string {
@@ -87,7 +87,7 @@ export function PigeonCard({ pigeon, status, hunger, jetlag, deliveries, note, b
             >
               <input autoFocus value={name} maxLength={24} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 rounded-full border-2 border-ink bg-white px-3 py-1 font-display text-lg" aria-label="New name" />
               <Button type="submit" size="sm" tone="mint" disabled={busy}>
-                Save
+                Save name
               </Button>
             </form>
           ) : (

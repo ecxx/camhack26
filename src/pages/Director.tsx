@@ -33,7 +33,7 @@ function WhoAmI() {
     void supabase.auth.getUser().then(({ data }) => setDemoAccount(/@pigeonpost\.test$/.test(data.user?.email ?? '')));
   }, [session.userId]);
   let who = 'Not signed in';
-  if (session.loading) who = 'Checking the session...';
+  if (session.loading) who = 'Checking who is in the booth...';
   else if (session.userId) who = demoAccount && session.profile ? `@${session.profile.username}` : 'anonymous player';
   return (
     <p className="flex flex-wrap items-center gap-2 text-sm">
@@ -98,7 +98,7 @@ export default function Director() {
 
   const loading = live && (liveFlights.loading || (liveUserIds.length > 0 && liveUsers.loading));
   const error = live ? (liveFlights.error ?? liveUsers.error ?? livePigeons.error) : null;
-  const w = WORLDS.find((x) => x.id === world) ?? { id: world, note: 'A custom world.', locked: false };
+  const w = WORLDS.find((x) => x.id === world) ?? { id: world, note: 'A custom world. Mind how you go.', locked: false };
 
   if (needsWorld) return null;
   return (
@@ -167,7 +167,7 @@ export default function Director() {
             title={live ? 'Live flights' : 'Demo flights'}
             loading={loading}
             error={error ? `${error.code}: ${error.message}` : null}
-            emptyText={live ? 'No flights visible to this account.' : 'No demo flights.'}
+            emptyText={live ? 'No flights visible to this account. Quiet skies.' : 'No demo flights. The demo flock is on strike.'}
             onRetry={live ? () => void liveFlights.refetch() : undefined}
           />
           {!live && <p className="text-xs text-paper/60">Try 3600x. Select demo-target to watch the race.</p>}

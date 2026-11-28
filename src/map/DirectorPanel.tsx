@@ -118,7 +118,7 @@ export function DirectorPanel({ big }: { big?: boolean }) {
               Yes, change main
             </button>
             <button type="button" onClick={() => setPending(null)} className={cx(pill, 'border-paper/30 hover:border-paper')}>
-              Cancel
+              Never mind
             </button>
           </div>
         </div>
@@ -142,7 +142,7 @@ export function DirectorPanel({ big }: { big?: boolean }) {
               Reset to real time
             </button>
             <button type="button" onClick={() => setConfirmReset(false)} className={cx(pill, 'border-paper/30 hover:border-paper')}>
-              Cancel
+              Never mind
             </button>
           </div>
         </div>

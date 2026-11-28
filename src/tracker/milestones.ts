@@ -44,8 +44,8 @@ export function buildMilestones({ flight: f, children = [], now, towns, fromLabe
   const cutoff = ended ? end.atMs : now;
   const kmNow = kmAt(f, now, ended ? end.atMs : null).km;
 
-  out.push({ atMs: f.departsAt, label: fromLabel ? `Collected from ${fromLabel}` : 'Collected', kind: 'collected' });
-  out.push({ atMs: f.departsAt, label: 'Departed', kind: 'departed' });
+  out.push({ atMs: f.departsAt, label: fromLabel ? `Scroll collected from ${fromLabel}` : 'Scroll collected', kind: 'collected' });
+  out.push({ atMs: f.departsAt, label: 'Took to the skies', kind: 'departed' });
 
   // Passing <town>: nearest town changed and at least TOWN_GAP_KM since the last town milestone.
   const idx = indexPath(f.path);
@@ -57,7 +57,7 @@ export function buildMilestones({ flight: f, children = [], now, towns, fromLabe
     if (!near || near.town.name === lastTown || km - lastKm < TOWN_GAP_KM) continue;
     const at = timeAtKm(f, km);
     if (at == null || at > cutoff) break;
-    out.push({ atMs: at, label: `Passing ${near.town.name}`, kind: 'passing' });
+    out.push({ atMs: at, label: `Spotted over ${near.town.name}`, kind: 'passing' });
     lastTown = near.town.name;
     lastKm = km;
   }
@@ -66,7 +66,7 @@ export function buildMilestones({ flight: f, children = [], now, towns, fromLabe
   const total = pathLengthKm(f.path);
   if (total > OUT_FOR_DELIVERY_KM * 2) {
     const at = timeAtKm(f, total - OUT_FOR_DELIVERY_KM);
-    if (at != null && at <= cutoff) out.push({ atMs: at, label: 'Out for delivery', kind: 'out_for_delivery' });
+    if (at != null && at <= cutoff) out.push({ atMs: at, label: 'Out for delivery, circling for the window', kind: 'out_for_delivery' });
   }
 
   // Timeline events and the end. feedWithOutcome only holds entries with atMs <= now.

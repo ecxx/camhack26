@@ -144,7 +144,7 @@ export default function MessageBubble({ item, senderName, names, isGroup, nowMs,
                   to={`/sky?flight=${lead.flightId}`}
                   className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-white px-3 py-0.5 font-display text-xs font-semibold hover:bg-sky-soft"
                 >
-                  <Icon name="eye" size={14} /> Watch
+                  <Icon name="eye" size={14} /> Watch it fly
                 </Link>
                 {extras?.canUnsend && onUnsend && (
                   <button

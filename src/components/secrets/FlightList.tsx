@@ -41,7 +41,7 @@ export default function FlightList({ flights, usersById, pigeonsById, selected, 
       <h2 className="mb-3 text-xl font-semibold">
         {title} ({flights.length})
       </h2>
-      {loading && <p className="text-sm text-paper/70">Loading...</p>}
+      {loading && <p className="text-sm text-paper/70">Counting pigeons...</p>}
       {error && (
         <p className="rounded-2xl bg-coral/20 p-2 text-sm font-semibold">
           {error}{' '}

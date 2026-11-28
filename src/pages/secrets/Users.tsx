@@ -51,7 +51,7 @@ export default function SecretsUsers() {
       if (account.needsDemoPassword) writePw(password);
       await signInWithUsername(account.username, account.needsDemoPassword ? password : account.username);
     } catch (e) {
-      setError(e instanceof ContractError && e.code === 'forbidden' ? 'Wrong password.' : 'Sign-in failed.');
+      setError(e instanceof ContractError && e.code === 'forbidden' ? 'Wrong password. The loft door stays shut.' : 'Sign-in failed. The pigeon dropped the key.');
     } finally {
       setBusy(null);
     }
@@ -63,7 +63,7 @@ export default function SecretsUsers() {
     try {
       await signOut();
     } catch {
-      setError('Sign-out failed.');
+      setError('Sign-out failed. The loft door is stuck.');
     } finally {
       setBusy(null);
     }
@@ -108,7 +108,7 @@ export default function SecretsUsers() {
       </Card>
       <div className="flex gap-3">
         <LinkButton to="/inbox" tone="coral">
-          Go to Letters
+          Off to Letters
         </LinkButton>
         <Link to="/secrets/director" className="self-center text-sm font-bold underline">
           Director

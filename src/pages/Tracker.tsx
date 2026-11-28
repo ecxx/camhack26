@@ -35,11 +35,11 @@ export default function Tracker() {
         </main>
       );
     case 'offline':
-      return <Message icon="warning" title="Tracker offline" body="This build has no server connection, so it cannot track pigeons." />;
+      return <Message icon="warning" title="The tracker is grounded" body="This build has no server connection, so it cannot track pigeons. They are free as birds." />;
     case 'not_found':
-      return <Message icon="question" title="No pigeon with this tracking number" body="Check the link or the QR code and try again." />;
+      return <Message icon="question" title="No pigeon answers to this tracking number" body="Check the link or the QR code and try again." />;
     case 'error':
-      return <Message icon="warning" title="Could not reach the loft" body="We will keep trying." />;
+      return <Message icon="warning" title="Could not reach the loft" body="We will keep flapping at it." />;
     case 'ready':
       return <TrackerView data={state.data} now={now} />;
   }

@@ -128,7 +128,7 @@ function Seeds({ className, pill }: { className?: string; pill?: boolean }) {
   if (seeds.loading) return null;
   if (pill) return <SeedPill seeds={seeds.data} className={className} />;
   return (
-    <span className={cx('inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sun-soft px-2 py-0.5 font-display text-sm font-semibold tabular-nums', className)} title={`${seeds.data} seeds`}>
+    <span className={cx('inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sun-soft px-2 py-0.5 font-display text-sm font-semibold tabular-nums', className)} title={`${seeds.data} seeds in the jar`}>
       <Icon name="grain" size={14} /> {seeds.data}
     </span>
   );
@@ -178,8 +178,8 @@ export default function Shell() {
             className="flex flex-col items-center rounded-2xl border-2 border-transparent px-1 py-1 text-xs hover:border-ink hover:bg-white"
             onClick={() => setWarpOpen((o) => !o)}
             aria-expanded={warpOpen}
-            aria-label="Clock"
-            title="Clock"
+            aria-label="Pigeon clock"
+            title="Pigeon clock"
           >
             <Icon name="clock" size={18} />
             <ClockTime />

@@ -37,9 +37,9 @@ export function headlineOf(f: Flight, children: readonly Flight[], now: number):
     case 'waiting':
       return { text: 'Waiting for take-off', tone: 'bg-paper-2' };
     case 'stalled':
-      return { text: 'Slight delay', tone: 'bg-sun' };
+      return { text: 'Slight delay. Probably fine.', tone: 'bg-sun' };
     case 'detour':
-      return { text: 'Taking a detour', tone: 'bg-lilac text-white' };
+      return { text: 'Taking a little detour', tone: 'bg-lilac text-white' };
     default:
       return { text: 'Your scroll is on its way', tone: 'bg-sky' };
   }
@@ -100,7 +100,7 @@ export default function TrackerView({ data, now }: { data: TrackerPayload; now: 
       <main className="mx-auto grid max-w-4xl gap-6 px-4 py-6 md:grid-cols-[1fr_260px]">
         <div className="min-w-0 space-y-5">
           <div>
-            <p className="text-xs font-bold tracking-wider text-ink-soft uppercase">Tracking number</p>
+            <p className="text-xs font-bold tracking-wider text-ink-soft uppercase">Tracking number (very official)</p>
             <p className="font-mono text-lg font-bold">{code}</p>
           </div>
 
@@ -113,10 +113,10 @@ export default function TrackerView({ data, now }: { data: TrackerPayload; now: 
             <div className="space-y-4 p-5">
               <div className="flex items-center justify-between gap-2 font-display font-semibold">
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <Icon name="pin" size={18} /> <span className="truncate">{data.fromLabel ?? 'Unknown loft'}</span>
+                  <Icon name="pin" size={18} /> <span className="truncate">{data.fromLabel ?? 'A secret loft'}</span>
                 </span>
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate">{data.toLabel ?? 'Unknown loft'}</span> <Icon name="home" size={18} />
+                  <span className="truncate">{data.toLabel ?? 'A secret loft'}</span> <Icon name="home" size={18} />
                 </span>
               </div>
               <div role="progressbar" aria-label="Delivery progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
@@ -134,13 +134,13 @@ export default function TrackerView({ data, now }: { data: TrackerPayload; now: 
                   {eta && <p className="text-xs italic text-ink-soft">(unless hawks)</p>}
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-ink-soft uppercase">Remaining</p>
+                  <p className="text-xs font-bold text-ink-soft uppercase">Still to flap</p>
                   <p className="font-display text-xl font-semibold tabular-nums">{remainingKm} km</p>
                   <p className="text-xs text-ink-soft">{Math.round(progress * 100)}% of the route</p>
                 </div>
                 <div>
                   <p className="text-xs font-bold text-ink-soft uppercase">Courier</p>
-                  <p className="font-display text-xl font-semibold">{data.pigeon ? data.pigeon.name : 'Unnamed pigeon'}</p>
+                  <p className="font-display text-xl font-semibold">{data.pigeon ? data.pigeon.name : 'A nameless hero'}</p>
                   {per && (
                     <p className="flex items-center gap-1 text-xs text-ink-soft">
                       <Icon name={per.icon} size={13} /> {per.label}
@@ -163,14 +163,14 @@ export default function TrackerView({ data, now }: { data: TrackerPayload; now: 
 
           <div>
             <Button tone={showMap ? 'ink' : 'paper'} size="sm" onClick={() => setShowMap((s) => !s)}>
-              <Icon name="map" size={16} /> {showMap ? 'Hide map' : 'Where is it now?'}
+              <Icon name="map" size={16} /> {showMap ? 'Fold the map away' : 'Where is it now?'}
             </Button>
           </div>
           {showMap && (
             <Card className="overflow-hidden">
               <div className="h-80">
                 <MapBoundary>
-                  <Suspense fallback={<p className="p-3 text-sm text-ink-soft">Loading map...</p>}>
+                  <Suspense fallback={<p className="p-3 text-sm text-ink-soft">Unfolding the map...</p>}>
                     <MultiFlightMap flights={recs} selectedFlightId={f.id} hideFlightPanel />
                   </Suspense>
                 </MapBoundary>
@@ -198,7 +198,7 @@ export default function TrackerView({ data, now }: { data: TrackerPayload; now: 
                   </li>
                 );
               })}
-              {list.length === 0 && <li className="text-sm text-ink-soft">Not collected yet.</li>}
+              {list.length === 0 && <li className="text-sm text-ink-soft">Not collected yet. The pigeon is still on the perch.</li>}
             </ol>
           </section>
         </div>
@@ -228,6 +228,6 @@ class MapBoundary extends Component<{ children: ReactNode }, { failed: boolean }
     return { failed: true };
   }
   render() {
-    return this.state.failed ? <p className="p-3 text-sm text-ink-soft">The map is not available on this device.</p> : this.props.children;
+    return this.state.failed ? <p className="p-3 text-sm text-ink-soft">The map will not unfold on this device.</p> : this.props.children;
   }
 }

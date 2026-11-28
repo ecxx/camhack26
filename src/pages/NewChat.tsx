@@ -47,7 +47,7 @@ export default function NewChat() {
         )
         .catch(
           (e: unknown) =>
-            live && setError(e instanceof Error ? e.message : "Search failed"),
+            live && setError(e instanceof Error ? e.message : "The search got lost in the fog. Try again."),
         );
     }, 250);
     return () => {
@@ -88,7 +88,7 @@ export default function NewChat() {
             });
       navigate(`/chat/${conv.id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not start the chat");
+      setError(e instanceof Error ? e.message : "The ink ran dry. Could not start the chat, so try again.");
       setBusy(false);
     }
   };
@@ -108,7 +108,7 @@ export default function NewChat() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="w-full rounded-full border-2 border-ink bg-white py-3 pr-4 pl-11 shadow-sticker-sm outline-none"
-          placeholder="Find a friend by username"
+          placeholder="Search the flock by username"
           aria-label="Find a friend by username"
           autoFocus
         />
@@ -167,7 +167,7 @@ export default function NewChat() {
               ? "Who’s it for?"
               : picked.length === 1
                 ? `A letter to ${picked[0].username}`
-                : `A group of ${picked.length + 1}`}
+                : `A flock of ${picked.length + 1}`}
           </p>
           {picked.length > 0 && (
             <div className="mt-1 flex flex-wrap gap-1.5">
@@ -195,13 +195,13 @@ export default function NewChat() {
             value={title}
             maxLength={60}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Group name"
+            placeholder="Name your flock"
             aria-label="Group name"
             className="w-full rounded-full border-2 border-ink bg-white px-4 py-2 outline-none"
           />
         )}
         <Button tone="coral" disabled={!canStart || busy} onClick={() => void start()}>
-          <Icon name="pen" size={18} /> {picked.length >= 2 ? "Create group" : "Write it"}
+          <Icon name="pen" size={18} /> {picked.length >= 2 ? "Start the flock" : "Write it"}
         </Button>
       </Card>
     </div>

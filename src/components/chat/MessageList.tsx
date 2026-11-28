@@ -13,7 +13,7 @@ export interface MessageListProps {
 }
 
 export default function MessageList({ items, names, isGroup, nowMs, extras, onUnsend }: MessageListProps) {
-  if (items.length === 0) return <p className="p-4 text-center text-sm text-ink-soft">No messages yet. Send a pigeon.</p>;
+  if (items.length === 0) return <p className="p-4 text-center text-sm text-ink-soft">No messages yet. The sky is all yours, so send the first pigeon.</p>;
   const sorted = [...items].sort((a, b) => a.sortKey - b.sortKey);
   // A message can show twice (a swap in a 1:1 crossing): the sent copy is the one that a reply quotes.
   const byId = new Map(sorted.filter((i) => i.direction === 'received').map((i) => [i.message.id, i]));

@@ -104,17 +104,17 @@ export function eventText(e: EventInput): EventText {
     case 'scenic':
       return { label: `Took the scenic route${over}`, icon: 'mountain' };
     case 'ocean':
-      return { label: 'Over the Atlantic', icon: 'wave' };
+      return { label: 'Over the Atlantic. Very wet down there.', icon: 'wave' };
     case 'nearly_there':
-      return { label: 'Out for delivery', icon: 'envelope' };
+      return { label: 'Out for delivery, looking for the window', icon: 'envelope' };
     case 'nearly_home':
-      return { label: 'Almost home', icon: 'home' };
+      return { label: 'Almost home. Put the kettle on.', icon: 'home' };
     case 'limping':
-      return { label: 'Limping home', icon: 'bandage', bubble: 'Ow' };
+      return { label: 'Limping home, bravely', icon: 'bandage', bubble: 'Ow' };
     case 'jetlag':
       return { label: e.who ? `Left ${e.who}’s windowsill, very jet-lagged` : 'Very jet-lagged', icon: 'globe' };
     case 'chase':
-      return { label: 'Chasing at urgent speed (×1.25)', icon: 'siren' };
+      return { label: 'Chasing at full flap (×1.25)', icon: 'siren' };
     case 'caught':
       return { label: e.who ? `Caught ${e.who}` : 'Caught them', icon: 'target', bubble: 'Gotcha' };
   }
@@ -133,7 +133,7 @@ export function windLine(kind: 'tail' | 'head' | 'cross' | 'calm', kmh: number, 
 
 export function weightOf(chars: number): { label: string; icon: IconName; tone: 'mint' | 'sky' | 'sun' | 'coral' } {
   if (chars <= 40) return { label: 'feather-light', icon: 'feather', tone: 'mint' };
-  if (chars <= 120) return { label: 'light', icon: 'envelope', tone: 'sky' };
+  if (chars <= 120) return { label: 'easy carry', icon: 'envelope', tone: 'sky' };
   if (chars <= 220) return { label: 'hefty', icon: 'box', tone: 'sun' };
   return { label: 'a bit much', icon: 'weight', tone: 'coral' };
 }
@@ -199,12 +199,12 @@ export function carryingText(c: { kind: 'delivery' | 'return' | 'intercept' | 'l
   }
 }
 
-export const inFlightLine = (pigeon: string, town: string | null) => (town ? `${pigeon} is near ${town}` : `${pigeon} is on the way`);
+export const inFlightLine = (pigeon: string, town: string | null) => (town ? `${pigeon} is flapping near ${town}` : `${pigeon} is somewhere up there`);
 
 // ---------------------------------------------------------------- receipts and chat cards
 
 export const seenNote = (person: string, readAt: string, learnedAt: string) => `${person} read it at ${readAt}. You found out at ${learnedAt}.`;
-export const noNewsNote = (pigeon: string) => `${pigeon} isn’t back yet.`;
+export const noNewsNote = (pigeon: string) => `${pigeon} isn’t back yet. No news is just no news.`;
 
 export interface CardText {
   icon: IconName;
@@ -230,7 +230,7 @@ export const jetlagReturnCard = (pigeon: string, fromTown: string, person: strin
 export const swapCard = (): CardText => ({
   icon: 'swap',
   text: 'Your own message came back.',
-  sub: 'Looks like a pigeon swapped scrolls in the air.',
+  sub: 'Looks like a pigeon swapped scrolls in the air. Awkward.',
 });
 
 export const typingLine = (person: string, ago: string) => ({ who: `${person} was typing…`, ago: `(${ago})` });
@@ -240,7 +240,7 @@ export const typingLine = (person: string, ago: string) => ({ who: `${person} wa
 export const unsendTargetLine = (gapKm: number, stall: EventText | null) => (stall?.why ? `${gapKm} km ahead · stopped ${stall.why}` : `${gapKm} km ahead`);
 export const unsendFailLine = (people: string[]) => `If the chase fails, ${listOf(people)} ${people.length > 1 ? 'get' : 'gets'} your message and then “please ignore my last message”.`;
 export const chaseStatus = (chaser: string, target: string) => `${chaser} is after ${target}. It ends when ${chaser} catches up, or when ${target} lands.`;
-export const chaseToast = (chaser: string, target: string) => ({ title: 'Chase is on', body: `${chaser} is after ${target}. Watch it on the map.` });
+export const chaseToast = (chaser: string, target: string) => ({ title: 'The chase is on!', body: `${chaser} is after ${target}. Watch it on the map.` });
 
 export function raceText(r: { chaser: string; target: string; gapKm: number; started: boolean; done: boolean; targetStall: EventText | null; people: string[] }) {
   if (r.done)
@@ -264,7 +264,7 @@ export const pigeonHomeToast = (pigeon: string, person: string, seen: boolean, r
 export const letterLandedToast = (person: string, sentAgo: string) => ({ title: `A letter from ${person} just landed`, body: `${person} sent it ${sentAgo}.` });
 export const tookOffToast = (pigeon: string, km: number) => ({ title: `${pigeon} took off`, body: `${km.toLocaleString('en-GB')} km to go. Fingers crossed.` });
 export const eggHatchedToast = (parent: string, personalityLabel: string, likeParent = true) => ({
-  title: 'The egg hatched',
+  title: 'The egg hatched! Mind the shell.',
   body: likeParent ? `Meet ${parent} Jr. ${personalityLabel}, like the parent.` : `Meet ${parent} Jr. ${personalityLabel}, which is news to the parent.`,
 });
 export const fedToast = (pigeon: string, cost: number) => ({ title: `${pigeon} ate the lot`, body: `−${cost} seeds. Full tummy, quicker wings.` });
@@ -303,8 +303,16 @@ export const wildArrivedToast = (pigeon: string) => ({ title: `${pigeon} followe
 export const signupCopy = {
   passwordTitle: 'Lock your loft',
   passwordIntro: (name: string) => `Pick a password, ${name}. Your pigeons only open the door for you.`,
-  passwordPlaceholder: 'Password',
+  passwordPlaceholder: 'Password (shh)',
   passwordLabel: 'Password',
-  passwordHint: (min: number) => `At least ${min} characters. You need it to sign in again on another device.`,
-  nameHint: (min: number, max: number) => `${min} to ${max} characters. Letters, digits, - and _ only.`,
+  passwordHint: (min: number) => `At least ${min} characters. You need it to find your loft again on another device.`,
+  nameHint: (min: number, max: number) => `${min} to ${max} characters. Letters, digits, - and _ only. No feathers.`,
+};
+
+// ---------------------------------------------------------------- the 404 page
+
+export const notFoundCopy = {
+  title: 'Coo, this page flew off',
+  body: 'No pigeon lives at this address. The link is wrong, or the page migrated south for the winter.',
+  action: 'Back to your letters',
 };

@@ -195,10 +195,10 @@ export default function LettersLayout() {
     <>
       {convs.error && (
         <p role="alert" className="mb-3 rounded-2xl border-2 border-ink bg-coral-soft p-3 text-sm">
-          Could not load your chats. {convs.error.message}
+          The wind scattered your chats. They did not load: {convs.error.message}
         </p>
       )}
-      {convs.loading && <p className="text-sm text-ink-soft">Loading…</p>}
+      {convs.loading && <p className="text-sm text-ink-soft">Sorting the post…</p>}
       {!convs.loading && !convs.error && sorted.length === 0 && (
         <p className="rounded-3xl border-2 border-dashed border-ink p-6 text-center text-sm text-ink-soft">No chats yet. Find a friend and send your first pigeon.</p>
       )}
@@ -250,7 +250,7 @@ export default function LettersLayout() {
               {out.length === 0 && <p className="text-ink-soft">Nobody out there. Quiet skies.</p>}
             </div>
           </section>
-          <h2 className="text-xl font-bold">Conversations</h2>
+          <h2 className="text-xl font-bold">Correspondence</h2>
         </div>
 
         {/* Desktop: compact header */}

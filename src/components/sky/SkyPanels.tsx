@@ -144,7 +144,7 @@ export function Detail({ v, ctx, race, onClose }: { v: FlightView; ctx: SkyCtx; 
       </div>
 
       <div>
-        <h3 className="mb-2 font-semibold">Flight log</h3>
+        <h3 className="mb-2 font-semibold">Flight log (as told by the pigeon)</h3>
         <ol className="relative space-y-2 border-l-[3px] border-dashed border-ink/25 pl-4">
           {/* The newest entry is at the top, so the unknown next event goes above it. */}
           {!v.over && (
@@ -170,11 +170,11 @@ export function Detail({ v, ctx, race, onClose }: { v: FlightView; ctx: SkyCtx; 
 
       <div className="flex flex-wrap gap-2">
         <LinkButton to={`/track/${flight.id}`} tone="sky" size="sm">
-          <Icon name="box" size={16} /> Track it
+          <Icon name="box" size={16} /> Track it like a parcel
         </LinkButton>
         {meta.conversationId && (
           <LinkButton to={`/chat/${meta.conversationId}`} tone="paper" size="sm">
-            <Icon name="chat" size={16} /> Back to chat
+            <Icon name="chat" size={16} /> Back to the chat
           </LinkButton>
         )}
         {race && (
@@ -235,7 +235,7 @@ export function RaceBanner({ target, chaser, ctx }: { target: FlightRec; chaser:
 export function EmptySky() {
   return (
     <div className="space-y-3 rounded-3xl border-2 border-dashed border-ink/30 bg-white p-4 text-sm text-ink-soft">
-      <p>No pigeons in the air right now. Write a letter and one will take off.</p>
+      <p>No pigeons in the air right now. The sky is suspiciously quiet. Write a letter and one will take off.</p>
       <LinkButton to="/new" tone="coral" size="sm">
         <Icon name="send" size={16} /> New letter
       </LinkButton>

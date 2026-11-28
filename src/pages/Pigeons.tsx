@@ -37,7 +37,7 @@ const LOST_LURE_SHOWN_MS = 24 * 3_600_000;
 
 function errorText(e: unknown): string {
   if (e instanceof ContractError && e.code === 'invalid') return 'Not enough seeds. Wait for a pigeon to bring some home.';
-  return e instanceof Error ? e.message : 'Something went wrong';
+  return e instanceof Error ? e.message : 'Something ruffled the loft. Try again.';
 }
 
 /** /loft: my pigeons, their hunger and status, and the seed jar. */
@@ -237,7 +237,7 @@ export default function Pigeons() {
           </section>
 
           {/* TODO(port): the seed jar ledger needs a hook that lists seed_spend rows. None exists, so only the balance shows. */}
-          <p className="max-w-xl text-xs text-ink-soft">Pigeons earn seeds when they get home. Longer trips pay more.</p>
+          <p className="max-w-xl text-xs text-ink-soft">Pigeons earn seeds when they get home. Longer trips pay more. Nobody has told the union.</p>
         </div>
       </div>
     </div>

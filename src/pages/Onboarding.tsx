@@ -18,18 +18,18 @@ const errorText = (e: unknown): string => {
   if (e instanceof ContractError) {
     switch (e.code) {
       case 'username_taken':
-        return 'That name is taken. Try another one.';
+        return 'That name is taken. Another pigeon fancier got there first, so try another one.';
       case 'invalid':
-        return e.message;
+        return `The loft clerk says: ${e.message.replace(/\.$/, '')}.`;
       case 'offline':
-        return 'The app has no server connection.';
+        return 'The pigeons cannot find the server. This app has no server connection.';
       case 'forbidden':
-        return 'The server refused the request.';
+        return 'The server shooed us away. Try again in a moment.';
       default:
-        return 'Something went wrong. Check the connection and try again.';
+        return 'A feather got stuck in the works. Check the connection and try again.';
     }
   }
-  return 'Something went wrong. Try again.';
+  return 'Something ruffled our feathers. Try again.';
 };
 
 const signInErrorText = (e: unknown): string => {
@@ -74,7 +74,7 @@ export default function Onboarding() {
           if (!ctrl.signal.aborted) setResults(r);
         })
         .catch(() => {
-          if (!ctrl.signal.aborted) setSearchError('Place search failed. Try again.');
+          if (!ctrl.signal.aborted) setSearchError('The map blew away mid-search. Try again.');
         })
         .finally(() => {
           if (!ctrl.signal.aborted) setSearching(false);
@@ -192,7 +192,7 @@ export default function Onboarding() {
             </div>
             <div className="text-center">
               <h1 className="text-4xl font-bold">Welcome back!</h1>
-              <p className="mt-2 text-ink-soft">Sign in to your loft. Your pigeons missed you.</p>
+              <p className="mt-2 text-ink-soft">Sign in to your loft. Your pigeons missed you (they will not admit it).</p>
             </div>
             <div className="space-y-3">
               <input
@@ -211,7 +211,7 @@ export default function Onboarding() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
-                placeholder="Password"
+                placeholder="Password (shh)"
                 aria-label="Password"
                 className="w-full rounded-full border-2 border-ink bg-white px-5 py-3 text-center font-display text-2xl shadow-sticker outline-none focus:bg-sun-soft"
               />
@@ -279,8 +279,8 @@ export default function Onboarding() {
         {mode === 'signup' && step === 2 && (
           <section className="animate-float-up flex flex-1 flex-col gap-4 lg:flex-none">
             <div>
-              <h1 className="text-4xl font-bold">Where is your loft?</h1>
-              <p className="mt-2 text-ink-soft">Your pigeons fly home here. The distances are real.</p>
+              <h1 className="text-4xl font-bold">Where do you roost?</h1>
+              <p className="mt-2 text-ink-soft">Your pigeons fly home here. The distances are real, and so are the hills.</p>
             </div>
             <div className="relative">
               <input
@@ -292,12 +292,12 @@ export default function Onboarding() {
                 autoComplete="off"
                 autoFocus
                 className="w-full rounded-full border-2 border-ink bg-white py-3 pr-4 pl-11 text-lg shadow-sticker outline-none"
-                placeholder="Search a town or city"
+                placeholder="Search for a town, any town"
                 aria-label="Home loft"
               />
               <Icon name="search" size={20} className="absolute top-1/2 left-4 -translate-y-1/2" />
             </div>
-            {searching && <p className="text-xs text-ink-soft">Searching...</p>}
+            {searching && <p className="text-xs text-ink-soft">Unfolding the map...</p>}
             {searchError && <p className="text-xs font-bold text-coral">{searchError}</p>}
             {results.length > 0 && (
               <ul className="overflow-hidden rounded-3xl border-2 border-ink bg-white shadow-sticker-sm">
@@ -311,13 +311,13 @@ export default function Onboarding() {
                 ))}
               </ul>
             )}
-            {!searching && query.trim().length >= 2 && !place && results.length === 0 && !searchError && <p className="text-xs text-ink-soft">No place found yet.</p>}
+            {!searching && query.trim().length >= 2 && !place && results.length === 0 && !searchError && <p className="text-xs text-ink-soft">No such place on the pigeon map yet. Check the spelling.</p>}
             {place && (
               <Card tone="sun" className="flex items-center gap-3 p-3">
                 <Icon name="pin" size={22} className="text-coral" />
                 <div>
                   <p className="font-display font-semibold">{place.label}</p>
-                  <p className="text-xs text-ink-soft">Time zone {place.tz ?? browserTz()}</p>
+                  <p className="text-xs text-ink-soft">Time zone {place.tz ?? browserTz()}. Your pigeons will set their body clocks to it.</p>
                 </div>
               </Card>
             )}
@@ -335,18 +335,18 @@ export default function Onboarding() {
         <div className="mt-8 flex gap-3 lg:mt-10">
           {mode === 'signin' ? (
             <Button type="submit" tone="coral" size="lg" className="flex-1" disabled={!canSignIn}>
-              {submitting ? 'Opening your loft...' : 'Sign in'}
+              {submitting ? 'Opening your loft...' : 'Open my loft'}
             </Button>
           ) : (
             <>
             {step > 0 && (
-              <Button tone="paper" size="lg" aria-label="Back" onClick={() => setStep(step - 1)} disabled={submitting}>
+              <Button tone="paper" size="lg" aria-label="Back a step" onClick={() => setStep(step - 1)} disabled={submitting}>
                 <Icon name="return" size={20} />
               </Button>
             )}
             {step < 2 ? (
               <Button tone="coral" size="lg" className="flex-1" disabled={step === 0 ? !nameOk : !passwordOk} onClick={() => setStep(step + 1)}>
-                Next
+                Onwards
               </Button>
             ) : (
               <Button type="submit" tone="coral" size="lg" className="flex-1" disabled={!canSubmit}>
@@ -365,7 +365,7 @@ export default function Onboarding() {
 
         {step === 0 && (
           <p className="mt-4 text-center text-sm text-ink-soft">
-            {mode === 'signup' ? 'Already have a loft? ' : 'New here? '}
+            {mode === 'signup' ? 'Already have a loft? ' : 'New to the flock? '}
             <button
               type="button"
               onClick={() => switchMode(mode === 'signup' ? 'signin' : 'signup')}

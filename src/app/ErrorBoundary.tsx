@@ -53,7 +53,7 @@ export default class ErrorBoundary extends Component<
           className="rounded-full border-2 border-ink bg-white px-4 py-1 font-display font-semibold shadow-sticker-sm"
           onClick={() => this.setState({ error: null })}
         >
-          Try again
+          Pick it up and try again
         </button>
       </div>
     );

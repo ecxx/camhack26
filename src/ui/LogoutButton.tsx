@@ -107,7 +107,7 @@ export default function LogoutButton({ compact, className }: { compact?: boolean
   
               <div className="mt-5 flex gap-3">
                 <Button tone="paper" size="lg" className="flex-1" onClick={close} disabled={busy}>
-                  Stay
+                  Stay a while
                 </Button>
                 <Button tone="coral" size="lg" className="flex-1" onClick={() => void onLogout()} disabled={busy}>
                   {busy ? 'Flapping off...' : 'Log out'}

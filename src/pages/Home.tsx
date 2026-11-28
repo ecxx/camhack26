@@ -170,7 +170,7 @@ export default function Home() {
               </div>
             )}
             <LinkButton to="/loft" tone="paper" size="sm">
-              <Icon name="home" size={16} /> Your loft
+              <Icon name="home" size={16} /> Back to the loft
             </LinkButton>
           </div>
         )}

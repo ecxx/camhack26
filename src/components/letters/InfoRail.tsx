@@ -22,7 +22,7 @@ export default function InfoRail({ others, kmByUser, flights, pigeonById, nowMs 
   return (
     <aside className="hidden h-full w-[300px] shrink-0 flex-col gap-5 overflow-y-auto border-l-2 border-ink bg-paper-2/60 p-4 xl:flex">
       <section>
-        <h2 className="mb-2 font-display text-sm font-bold tracking-wide text-ink-soft uppercase">Who’s here</h2>
+        <h2 className="mb-2 font-display text-sm font-bold tracking-wide text-ink-soft uppercase">Who’s on the perch</h2>
         <ul className="space-y-2">
           {others.map((u) => {
             const km = kmByUser[u.id];
@@ -44,9 +44,9 @@ export default function InfoRail({ others, kmByUser, flights, pigeonById, nowMs 
         </ul>
       </section>
       <section>
-        <h2 className="mb-2 font-display text-sm font-bold tracking-wide text-ink-soft uppercase">Your pigeons here</h2>
+        <h2 className="mb-2 font-display text-sm font-bold tracking-wide text-ink-soft uppercase">Your pigeons on the job</h2>
         {flights.length === 0 ? (
-          <p className="rounded-2xl border-2 border-dashed border-ink/30 p-3 text-sm text-ink-soft">None of yours are out.</p>
+          <p className="rounded-2xl border-2 border-dashed border-ink/30 p-3 text-sm text-ink-soft">None of yours are out. All tucked up at home.</p>
         ) : (
           <ul className="space-y-2">
             {flights.map((r) => {
