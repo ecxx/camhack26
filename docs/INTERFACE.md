@@ -199,8 +199,11 @@ These functions use the engine and Open-Meteo. They do not touch the database. E
 | `planReturnFlight(input)` | Builds a return flight on the reversed and sliced path of the parent. The seed is `hash(parent.id + 'return')`. | `ensureReturnFlight` | none |
 | `planInterceptFlight(input)` | Builds an intercept flight on the path of the target with `speedMult` 1.25. Calls `solveCatch` once. Sets `caughtAt` and `catchKm`. | `unsendMessage` | none |
 | `canIntercept(target, nowMs)` | Pure. `true` if the target is not landed, not lost and has no swap. Uses `UNSEND_CUTOFF_MS`. | `unsendMessage`, the unsend button | none |
+| `isPigeonJetLagged(pigeonId, recs, tzByUser, departsAt)` | Pure. `true` if the last delivered `delivery` flight of the pigeon crossed at least 2 h of UTC offset and `departsAt` is before the end of the jet lag. `recs` is a `FlightRec[]`. `tzByUser` maps a user id to an IANA time zone. | `sendMessage`, `ensureReturnFlight`, `unsendMessage` | none |
 
 Input of `planFlight`: `{ id, pigeon: PigeonSpec, origin, dest, departsAt, chars, jetLagged? }`. The caller builds `PigeonSpec` with `pigeonSpecFromRow`.
+
+`planReturnFlight` and `planInterceptFlight` also accept the optional `jetLagged?` (same meaning). The caller calls `isPigeonJetLagged` for the pigeon and passes the result. A jet-lagged flight has 0.7 times the speed and twice the stall rate.
 
 ### 7.3 Return flight values
 

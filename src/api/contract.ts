@@ -23,6 +23,7 @@ import { getTrackerImpl } from './tracker';
 import {
   canInterceptImpl,
   derivePigeonStatusImpl,
+  isPigeonJetLaggedImpl,
   planFlightImpl,
   planInterceptFlightImpl,
   planReturnFlightImpl,
@@ -642,6 +643,8 @@ export interface PlanReturnInput {
   fromKm?: number;
   /** Limping home (lost or caught pigeon): speed x 0.5. */
   limping?: boolean;
+  /** Pigeon is jet lagged at departsAt (TECH 8.10): speed x 0.7, double stall rate. Use isPigeonJetLagged. */
+  jetLagged?: boolean;
 }
 
 /** Build a return flight: reverse the sliced parent path, parentFlightId = parent.id, seed from parent.id + 'return'. */
@@ -656,6 +659,8 @@ export interface PlanInterceptInput {
   pigeon: PigeonSpec;
   /** Virtual ms, integer. Normally round(now()). */
   departsAt: number;
+  /** Pigeon is jet lagged at departsAt (TECH 8.10). Use isPigeonJetLagged. */
+  jetLagged?: boolean;
 }
 
 /**
@@ -672,6 +677,21 @@ export function planInterceptFlight(_input: PlanInterceptInput): Promise<Flight>
  */
 export function canIntercept(_target: Flight, _nowMs: number): boolean {
   return canInterceptImpl(_target, _nowMs, UNSEND_CUTOFF_MS);
+}
+
+/**
+ * Pure. true when the last delivery of the pigeon crossed at least 2 h of UTC offset (meta.fromUser to
+ * meta.toUser, offsets taken at its arrival) and departsAt is before arrivesAt + 2 h x hours crossed (TECH 8.10).
+ * `recs` is any list of flights. Only delivered `delivery` flights of this pigeon count. `tzByUser` maps a
+ * user id to an IANA time zone. An unknown user means no jet lag.
+ */
+export function isPigeonJetLagged(
+  _pigeonId: string,
+  _recs: readonly FlightRec[],
+  _tzByUser: Readonly<Record<string, string>>,
+  _departsAt: number,
+): boolean {
+  return isPigeonJetLaggedImpl(_pigeonId, _recs, _tzByUser, _departsAt);
 }
 
 // ---------------------------------------------------------------------------------------------

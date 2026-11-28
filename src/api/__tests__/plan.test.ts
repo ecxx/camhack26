@@ -4,19 +4,24 @@ import {
   UNSEND_CUTOFF_MS,
   canIntercept,
   derivePigeonStatus,
+  isPigeonJetLagged,
   planFlight,
   planInterceptFlight,
   planReturnFlight,
 } from '../contract';
+import type { FlightRec } from '../contract';
+import { nearestFixture, weatherForPath } from '../plan';
 import {
   effectiveEnd,
   indexPath,
   haversineKm,
+  offsetHoursBetween,
   type Flight,
 } from '../../engine';
 import {
   CAMBRIDGE,
   EDINBURGH,
+  NYC,
   T0,
   pigeon,
 } from '../../engine/__tests__/helpers';
@@ -247,5 +252,77 @@ describe('derivePigeonStatus', () => {
     const w = mk('w', 'wild', 1000, 2000);
     expect(derivePigeonStatus('p1', [w], 1500)).toBe('incoming');
     expect(derivePigeonStatus('p1', [w], 2500)).toBe('home');
+  });
+});
+
+describe('jet lag', () => {
+  const H = 3_600_000;
+  const tz = { cam: 'Europe/London', edi: 'Europe/London', nyc: 'America/New_York' };
+  const rec = (f: Flight, fromUser: string, toUser: string): FlightRec => ({
+    flight: f,
+    meta: { conversationId: 'c', messageId: 'm', fromUser, toUser, createdBy: fromUser, origin: f.path[0], dest: f.path[f.path.length - 1] },
+  });
+
+  it('passes jetLagged to return and intercept flights (slower)', async () => {
+    const parent = await delivery();
+    const base = { id: 'rj', parent, pigeon: pigeon(), departsAt: T0 };
+    const normal = await planReturnFlight(base);
+    const lagged = await planReturnFlight({ ...base, jetLagged: true });
+    expect(lagged.arrivesAt - lagged.departsAt).toBeGreaterThan((normal.arrivesAt - normal.departsAt) * 1.3);
+
+    const ibase = { id: 'ij', target: parent, pigeon: pigeon('showoff'), departsAt: T0 + 60_000 };
+    const a = await planInterceptFlight(ibase);
+    const b = await planInterceptFlight({ ...ibase, jetLagged: true });
+    expect(b.arrivesAt - b.departsAt).toBeGreaterThan(a.arrivesAt - a.departsAt);
+  });
+
+  it('isPigeonJetLagged: true after a transatlantic delivery until arrival + 2 h x hours', async () => {
+    const f = await planFlight({ id: 'ny', pigeon: pigeon(), origin: CAMBRIDGE, dest: NYC, departsAt: T0, chars: 50 });
+    const recs = [rec(f, 'cam', 'nyc')];
+    const hours = offsetHoursBetween(tz.cam, tz.nyc, f.arrivesAt);
+    expect(hours).toBe(5);
+    const end = f.arrivesAt + 2 * H * hours;
+    expect(isPigeonJetLagged('p1', recs, tz, f.arrivesAt)).toBe(true);
+    expect(isPigeonJetLagged('p1', recs, tz, end - 1)).toBe(true);
+    expect(isPigeonJetLagged('p1', recs, tz, end)).toBe(false);
+  });
+
+  it('isPigeonJetLagged: false for the same zone, other pigeons, lost flights, unknown zones and no delivery', async () => {
+    const uk = await delivery({ id: 'uk' });
+    expect(isPigeonJetLagged('p1', [rec(uk, 'cam', 'edi')], tz, uk.arrivesAt)).toBe(false);
+    const ny = await planFlight({ id: 'ny2', pigeon: pigeon(), origin: CAMBRIDGE, dest: NYC, departsAt: T0, chars: 50 });
+    const r = [rec(ny, 'cam', 'nyc')];
+    expect(isPigeonJetLagged('other', r, tz, ny.arrivesAt)).toBe(false);
+    expect(isPigeonJetLagged('p1', r, { cam: tz.cam }, ny.arrivesAt)).toBe(false);
+    expect(isPigeonJetLagged('p1', [rec({ ...ny, outcome: 'lost' }, 'cam', 'nyc')], tz, ny.arrivesAt)).toBe(false);
+    expect(isPigeonJetLagged('p1', [], tz, ny.arrivesAt)).toBe(false);
+  });
+
+  it('isPigeonJetLagged: only the last delivery counts', async () => {
+    const ny = await planFlight({ id: 'ny3', pigeon: pigeon(), origin: CAMBRIDGE, dest: NYC, departsAt: T0, chars: 50 });
+    const back = await planFlight({ id: 'uk3', pigeon: pigeon(), origin: NYC, dest: CAMBRIDGE, departsAt: ny.arrivesAt + 1000, chars: 50 });
+    const recs = [rec(ny, 'cam', 'nyc'), rec({ ...back, arrivesAt: ny.arrivesAt + 1_000_000 }, 'nyc', 'nyc')];
+    // The last delivery stayed in one zone, so there is no jet lag.
+    expect(isPigeonJetLagged('p1', recs, tz, ny.arrivesAt + 2_000_000)).toBe(false);
+  });
+});
+
+describe('weather fallback fixture', () => {
+  it('picks the recorded route nearest to the path', () => {
+    expect(nearestFixture([CAMBRIDGE, EDINBURGH])).toBe('cambridge-edinburgh');
+    expect(nearestFixture([EDINBURGH, CAMBRIDGE])).toBe('cambridge-edinburgh');
+    expect(nearestFixture([NYC, CAMBRIDGE])).toBe('new-york-cambridge');
+    expect(nearestFixture([CAMBRIDGE, NYC])).toBe('new-york-cambridge');
+    expect(nearestFixture([CAMBRIDGE, [-2.6, 51.45]])).toBe('cambridge-bristol');
+    expect(nearestFixture([[-2.6, 51.45], EDINBURGH])).toBe('bristol-edinburgh');
+    // Near but not on a route: Oxford to Glasgow is closest to Bristol-Edinburgh or Cambridge-Edinburgh.
+    expect(nearestFixture([[-1.26, 51.75], [-4.25, 55.86]])).toMatch(/edinburgh$/);
+  });
+
+  it('returns weather from the nearest fixture when the API fails', async () => {
+    const pts = await weatherForPath([NYC, CAMBRIDGE]);
+    expect(pts.length).toBeGreaterThan(0);
+    // The New York fixture has points over the Atlantic. The Cambridge-Edinburgh fixture has none there.
+    expect(pts.some((p) => p.lng < -30)).toBe(true);
   });
 });
