@@ -274,10 +274,6 @@ export const breadcrumbsToast = () => ({ title: 'Crumbs are out', body: 'A wild 
 
 export const loftTitle = (userName: string) => `${userName}’s loft`;
 export const eggLine = (parent: string, deliveries: number) => `${parent} laid it after ${deliveries} deliveries. Expect a chip off the old block.`;
-export function loftSub(town: string, total: number, home: number): { lead: string; home: string; tail: string } {
-  const tail = home === total ? 'Everyone’s in.' : home === 0 ? 'Everyone’s out working.' : 'The rest are out working.';
-  return { lead: `${town} · ${total} ${total === 1 ? 'pigeon' : 'pigeons'} · `, home: `${home} at home`, tail };
-}
 export const ledgerLine = {
   homeFrom: (pigeon: string, town: string) => `${pigeon} got back from ${town}`,
   delivered: (pigeon: string, person: string) => `${pigeon} delivered to ${person}`,

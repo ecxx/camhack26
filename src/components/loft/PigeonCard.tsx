@@ -131,7 +131,10 @@ export function PigeonCard({ pigeon, status, hunger, jetlag, deliveries, note, b
         </div>
         <div className="mt-auto flex gap-2">
           <Button tone="sun" size="sm" onClick={onFeed} disabled={busy || !canFeed} className="flex-1">
-            Feed · {FEED_COST_SEEDS} <Icon name="grain" size={16} />
+            <span className="inline-flex items-center gap-0.5">
+              Feed · {FEED_COST_SEEDS}
+              <Icon name="grain" size={16} />
+            </span>
           </Button>
         </div>
       </div>

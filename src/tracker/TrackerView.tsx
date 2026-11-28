@@ -210,7 +210,6 @@ export default function TrackerView({ data, now }: { data: TrackerPayload; now: 
             <div className="mx-auto mt-3 w-fit rounded-2xl border-2 border-ink bg-white p-3">
               <QRCodeSVG value={url} size={150} fgColor="#2d2552" />
             </div>
-            <p className="mt-2 text-xs text-ink-soft">No sign-in. We will not read your scroll.</p>
           </Card>
           <Card tone="sun" className="p-4 text-sm" as="section">
             <p className="font-display font-semibold">The small print</p>

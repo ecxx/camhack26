@@ -24,7 +24,7 @@ import { useNow } from '../clock';
 import { EggCard } from '../components/loft/EggCard';
 import { LureCard } from '../components/loft/LureCard';
 import { PigeonCard, type CardStatus } from '../components/loft/PigeonCard';
-import { breadcrumbsToast, fedToast, loftSub, loftTitle, pigeonNote } from '../copy/templates';
+import { breadcrumbsToast, fedToast, loftTitle, pigeonNote } from '../copy/templates';
 import towns from '../../fixtures/towns.json';
 import { hungry, nearestTown, type Town } from '../engine';
 import Icon from '../ui/Icon';
@@ -114,9 +114,9 @@ export default function Pigeons() {
   const pigeonById = useMemo(() => new Map(pigeons.data.map((i) => [i.pigeon.id, i.pigeon])), [pigeons.data]);
   const eggCards = useMemo(() => unhatchedEggs(eggs.data, pigeons.data.map((i) => i.pigeon)), [eggs.data, pigeons.data]);
 
-  const atHome = items.filter((i) => i.item.status === 'home').length;
+  // UI only: one batch of crumbs at a time. The API does not enforce this.
+  const crumbsOut = lures.data.some((v) => lureState(v.flight?.flight ?? null, t) === 'out');
   const profile = session.profile;
-  const sub = loftSub(profile?.home_label ?? 'Home', items.length, atHome);
   const seeds = balance.data;
 
   const run = async (id: string, fn: () => Promise<unknown>, after?: () => void) => {
@@ -151,10 +151,6 @@ export default function Pigeons() {
         <div className="flex-1">
           <h1 className="text-3xl font-bold md:text-4xl">{profile ? loftTitle(profile.username) : 'Your loft'}</h1>
           <Squiggle color="var(--color-mint)" />
-          <p className="mt-2 text-ink-soft">
-            {sub.lead}
-            <b className="text-ink">{sub.home}</b>. {sub.tail}
-          </p>
         </div>
         <Card tone="sun" className="flex items-center gap-3 px-4 py-3 xl:hidden">
           {jar}
@@ -212,7 +208,7 @@ export default function Pigeons() {
                 <Button
                   tone="coral"
                   className="mt-auto"
-                  disabled={seeds < BREADCRUMB_COST_SEEDS || busyId === 'breadcrumbs'}
+                  disabled={crumbsOut || seeds < BREADCRUMB_COST_SEEDS || busyId === 'breadcrumbs'}
                   onClick={() =>
                     void run('breadcrumbs', () => scatterBreadcrumbs(), () =>
                       push({ icon: <Icon name="bread" size={26} />, ...breadcrumbsToast(), tone: 'lilac' }),
@@ -221,7 +217,7 @@ export default function Pigeons() {
                       .catch(() => undefined)
                   }
                 >
-                  {busyId === 'breadcrumbs' ? 'Scattering…' : `Scatter for ${BREADCRUMB_COST_SEEDS} seeds`}
+                  {busyId === 'breadcrumbs' ? 'Scattering…' : crumbsOut ? 'Crumbs are out' : `Scatter for ${BREADCRUMB_COST_SEEDS} seeds`}
                 </Button>
               </Card>
               {eggCards.map((egg) => (

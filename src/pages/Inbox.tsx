@@ -7,7 +7,7 @@ import { Card, SectionTitle, SeedPill, Squiggle } from "../ui/kit";
 
 /** The /inbox right pane on desktop. Below lg the layout hides it and shows the list page. */
 export default function Inbox() {
-  const { nowMs, out, pigeonById, placeOf, home } = useAirFlights();
+  const { nowMs, out, pigeonById, placeOf } = useAirFlights();
   const seeds = useSeedBalance();
 
   return (
@@ -16,9 +16,6 @@ export default function Inbox() {
         <div>
           <h1 className="text-3xl font-bold">Your pigeons</h1>
           <Squiggle />
-          <p className="mt-2 text-ink-soft">
-            {out.length} out · {home} at home
-          </p>
         </div>
         {!seeds.loading && <SeedPill seeds={seeds.data} />}
       </header>
