@@ -68,7 +68,7 @@ The team has two people:
 
 Each person works on a separate branch and merges to `main` with a pull request. The hours are the estimates from [TECH.md §11](TECH.md).
 
-**Branches (2026-11-28):** `main` contains all of the U1 and U2 work. Make new branches from `main`.
+**Branches (2026-11-28):** `main` contains all of the U1 and U2 work. Make new branches from `main`. See [HANDOFF-U2.md](HANDOFF-U2.md) for the split of the next work. Do not change the UI until the redesign is on `main`.
 
 ### 3.1 MVP
 
@@ -84,9 +84,9 @@ Each person works on a separate branch and merges to `main` with a pull request.
 | 8 | Stale typing indicator | U2 | 2 | 🔄 | The code and the unit tests are complete. A test with two users is not done. |
 | 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | 🔄 | The code is complete: `planInterceptFlight`, `canIntercept` and the race camera (U1), and `unsendMessage` (U2). `src/api/planFallback.ts` is now dead code. Delete it. A live race is not tested. |
 | 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | 🔄 | The weight meter, the 280-character limit and the ETA are complete. The ETA does not use the wind yet. |
-| 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | 🔄 | Done: `rig-seeds.ts`, real fixtures, and `seed.ts` (`--dry-run`, `--world`). To do: the first live run, with `npm run seed -- --world rehearsal`. ⛔ Wait: eggs, lures and swaps (tasks 16, 18, 19). |
+| 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | 🔄 | Done: `rig-seeds.ts`, real fixtures, `seed.ts` (`--dry-run`, `--world`) and `npm run e2e` (a live test of the data flow). The seed script ran one time. ⛔ Wait: eggs, lures and swaps (tasks 16, 18, 19). |
 | 12 | Polish: sprites for each flight kind, sounds, toasts | Both | 3 | ⬜ | |
-| 12a | RLS policies, migrations, RPCs, Realtime publication | U2 | 4 | 🔄 | Migration `0006_u2_rules.sql` adds the caps, a policy and the `find_or_create_direct` RPC. Make sure that it is on the live database (`supabase db push`). |
+| 12a | RLS policies, migrations, RPCs, Realtime publication | U2 | 4 | ✅ | Migrations `0001` to `0006` are on the live database. `npm run e2e` checks the RLS rules and the `find_or_create_direct` RPC. |
 | 12b | Integration and bug fixes | Both | 6 | 🔄 | `main` contains all of the U1 and U2 work (2026-11-28). The merge had one conflict, in this file. Two fixes went into `src/api/pigeons.ts` (a caught target pigeon is `waiting` from `caughtAt`). |
 | 12c | Demo rehearsal | Both | 3 | ⬜ | Rehearse in a test clock world. Do not use the `main` world. |
 | | **MVP total** | | **≈67** | | |

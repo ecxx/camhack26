@@ -57,6 +57,7 @@ const as = (c: SupabaseClient) => setClientForTests(c);
 // ------------------------------------------------------------------ reporting
 const results: { step: string; name: string; ok: boolean; detail: string }[] = [];
 let step = '';
+let skipped = false;
 const scrub = (s: string) => s.split(ANON).join('<key>').split(PASSWORD).join('<pw>');
 function record(name: string, ok: boolean, detail = '') {
   results.push({ step, name, ok, detail });
@@ -115,46 +116,59 @@ async function main() {
   });
   if (!camProfile || !ediProfile) return;
 
-  // 3
+  // 3: pick a sender with 2 home pigeons (the test sends one message and chases it with a second pigeon).
   step = '3 pigeons';
-  as(camC);
-  const loadCam = async () => {
-    const p = ((await camC.from('pigeons').select('*').eq('owner_id', camProfile.id)).data ?? []) as PigeonRow[];
-    const fl = (
-      ((await camC.from('flights').select('*').in('pigeon_id', p.map((x) => x.id))).data ?? []) as FlightRow[]
-    ).map(flightFromRow);
-    return { pigeons: p, status: pigeonStatuses(p, fl, now()) };
+  type Side = { name: string; c: SupabaseClient; profile: UserRow };
+  const sides: Side[] = [
+    { name: 'cam', c: camC, profile: camProfile },
+    { name: 'edi', c: ediC, profile: ediProfile },
+  ];
+  const homePigeons = async (s: Side) => {
+    const p = ((await s.c.from('pigeons').select('*').eq('owner_id', s.profile.id)).data ?? []) as PigeonRow[];
+    const fl = (((await s.c.from('flights').select('*')).data ?? []) as FlightRow[]).map(flightFromRow);
+    return { all: p, homes: pigeonStatuses(p, fl, now()).filter((x) => x.status === 'home').map((x) => x.pigeon) };
   };
-  let camState = await loadCam();
-  await check('cam has at least 2 home pigeons', async () => {
-    let homes = camState.status.filter((s) => s.status === 'home');
-    const info = `${camState.pigeons.length} pigeons, ${homes.length} home`;
-    if (homes.length < 2) {
-      if (camState.pigeons.length === 0) {
-        await createStarterFlock();
-        camState = await loadCam();
-        homes = camState.status.filter((s) => s.status === 'home');
-      } else {
-        throw new Error(`${info}; createStarterFlock does nothing when the user has pigeons (and the cap is 4)`);
-      }
+  let found: { side: Side; homes: PigeonRow[] } | undefined;
+  const counts: string[] = [];
+  for (const s of sides) {
+    as(s.c);
+    let h = await homePigeons(s);
+    if (h.all.length === 0) {
+      await createStarterFlock();
+      h = await homePigeons(s);
     }
-    must(homes.length >= 2, `${info} after the starter flock`);
-    return `${info} -> ${homes.length} home`;
-  });
-  const homes = camState.status.filter((s) => s.status === 'home').map((s) => s.pigeon);
+    counts.push(`${s.name} ${h.homes.length}/${h.all.length} home`);
+    if (!found && h.homes.length >= 2) found = { side: s, homes: h.homes };
+  }
+  if (!found) {
+    console.log(`SKIP  [${step}] no demo account has 2 home pigeons (${counts.join(', ')}).`);
+    console.log('      Wait until the pigeons land, or reset the demo data: npm run seed -- --world rehearsal');
+    skipped = true;
+    return;
+  }
+  const sender = found.side;
+  const homes = found.homes;
+  const recip = sides.find((s) => s !== sender)!;
+  record(`sender ${sender.name} has 2 home pigeons`, true, counts.join(', '));
 
   // 4
   step = '4 conversation';
+  as(sender.c);
   let convId = '';
   await check('findOrCreateDirect twice gives the same id', async () => {
-    const a = await findOrCreateDirect(ediProfile.id);
-    const b = await findOrCreateDirect(ediProfile.id);
+    const a = await findOrCreateDirect(recip.profile.id);
+    const b = await findOrCreateDirect(recip.profile.id);
     must(a.id === b.id, `ids differ ${a.id} ${b.id}`);
     convId = a.id;
     ids.conversation = a.id;
     return a.id;
   });
-  if (!convId || homes.length < 2) return;
+  await check('find_or_create_direct RPC exists (migration 0006)', async () => {
+    const r = await sender.c.rpc('find_or_create_direct', { p_other: recip.profile.id });
+    if (r.error) throw r.error;
+    must((r.data as { id?: string })?.id === convId, 'RPC gave another conversation');
+  });
+  if (!convId) return;
 
   // 5
   step = '5 send';
@@ -165,7 +179,7 @@ async function main() {
     const r = await sendMessage({
       conversationId: convId,
       body: `${TAG} #1`,
-      pigeonByRecipient: { [ediProfile.id]: homes[0].id },
+      pigeonByRecipient: { [recip.profile.id]: homes[0].id },
     });
     msg1 = r.message;
     ids.messages.push(r.message.id);
@@ -179,22 +193,23 @@ async function main() {
     must(flight1 && flight1Rec, 'no flight');
     const f = flight1;
     must(f.kind === 'delivery', `kind ${f.kind}`);
-    must(flight1Rec.meta.fromUser === camProfile.id && flight1Rec.meta.toUser === ediProfile.id, 'from/to wrong');
-    must(f.pigeonId === homes[0].id, 'pigeon is not cam pigeon');
+    must(flight1Rec.meta.fromUser === sender.profile.id && flight1Rec.meta.toUser === recip.profile.id, 'from/to wrong');
+    must(f.pigeonId === homes[0].id, 'pigeon is not the sender pigeon');
     must(f.arrivesAt > f.departsAt, 'arrivesAt <= departsAt');
     must(f.path.length > 1, `path length ${f.path.length}`);
-    const direct = haversineKm([camProfile.home_lng, camProfile.home_lat], [ediProfile.home_lng, ediProfile.home_lat]);
+    const direct = haversineKm([sender.profile.home_lng, sender.profile.home_lat], [recip.profile.home_lng, recip.profile.home_lat]);
     const ratio = f.distanceKm / direct;
     must(Math.abs(ratio - 1) <= 0.3, `distanceKm ${f.distanceKm.toFixed(0)} vs haversine ${direct.toFixed(0)}`);
     return `${f.distanceKm.toFixed(0)} km (haversine ${direct.toFixed(0)}), ${f.path.length} points, ${((f.arrivesAt - f.departsAt) / 3600_000).toFixed(1)} h`;
   });
   if (!flight1 || !msg1) return;
   const flightId = flight1.id;
+  const m1 = msg1;
 
   // 6
   step = '6 RLS + tracker';
-  await check('edi can select the flight', async () => {
-    const r = await ediC.from('flights').select('id').eq('id', flightId);
+  await check(`${recip.name} can select the flight`, async () => {
+    const r = await recip.c.from('flights').select('id').eq('id', flightId);
     if (r.error) throw r.error;
     must((r.data ?? []).length === 1, `${(r.data ?? []).length} rows`);
   });
@@ -215,94 +230,57 @@ async function main() {
 
   // 7
   step = '7 receipts';
-  as(ediC);
+  as(recip.c);
   await check('markRead creates a flight_reads row', async () => {
     const r = await markRead(flightId);
-    must(r.flight_id === flightId && r.reader_id === ediProfile.id, 'row mismatch');
-    const sel = await ediC.from('flight_reads').select('*').eq('flight_id', flightId);
+    must(r.flight_id === flightId && r.reader_id === recip.profile.id, 'row mismatch');
+    const sel = await recip.c.from('flight_reads').select('*').eq('flight_id', flightId);
     must((sel.data ?? []).length === 1, 'row not found');
   });
   await check('markRead again is idempotent', async () => {
     const r = await markRead(flightId);
     must(r.flight_id === flightId, 'row mismatch');
   });
-  await check('ensureReturnFlight: not due before landing (null) or a valid return', async () => {
+  await check('ensureReturnFlight: not due before landing (null)', async () => {
     const r = await ensureReturnFlight(flightId);
-    if (r === null) {
-      const t = returnTiming({ parent: flight1!, readAt: now(), interceptChild: null });
-      must(t != null, 'returnTiming null');
-      return `null (delivery lands in ${((flight1!.arrivesAt - now()) / 3600_000).toFixed(1)} h); returnTiming reason ${t.reason}, dueAt = arrivesAt (${t.dueAt === flight1!.arrivesAt})`;
-    }
-    ids.flights.push(r.flight.id);
-    must(r.flight.kind === 'return' && r.flight.parentFlightId === flightId, 'not a return of the delivery');
-    must(r.flight.pigeonId === homes[0].id, 'wrong pigeon');
-    must(r.meta.fromUser === ediProfile.id && r.meta.toUser === camProfile.id, 'from/to wrong');
-    const p = r.flight.path;
-    must(p.length > 1, 'path too short');
-    const first = p[0];
-    const last = p[p.length - 1];
-    must(haversineKm(last, [camProfile.home_lng, camProfile.home_lat]) < 5, 'return does not end at cam home');
-    must(haversineKm(first, flight1!.path[flight1!.path.length - 1]) < 5, 'return does not start at edi end');
-    const again = await ensureReturnFlight(flightId);
-    must(again?.flight.id === r.flight.id, 'second call gave another row');
-    return `return ${r.flight.id}`;
+    must(r === null, 'a return was created before the delivery landed');
+    const t = returnTiming({ parent: flight1!, readAt: now(), interceptChild: null });
+    must(t != null && t.dueAt === flight1!.arrivesAt, 'returnTiming: dueAt is not arrivesAt');
+    return `null (lands in ${((flight1!.arrivesAt - now()) / 3600_000).toFixed(1)} h); reason ${t.reason}`;
   });
-  await check('ensureReturnFlight on an existing landed delivery returns the existing return (if any)', async () => {
-    const rows = ((await ediC.from('flights').select('*').eq('kind', 'return')).data ?? []) as FlightRow[];
-    const existing = rows.find((r) => r.parent_flight_id && r.from_user && r.to_user);
-    if (!existing) return 'skipped (no existing return visible to edi)';
+  await check('ensureReturnFlight on a landed delivery gives one return (23505 rule)', async () => {
+    const rows = ((await recip.c.from('flights').select('*').eq('kind', 'return')).data ?? []) as FlightRow[];
+    const existing = rows.find((r) => r.parent_flight_id && r.from_user === recip.profile.id);
+    if (!existing) return 'skipped (no landed delivery with a return)';
     const r = await ensureReturnFlight(existing.parent_flight_id!);
     must(r?.flight.id === existing.id, 'did not return the existing return row');
     return `same row ${existing.id}`;
   });
 
-  // 8
+  // 8: unsend message #1 with the second home pigeon (all checks on flight 1 are done).
   step = '8 unsend';
-  as(camC);
-  let msg2: MessageRow | undefined;
-  let flight2: Flight | undefined;
-  await check('second message with another home pigeon', async () => {
-    const r = await sendMessage({
-      conversationId: convId,
-      body: `${TAG} #2`,
-      pigeonByRecipient: { [ediProfile.id]: homes[1].id },
-    });
-    msg2 = r.message;
-    ids.messages.push(r.message.id);
-    flight2 = r.flights[0].flight;
-    ids.flights.push(flight2.id);
-    return `message ${r.message.id}, flight ${flight2.id}`;
+  as(sender.c);
+  await check('unsendMessage -> system message + intercept flight', async () => {
+    const r = await unsendMessage({ messageId: m1.id, targets: [{ deliveryFlightId: flightId, pigeonId: homes[1].id }] });
+    ids.messages.push(r.systemMessage.id);
+    must(r.systemMessage.is_system && r.systemMessage.body === UNSEND_BODY, 'system message wrong');
+    must(r.systemMessage.reply_to === m1.id, 'reply_to wrong');
+    must(r.intercepts.length === 1, `${r.intercepts.length} intercepts`);
+    const ic = r.intercepts[0].flight;
+    ids.flights.push(ic.id);
+    must(ic.kind === 'intercept' && ic.parentFlightId === flightId, 'intercept shape wrong');
+    must(ic.pigeonId === homes[1].id, 'chaser pigeon wrong');
+    must((ic.caughtAt == null) === (ic.catchKm == null), `caughtAt ${ic.caughtAt} catchKm ${ic.catchKm}`);
+    return `system ${r.systemMessage.id}, intercept ${ic.id}, ${ic.caughtAt != null ? `caught at ${ic.catchKm?.toFixed(0)} km` : 'escaped'}`;
   });
-  if (msg2 && flight2) {
-    const m2 = msg2;
-    const f2 = flight2;
-    const third = camState.pigeons.map((p) => p.id).filter((id) => id !== homes[0].id && id !== homes[1].id);
-    const chaserId = homes[2]?.id ?? third[0];
-    await check('unsendMessage -> system message + intercept flight', async () => {
-      must(chaserId, 'cam has no third pigeon to chase with (needs 3 pigeons, 1 outbound for each delivery)');
-      const r = await unsendMessage({
-        messageId: m2.id,
-        targets: [{ deliveryFlightId: f2.id, pigeonId: chaserId }],
-      });
-      ids.messages.push(r.systemMessage.id);
-      must(r.systemMessage.is_system && r.systemMessage.body === UNSEND_BODY, 'system message wrong');
-      must(r.systemMessage.reply_to === m2.id, 'reply_to wrong');
-      must(r.intercepts.length === 1, `${r.intercepts.length} intercepts`);
-      const ic = r.intercepts[0].flight;
-      ids.flights.push(ic.id);
-      must(ic.kind === 'intercept' && ic.parentFlightId === f2.id, 'intercept shape wrong');
-      must((ic.caughtAt == null) === (ic.catchKm == null), `caughtAt ${ic.caughtAt} catchKm ${ic.catchKm}`);
-      return `system ${r.systemMessage.id}, intercept ${ic.id}, ${ic.caughtAt != null ? `caught at ${ic.catchKm?.toFixed(0)} km` : 'escaped'}`;
-    });
-    await check('second unsend of the same target fails', async () => {
-      try {
-        await unsendMessage({ messageId: m2.id, targets: [{ deliveryFlightId: f2.id, pigeonId: chaserId ?? homes[0].id }] });
-      } catch (e) {
-        return `rejected: ${(e as { code?: string }).code}`;
-      }
-      throw new Error('second unsend succeeded');
-    });
-  }
+  await check('second unsend of the same target fails', async () => {
+    try {
+      await unsendMessage({ messageId: m1.id, targets: [{ deliveryFlightId: flightId, pigeonId: homes[1].id }] });
+    } catch (e) {
+      return `rejected: ${(e as { code?: string }).code}`;
+    }
+    throw new Error('second unsend succeeded');
+  });
 
   // 9
   step = '9 seeds';
@@ -314,11 +292,11 @@ async function main() {
 
   // 10
   step = '10 pure';
-  await check('derivePigeonStatus of the step 5 pigeon is outbound', async () => {
-    const own = ((await camC.from('flights').select('*').eq('pigeon_id', homes[0].id)).data ?? []) as FlightRow[];
-    const fl = own.map(flightFromRow);
-    const s = derivePigeonStatus(homes[0].id, fl, now());
-    must(s === 'outbound', `status ${s}`);
+  await check('derivePigeonStatus: both pigeons are outbound', async () => {
+    const fl = (((await sender.c.from('flights').select('*')).data ?? []) as FlightRow[]).map(flightFromRow);
+    const a = derivePigeonStatus(homes[0].id, fl, now());
+    const b = derivePigeonStatus(homes[1].id, fl, now());
+    must(a === 'outbound' && b === 'outbound', `statuses ${a}, ${b}`);
   });
   await check('feedWithOutcome has no entry after now', async () => {
     const t = now();
@@ -326,16 +304,16 @@ async function main() {
     must(feed.every((e) => e.atMs <= t), 'an entry is in the future');
     return `${feed.length} entries`;
   });
-  await check('fetchMessages sees both bodies', async () => {
-    const rows = await fetchMessages(camC, convId);
-    must(rows.some((r) => r.body === `${TAG} #1`) && rows.some((r) => r.body === `${TAG} #2`), 'missing');
+  await check('fetchMessages sees the message and the system message', async () => {
+    const rows = await fetchMessages(sender.c, convId);
+    must(rows.some((r) => r.body === `${TAG} #1`) && rows.some((r) => r.is_system && r.reply_to === m1.id), 'missing');
   });
 }
 
 await main();
 const fails = results.filter((r) => !r.ok);
 console.log('\nSummary');
-console.log(`  PASS ${results.length - fails.length}   FAIL ${fails.length}`);
+console.log(`  PASS ${results.length - fails.length}   FAIL ${fails.length}${skipped ? '   (stopped early: SKIP)' : ''}`);
 for (const r of results) console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  [${r.step}] ${r.name}`);
 console.log('\nCreated');
 console.log(`  conversation: ${ids.conversation}`);
