@@ -73,7 +73,8 @@ SwiftShader logs `GPU stall due to ReadPixels` warnings. These warnings are not 
 - Flights take hours of virtual time. Use the director clock to make them land.
 - On `/secrets/director?world=rehearsal`, select "Change the shared server clock". Then select a speed (`60×`, `600×` or `3600×`).
 - Without the checkbox, the speed changes only the director tab ("Local preview").
-- Select `Reset` at the end of each test that changed the speed.
+- Select `1×` at the end of each test that changed the speed. Do not select `Reset` between the tests.
+- Caution: `Reset` moves the virtual time back to the real time. After a `Reset`, the flights that you sent at a fast speed are in the future or in the air again, and the pigeons are busy. Select `Reset` only at the end of all of the tests.
 
 ## 4. Safety rules
 
