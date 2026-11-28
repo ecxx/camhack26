@@ -237,3 +237,29 @@ The tests ran in the `rehearsal` world. The screenshots are in `/tmp/claude-1000
 - The headless browser has no emoji font. The emoji in the swap label shows as an empty box. This is not a bug in the app.
 - Both chats show "arrived a bit soggy" and a smudged body on the received scroll. This is rain damage (task 15) on the seeded flights. It is not a swap bug.
 - B7 is blocked. The `/sky` map shows only the flights that are in the air. The seeded swap flights landed, so the map shows no flight and no swap icon (`b-bri-home.png`). A test of the icon needs a swap that is in the air. The unit tests of `swapPoint` do not replace this test.
+
+## 9. Test of the swap icon on the map (task 16, 2026-11-28)
+
+The test ran in the `rehearsal` world at 1×, at about 20:57 to 21:05 GMT. The screenshots are in `/private/tmp/claude-501/-Users-ecxx-Desktop-camhack/c0e8752b-f017-496c-9e36-e9cf6d61115a/scratchpad/swap-check/`. The test did not change the clock.
+
+Setup: `npm run seed -- --swap-now` inserted one new swapped pair (`bri` and `edi`) at the virtual now of the world. The swap was 5 virtual minutes before the insert. Flight A (`bri` to `edi`) is `485f55c2-…`. Flight B (`edi` to `bri`) is `08cfded5-…`. The script did not delete data.
+
+| Test | Result | Bugs | Screenshot |
+|---|---|---|---|
+| C1. `bri`: `/sky` has the swap marker ("Scrolls swapped") at the swap point | Pass | – | `bri-sky.png`, `bri-zoomed-crop.png` |
+| C2. `bri`: the swap icon is visible as a separate icon (zoom 9.2) | Pass | – | `bri-zoomed-crop.png` |
+| C3. `edi`: `/sky` has the swap marker at the same point | Pass | – | `edi-sky.png` |
+| C4. `edi`: the swap icon is visible | Fail | M2 | `edi-zoomed-crop.png` |
+| C5. No console error or page error for `bri` and `edi` | Pass | – | – |
+
+### Notes for test C
+
+- The swap point is lng -2.925, lat 54.070, in Morecambe Bay near Heysham. The label is "Liverpool", because `fixtures/towns.json` has 32 towns only, and Liverpool is the nearest of them. This is correct for the current town list.
+- At the default zoom, the pigeon pin of each user covered the swap icon. The pigeons were only about 10 virtual km past the swap point. A zoom in (3 levels) separated the icon from Wallace (`bri`).
+- Irn (`edi`) stalled at a "Rivals" event on the swap point. Its pin covered the swap icon at all zoom levels.
+
+### M2. A pigeon pin covers the swap icon
+
+- **Problem:** a pigeon pin has `z-index: 1`. The swap marker has no z-index. When a pigeon is on the swap point (for example, a stall just after the swap), the pin covers the swap icon.
+- **File:** `src/map/MultiFlightMap.tsx` (the swap markers).
+- **Fix options:** give the swap marker a z-index above the pins that are not selected, or move the icon a small distance from the path. The team must decide. The fix is not done.
