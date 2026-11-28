@@ -72,19 +72,19 @@ Each person works on a separate branch and merges to `main` with a pull request.
 
 | # | Task | Owner | Hrs | Status | Notes |
 |---|---|---|---|---|---|
-| 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | 🔄 | ⛔ Wait: save the profile and the home pin. ✅ Start now: the onboarding UI and the place search (Open-Meteo geocoding). |
+| 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | 🔄 | The code is complete: sign-in, onboarding, place search, session gate and the demo user switch. The Vercel deploy waits for S15 and S16. |
 | 2 | Flight engine: distance, wind, headwind, timeline builder, seeded RNG, unit tests | U1 | 9 | 🔄 | The scaffold does the engine core. |
-| 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | 🔄 | The scaffold does a map slice with one demo flight. ⛔ Wait: live flights from `useMyFlights()`. ✅ Start now: many pigeons from a local array, and the director panel. |
-| 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | U2 | 8 | ⬜ | ⛔ Wait: the send flow and the live inbox data. ✅ Start now: the chat components with test data (bubbles, sent-at stamps, arrival order, reply placeholder). |
+| 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | 🔄 | The scaffold does a map slice with one demo flight. `useMyFlights()` is ready on branch `u2/app`. The map can now read live flights. |
+| 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | U2 | 8 | 🔄 | The code and the unit tests are complete on `u2/app`. The pages are `/inbox`, `/new` and `/c/:id`. A test against the live database is not done. |
 | 5 | Event table, event feed, lost outcomes | U1 | 4 | ⬜ | |
-| 6 | Pigeons: starter flock, status, hunger, personalities, pigeon picker | U2 | 3 | ⬜ | ⛔ Wait: read and create pigeons in the database. ✅ Start now: the pigeon picker and the status badges with test data. |
-| 7 | Return flights and read receipts (with the wait timeout) | U2 | 3 | ⬜ | ⛔ Wait: insert `flight_reads` rows and return flights. ✅ Start now: the receipt tick UI. U1 can write the engine helper for return flights. |
-| 8 | Stale typing indicator | U2 | 2 | ⬜ | ⛔ Wait: send and receive the pings. ✅ Start now: the visibility function (`at + distance / 80 km/h`) and its tests. |
-| 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | ⬜ | ⛔ Wait: save the interceptor and the system message. ✅ Start now: the engine helper for the chaser, and the race on the map with local flights. |
-| 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | ⬜ | |
-| 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | ⬜ | ⛔ Wait: insert the seed flights in the database. ✅ Start now: the seed search (`rig-seeds.ts`) and a real rainy fixture. |
+| 6 | Pigeons: starter flock, status, hunger, personalities, pigeon picker | U2 | 3 | 🔄 | The code is complete. The page is `/pigeons`. All pigeons show as `home` until U1 writes `derivePigeonStatus`. |
+| 7 | Return flights and read receipts (with the wait timeout) | U2 | 3 | 🔄 | The code is complete. `src/api/returnFallback.ts` builds the return until U1 writes `planReturnFlight`. Delete the file after that. |
+| 8 | Stale typing indicator | U2 | 2 | 🔄 | The code and the unit tests are complete. A test with two users is not done. |
+| 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | ⬜ | U2 wrote `unsendMessage` (the system message and the interceptor insert). `src/api/planFallback.ts` plans the chaser until U1 writes `planInterceptFlight` and `canIntercept`. |
+| 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | 🔄 | The weight meter, the 280-character limit and the ETA are complete. The ETA does not use the wind yet. |
+| 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | ⬜ | `createFlight` with `createdBy` is ready on `u2/app`. The seed flights can go in the database. ✅ Start now: the seed search (`rig-seeds.ts`) and a real rainy fixture. |
 | 12 | Polish: sprites for each flight kind, sounds, toasts | Both | 3 | ⬜ | |
-| 12a | RLS policies, migrations, RPCs, Realtime publication | U2 | 4 | 🔄 | The scaffold writes the first migrations. ⛔ Wait: the contract can show rules that are missing. |
+| 12a | RLS policies, migrations, RPCs, Realtime publication | U2 | 4 | 🔄 | Migration `0006_u2_rules.sql` is on `u2/app`. It adds the caps, a policy and the `find_or_create_direct` RPC. Apply it with `supabase db push`. |
 | 12b | Integration and bug fixes | Both | 6 | ⬜ | |
 | 12c | Demo rehearsal | Both | 3 | ⬜ | Rehearse in a test clock world. Do not use the `main` world. |
 | | **MVP total** | | **≈67** | | |
