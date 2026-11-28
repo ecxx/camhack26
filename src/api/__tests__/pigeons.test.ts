@@ -127,14 +127,20 @@ describe('pickStarterPigeons', () => {
 });
 
 describe('pigeonStatuses', () => {
-  it('falls back to home while derivePigeonStatus is a stub, and warns once', () => {
+  it('uses the real derivePigeonStatus (U1) by default', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const out = pigeonStatuses([pigeon('p1'), pigeon('p2')], [flight('f1', 'p1', 0)], 50);
-    expect(out.map((s) => s.status)).toEqual(['home', 'home']);
-    expect(out.every((s) => s.flightId === null)).toBe(true);
-    pigeonStatuses([pigeon('p1')], [], 0);
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect(out[0]).toMatchObject({ status: 'outbound', flightId: 'f1' });
+    expect(out[1]).toMatchObject({ status: 'home', flightId: null });
+    expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+
+  it('a caught target pigeon is waiting from the catch (interceptor flies another pigeon)', () => {
+    const target = { ...flight('t', 'p1', 0), arrivesAt: 10_000 };
+    const chaser = { ...flight('c', 'p9', 100), kind: 'intercept' as const, parentFlightId: 't', caughtAt: 400, arrivesAt: 10_000 };
+    const [atCatch] = pigeonStatuses([pigeon('p1')], [target, chaser], 500);
+    expect(atCatch).toMatchObject({ status: 'waiting', flightId: 't' });
   });
 
   it('passes only the flights of each pigeon and picks the newest departed flight', () => {

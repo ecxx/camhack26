@@ -186,9 +186,19 @@ export function pigeonStatuses(
     if (list) list.push(f);
     else byPigeon.set(f.pigeonId, [f]);
   }
+  const byParent = new Map<string, Flight[]>();
+  for (const f of flights) {
+    if (!f.parentFlightId) continue;
+    const list = byParent.get(f.parentFlightId);
+    if (list) list.push(f);
+    else byParent.set(f.parentFlightId, [f]);
+  }
   return pigeons.map((pigeon) => {
     const own = byPigeon.get(pigeon.id) ?? [];
-    const status = derive(pigeon.id, own, nowMs);
+    // Also pass the children of the own flights (an interceptor flies another pigeon): a caught target
+    // ends at the caughtAt of its interceptor (INTERFACE 6). derivePigeonStatus filters by pigeonId itself.
+    const children = own.flatMap((f) => (byParent.get(f.id) ?? []).filter((c) => c.pigeonId !== pigeon.id));
+    const status = derive(pigeon.id, children.length ? [...own, ...children] : own, nowMs);
     let flightId: string | null = null;
     if (status !== 'home') {
       let best: Flight | null = null;
