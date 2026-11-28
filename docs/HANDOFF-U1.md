@@ -12,7 +12,7 @@ This document tells the U1 developer (or the U1 agent) the state of the project 
 | `npm test` | 389 tests pass |
 | `npm run e2e` (live database) | 31 checks pass |
 
-A rebrand to "Crossed Wings" is on the branch `brand/crossed-wings`. It changes the product name and the UI text in most pages and components. Merge it to `main` before you start §3.2 or §3.4. If it is not on `main` yet, ask the user.
+The rebrand to "Crossed Wings" is on `main` (branch `brand/crossed-wings`). It changed the product name and the UI text in most pages and components. If your branch started before the rebrand, merge `main` into it before you start §3.2 or §3.4.
 
 ### 1.1 What U1 owns and where it is
 | Area | Files | Status |
