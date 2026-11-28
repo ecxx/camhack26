@@ -333,20 +333,6 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
 - If the sender does not have enough pigeons, the app shows: *"You need 3 free pigeons. Scatter some breadcrumbs?"* (Stretch: put the other flights in a queue until pigeons return. This increases the desync.)
 - The view of each member is the messages, sorted by **their** flight's `arrives_at`. The view shows only the messages that arrived.
 - **Reply placeholders:** if `reply_to` did not arrive for this viewer yet, show *"🙈 replying to a message still in the air"*. This also works in 1:1 chats.
-- **Compare timelines view (Tier 1):**
-  - It has one column for each member. Each column lists the messages in the arrival order of that member.
-  - SVG lines join the same message across columns. Crossing lines show the desync.
-  - Add a **desync score**: the number of message pairs that a member received out of send order (Kendall tau distance). This is a good statistic for the pitch.
-  - Show the view to all group members. Open it from the group chat.
-  - **The settled rule.** The view must not show a member what the other members received before it is complete. Show a message only when it is settled:
-    - A message is settled when all of its delivery flights ended. A flight ends when it arrives, when it is lost or when it is caught.
-    - Do not show a message that is not settled. Do not show its body, its position or a placeholder.
-    - Show only a count, for example *"2 messages still in the air"*.
-  - **Lost or caught copies.** A settled message can have a copy that did not arrive for one member. Show a gap in the column of that member, for example *"🦅 never arrived (hawk over Swindon)"*.
-  - **Copies that the viewer did not get.** If the copy of the viewer did not arrive, do not show the body in any column. Show *"🔒 a message you never got"*.
-  - **Swaps.** Use `carriedMessageId` to find the message that each flight delivered.
-  - **Rain.** Each cell shows the copy of that member, with its own `smudge()` damage.
-  - The RLS policies already let a member read all of the flights of the conversation. The view needs no new policy. The settled rule is a client rule, like the rule that hides a body before its flight arrives.
 - Limit groups to 4 members for the MVP.
 
 ### 8.5 Parcel-tracker page
@@ -483,7 +469,7 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
      - one flight that just launched (the target for the interception on stage)
      - one flight in the middle of the route, stalled at a Greggs
      - a 1:1 pair that crosses, so the **reply lands before the question**
-     - a **3-person group** with ~6 messages that already arrived in different orders (the compare view has data)
+     - a **3-person group** with ~6 messages that already arrived in different orders
      - a return flight that carries "Seen ✓✓" and lands at the correct moment in the script
      - one lost flight, one wild pigeon on its way to a loft, one egg that is about to hatch
 2. **Pre-send the night before** with real weather. Also make a live send on stage with warp 600×–3600× (Cambridge→Edinburgh ≈ 500 km ≈ 6h ≈ 6–36s).
@@ -524,7 +510,6 @@ Roles for 3 people: **A** map/animation, **B** engine/data, **C** UI/chat/pigeon
 | 12b | Integration and bug fixes | all | 6 | MVP |
 | 12c | Demo rehearsal | all | 3 | MVP |
 | | **MVP subtotal** | | **≈67** | |
-| 13 | Compare-timelines view + desync score | C | 3 | Tier 1 |
 | 14 | Parcel tracker page + town milestones + QR | A | 3 | Tier 1 |
 | 15 | Weather damage: rain accumulation, `smudge()`, rain labels | B | 2 | Tier 1 |
 | 16 | Mid-air gossip: swap detection, `flight_swaps`, delivery resolution | B | 3 | Tier 1 |
@@ -532,7 +517,7 @@ Roles for 3 people: **A** map/animation, **B** engine/data, **C** UI/chat/pigeon
 | 18 | Seeds + breadcrumbs (wild pigeon flights) | B | 2 | Tier 1 |
 | 19 | Eggs + hatch | C | 1.5 | Tier 1 |
 | 20 | Scenic routes | A | 2 | Tier 1 |
-| | **Tier 1 subtotal** | | **≈18** | |
+| | **Tier 1 subtotal** | | **≈15** | |
 | 21 | Upgrades (battery pack, gov drone) | C | 3 | Stretch |
 | 22 | Real Greggs/turbine POIs (cached Overpass) | B | 3 | Stretch |
 | 23 | Windowsill strangers + strays | B/C | 3 | Stretch |
@@ -540,11 +525,10 @@ Roles for 3 people: **A** map/animation, **B** engine/data, **C** UI/chat/pigeon
 
 The review caused an increase of these hours. They now include RLS, integration and rehearsal. A team of 3 people has approximately 78 productive hours in a 36h event. **The MVP (~67h) fits, and ~10h remain for Tier 1.**
 
-Use the 10h for the compare view, the tracker and weather damage (8h). These are the most visual features. Do the rest of Tier 1 only if the team is ahead of the plan. Use this order: mid-air gossip → jet lag → scenic routes → eggs. The scaffold already covers part of #1–#3.
+Use the 10h for the tracker and weather damage (5h). These are the most visual features. Do the rest of Tier 1 only if the team is ahead of the plan. Use this order: mid-air gossip → jet lag → scenic routes → eggs. The scaffold already covers part of #1–#3.
 
 **For a 24h event:**
 - Move #9 (interception) and #7 (receipts) down to Tier 1.
-- Move #13 (compare view) up, because it is the clearest single picture of the theme.
 - Treat the rest of Tier 1 as stretch.
 
 Aim for a vertical slice by hour ~8: send one message, see a pigeon fly, see it arrive.

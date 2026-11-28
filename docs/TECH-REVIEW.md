@@ -42,7 +42,6 @@ Postgres RLS works at row level only. Column grants apply to each role, and all 
   ```
   The recipient (read) or the sender (timeout, lost, interception) creates the return flights. Both are parties to the parent.
 - SELECT policy: `auth.uid() in (from_user, to_user) or conversation_id in (select conversation_id from conversation_members where user_id = auth.uid())`.
-  - Group members need the flights of each other for compare-timelines.
   - Put the membership subquery in a `security definer` helper `is_member(cid)`.
   - Policies that query tables with RLS recurse or become slow. Realtime also evaluates the policy once for each subscriber for each change.
 - `users` and `pigeons`: all authenticated users can read them. The client of the recipient needs the pigeon statistics and the tz of the sender to build the return flight. Only the owner can write to them.
@@ -199,7 +198,7 @@ The estimates are plausible for a senior solo developer on each line. They are o
 
 With these figures, the MVP is about 55-60 h, not 40. The MVP + Tier 1 is about 85-90 h. A team of 3 people has approximately 3 × 26 productive hours in a 36 h event, which is about 78 h. So **Tier 1 is only partly possible**, and the cut order in §11 is correct.
 
-Keep the compare view, the tracker and weather damage. Add explicit lines for these tasks:
+Keep the tracker and weather damage. Add explicit lines for these tasks:
 - integration and bug fixes (about 6 h);
 - the mobile layout of the tracker (1 h);
 - demo rehearsal (about 3 h).
@@ -278,14 +277,14 @@ pigeonpost/
       position.ts           # positionAt, effectiveEnd, statusOf(pigeon, flights, now)
       catch.ts              # solveCatch (exact piecewise solve)
       swap.ts               # closestApproach, detectSwap
-      smudge.ts  payload.ts  jetlag.ts  desync.ts  # Kendall tau
+      smudge.ts  payload.ts  jetlag.ts
       types.ts
       __tests__/*.test.ts   # Vitest: golden flights per seed, property tests (km monotone, positionAt continuous, same seed => same flight)
     clock/                  # only place allowed to read Date.now(); useNow(), now(), setClock(), skew sync
     api/                    # supabase client, typed queries, Realtime subscriptions, openMeteo.ts (fetch + cache + offline fixtures)
     map/                    # MapLibre setup, PigeonMarker, rAF loop (refs, not React state)
     features/
-      auth/ chat/ pigeons/ compose/ tracker/ compare/ director/
+      auth/ chat/ pigeons/ compose/ tracker/ director/
     pages/                  # Home, Conversation, Tracker (/track/:id), Director
     main.tsx
 ```
