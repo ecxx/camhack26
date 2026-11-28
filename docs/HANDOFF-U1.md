@@ -61,7 +61,7 @@ Spec: TECH §8.10.
 
 ### 3.3 Wild flights and eggs (support for tasks 18 and 19)
 Spec: TECH §8.6.
-1. Add to the contract `planWildFlight({ id, ownerHome, departsAt })`. Kind `wild`, `pigeonId` `null`. The start is a random point 20 to 80 km from the loft (`makeRng(id, 'wild')`). Use the normal engine, with events. RLS needs `from_user = auth.uid()` for a `wild` flight. U2 sets the meta.
+1. Add to the contract `planWildFlight({ id, ownerHome, departsAt })`. Kind `wild`, `pigeonId` `null`. The start is a random point 20 to 80 km from the loft (`makeRng(id, 'wild')`). Use the normal engine, with events. For a `wild` flight, RLS needs `created_by = auth.uid()`, `to_user = auth.uid()` and `from_user` null. U2 sets the meta.
 2. Add `wildPersonality(lureId)` and `hatchPersonality(eggId, parentPersonality)`. They are pure. An egg gets the personality of the parent with a probability of 80%.
 3. Order of the inserts (tell U2): the `wild` flight first, then the `lures` row. `lures_insert` checks that the flight exists and that `to_user = auth.uid()`.
 4. Add a wild pigeon on its way and an egg that is about to hatch to the seed scenario. Then remove them from the "not seeded" list in `seed.ts`. The seed reset already stops if eggs or lures exist. Extend the reset so that it deletes the eggs and lures of the demo accounts first.
