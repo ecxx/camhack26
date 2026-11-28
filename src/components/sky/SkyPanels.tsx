@@ -146,6 +146,16 @@ export function Detail({ v, ctx, race, onClose }: { v: FlightView; ctx: SkyCtx; 
       <div>
         <h3 className="mb-2 font-semibold">Flight log</h3>
         <ol className="relative space-y-2 border-l-[3px] border-dashed border-ink/25 pl-4">
+          {/* The newest entry is at the top, so the unknown next event goes above it. */}
+          {!v.over && (
+            <li className="relative text-sm text-ink-soft italic">
+              <span className="absolute top-0 -left-[29px] grid size-6 place-items-center rounded-full border-2 border-dashed border-ink bg-paper font-display text-xs font-bold not-italic text-ink">
+                ?
+              </span>
+              <span className="mr-2 font-bold not-italic tabular-nums">??:??</span>
+              The wind knows. The wind is not telling.
+            </li>
+          )}
           {feed.map((e, i) => (
             <li key={`${e.atMs}-${i}`} className={cx('relative text-sm', i === 0 && 'animate-float-up')}>
               <span className="absolute top-0 -left-[29px] grid size-6 place-items-center rounded-full border-2 border-ink bg-white">
@@ -155,7 +165,6 @@ export function Detail({ v, ctx, race, onClose }: { v: FlightView; ctx: SkyCtx; 
               {stripEmoji(e.label)}
             </li>
           ))}
-          {!v.over && <li className="text-xs italic text-ink-soft">Whatever happens next, we’ll find out when you do.</li>}
         </ol>
       </div>
 

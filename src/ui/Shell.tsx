@@ -5,6 +5,7 @@ import { useNow } from '../clock';
 import ErrorBoundary from '../app/ErrorBoundary';
 import { clockText, dayText } from './time';
 import Icon, { type IconName } from './Icon';
+import LogoutButton from './LogoutButton';
 import Pigeon from './Pigeon';
 import { SeedPill, cx } from './kit';
 
@@ -165,6 +166,7 @@ export default function Shell() {
             <div className="animate-float-up absolute bottom-0 left-[calc(100%+12px)] z-40 w-max rounded-2xl border-2 border-ink bg-paper p-3 shadow-sticker">
               <SkyClock className="mb-2 !flex text-sm" />
               <Who className="mb-2 block" />
+              <LogoutButton />
             </div>
           )}
         </div>
@@ -191,11 +193,14 @@ export default function Shell() {
           ))}
         </nav>
         <div className="mt-auto space-y-3">
-          <Who className="block" />
           <ErrorBoundary fallback={null}>
             <Seeds pill />
           </ErrorBoundary>
           <SkyClock className="!flex text-sm" />
+          <div className="flex items-center gap-2 border-t-2 border-ink/10 pt-3">
+            <Who className="block" />
+            <LogoutButton compact className="ml-auto" />
+          </div>
         </div>
       </aside>
 
@@ -205,10 +210,11 @@ export default function Shell() {
           <header className="flex items-center gap-2 border-b-2 border-ink bg-paper px-4 py-2 md:hidden">
             <Logo />
             <span className="ml-auto" />
-            <Who />
             <ErrorBoundary fallback={null}>
               <Seeds pill />
             </ErrorBoundary>
+            <Who className="ml-1" />
+            <LogoutButton compact />
           </header>
         )}
         <ErrorBoundary fallback={null}>

@@ -56,6 +56,22 @@ export async function signInWithPassword(email: string, password: string): Promi
   return profile;
 }
 
+/** Email domain of the accounts that can sign in with a password (the seed script makes them). */
+export const LOGIN_EMAIL_DOMAIN = 'pigeonpost.test';
+
+/** Pure. The auth email of a username: trimmed, lower case, `@pigeonpost.test`. */
+export const emailForUsername = (username: string): string => `${username.trim().toLowerCase()}@${LOGIN_EMAIL_DOMAIN}`;
+
+/**
+ * Sign in with a username and a password (the login form). Only accounts with a password can sign in:
+ * the demo accounts of the seed script. Anonymous accounts have no password.
+ * 'invalid' for an empty username or password. 'forbidden' for a wrong username or password.
+ */
+export async function signInWithUsername(username: string, password: string): Promise<UserRow> {
+  if (!username.trim() || !password) throw new ContractError('invalid', 'enter a username and a password');
+  return signInWithPassword(emailForUsername(username), password);
+}
+
 /** Throws 'invalid' for a username outside 2..24 characters or a bad home pin. */
 export function validateOnboarding(input: OnboardingInput): void {
   const name = input.username.trim();
@@ -122,6 +138,14 @@ export async function signUpAnonymous(input: OnboardingInput): Promise<{ profile
   const pigeons = await createStarterFlock();
   setSessionProfile(userId, profile);
   return { profile, pigeons };
+}
+
+/** True when the current session is an anonymous account (no password: a sign-out loses it for good). */
+export async function isAnonymousSession(): Promise<boolean> {
+  const client = getClient();
+  if (!client) return false;
+  const { data } = await client.auth.getSession();
+  return data.session?.user.is_anonymous ?? false;
 }
 
 export async function signOut(): Promise<void> {

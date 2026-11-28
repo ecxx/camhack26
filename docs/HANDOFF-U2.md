@@ -16,7 +16,7 @@ This document tells the U2 developer (or the U2 agent) the state of the project 
 All of the functions in `src/api/contract.ts` have a body. No stub is left.
 
 ### 1.1 Live database
-- Migrations `0001` to `0006` are on the live database.
+- Migrations `0001` to `0006` are on the live database. Migration `0007` (demo passwords) is not on it yet (TRACKER S19).
 - A bug in `0006` is fixed: PL/pgSQL ends an `IF` condition at the first `THEN` outside parentheses. Put a `CASE` inside an `IF` condition in parentheses.
 - The new seed script ran one time. The demo accounts are `cam`, `edi`, `bri` and `nyc`.
 - The e2e test wrote some rows for `cam` and `edi`. Each body starts with "e2e test". A seed reset deletes them.
