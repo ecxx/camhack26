@@ -40,7 +40,9 @@ These suggestions are not in the current scope. The team has not planned any of 
     - *Timid:* fast, but more hawk scares and diversions, and it gets hungry sooner. Only add more hawk scares, not more hawk losses. Hunger is the same for all personalities now, so this needs a new modifier.
     - *Prepared:* rarely gets lost, but slow in bad weather and bad at races. This is too close to `fussy`.
     - *Dedicated:* fast, but it gets hungry sooner and hits more wind turbines. This is too close to `loyal`.
-
+18. **Drone-only flight labels.** A government drone flight has no random events (TRACKER #21), so its feed shows only the departure and the arrival. Add some labels that only a drone gets, for example "Uploaded 4 GB of footage to the cloud" or "Hovered over a garden for no stated reason".
+    - Use a new RNG stream for the rolls. Do not use the `events` stream.
+    - Put the text in `src/copy/templates.ts`. Do not use emoji in the labels.
 ---
 
 ## Quick-win picks if there is spare time
