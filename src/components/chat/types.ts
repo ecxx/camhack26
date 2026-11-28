@@ -25,6 +25,8 @@ export interface LostInfo {
   pigeon: string;
   /** The flight to follow (the limping return flight), if known. */
   followFlightId: string | null;
+  /** The pigeon married on the way and retired (receipt state 'married'). There is no return flight. */
+  married?: boolean;
 }
 
 /** What the chat page knows about one sent message beyond ViewerMessage. */

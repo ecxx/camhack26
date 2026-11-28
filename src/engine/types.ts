@@ -20,7 +20,13 @@ export type EventKind =
   | 'rival'
   | 'rain'
   | 'storm'
-  | 'lost';
+  | 'lost'
+  | 'spoons'
+  | 'tree'
+  | 'roundabout'
+  | 'plane'
+  | 'dropped'
+  | 'married';
 
 export interface Segment {
   durMs: number;

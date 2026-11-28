@@ -12,20 +12,20 @@
       "startKm": 60,
       "label": "🥐 Distracted by a Greggs over Peterborough"
     },
-    "targetFlightMin": 633,
+    "targetFlightMin": 789,
     "launchWindowMin": [
       12,
-      53
+      17
     ],
     "hitRate": {
       "chaserSeeds": 200,
-      "average": 0.878,
-      "worstMinute": 0.805,
-      "bestMinute": 0.945,
+      "average": 0.879,
+      "worstMinute": 0.865,
+      "bestMinute": 0.885,
       "byPersonalityAtWindowMiddle": {
         "lazy": 0.86,
-        "showoff": 0.9,
-        "loyal": 0.96,
+        "showoff": 0.92,
+        "loyal": 0.98,
         "chaotic": 0.76
       }
     },
@@ -34,44 +34,44 @@
   "replyOvertakes": {
     "route": "edi->cam",
     "long": {
-      "seed": "rig-long-48",
+      "seed": "rig-long-154",
       "personality": "showoff",
       "chars": 268,
-      "flightMin": 739
+      "flightMin": 684
     },
     "short": {
-      "seed": "rig-short-48",
+      "seed": "rig-short-154",
       "personality": "loyal",
       "chars": 17,
-      "flightMin": 623
+      "flightMin": 537
     },
     "sentGapMin": 30,
-    "shortLandsBeforeLongMin": 86
+    "shortLandsBeforeLongMin": 117
   },
   "greggsMid": {
     "route": "bri->edi",
-    "seed": "rig-greggs-2",
+    "seed": "rig-greggs-1",
     "personality": "lazy",
     "chars": 63,
     "stall": {
-      "startMin": 330.4,
-      "durationMin": 67.1,
-      "startKm": 195,
-      "routeFraction": 0.39,
+      "startMin": 254.6,
+      "durationMin": 73.6,
+      "startKm": 210,
+      "routeFraction": 0.42,
       "label": "🥐 Distracted by a Greggs over Liverpool"
     },
-    "nowIntoFlightMin": 347.2,
-    "flightMin": 782
+    "nowIntoFlightMin": 273,
+    "flightMin": 726
   },
   "lost": {
     "route": "bri->cam",
-    "seed": "rig-lost-166",
+    "seed": "rig-lost-203",
     "personality": "chaotic",
     "chars": 51,
-    "lostAtMin": 241.3,
-    "lostAtKm": 145.8,
-    "routeFraction": 0.66,
-    "label": "🦅 Lost to a hawk. Last seen over Stevenage"
+    "lostAtMin": 223.1,
+    "lostAtKm": 86.1,
+    "routeFraction": 0.42,
+    "label": "🦅 Lost to a hawk. Last seen over Oxford"
   },
   "swap": {
     "route": "bri<->edi",
@@ -79,17 +79,17 @@
       "seed": "rig-swapA-1",
       "personality": "loyal",
       "chars": 56,
-      "flightMin": 486
+      "flightMin": 438
     },
     "b": {
       "seed": "rig-swapB-1",
       "personality": "showoff",
       "chars": 62,
-      "flightMin": 699
+      "flightMin": 640
     },
     "gapMin": 0,
-    "swapAtMin": 284,
-    "distanceKm": 0.11,
+    "swapAtMin": 280,
+    "distanceKm": 0.44,
     "swapSeed": "rig-swap-1-4",
     "swapRoll": 0.0728,
     "nearLabel": "Liverpool"

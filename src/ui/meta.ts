@@ -40,6 +40,7 @@ export const STATUS: Record<PigeonStatus | 'limping', { label: string; icon: Ico
   returning: { label: 'Heading home', icon: 'return', tone: 'lilac' },
   incoming: { label: 'Breadcrumbs out', icon: 'bread', tone: 'bubblegum' },
   limping: { label: 'Limping back', icon: 'bandage', tone: 'coral' },
+  retired: { label: 'Married, retired', icon: 'heart', tone: 'bubblegum' },
 };
 
 /** Route colour key: another person's delivery to me shows as 'incoming'. */

@@ -7,6 +7,7 @@ import {
   greatCirclePath,
   haversineKm,
   hungerSpeedMult,
+  isMarried,
   nearestTown,
   payloadMult,
   PERSONALITIES,
@@ -40,7 +41,8 @@ import {
 /**
  * Receipt of one delivery. The sender learns nothing until the return flight lands, so every
  * state other than in_flight needs `returnFlight.arrivesAt <= nowMs`. A lost delivery also waits
- * for the limp home. The `intercepted` state needs the intercept children: see buildViewerMessages.
+ * for the limp home. A married delivery has no return: its state is 'married' from the marriage time.
+ * The `intercepted` state needs the intercept children: see buildViewerMessages.
  */
 export function deriveReceipt(input: {
   delivery: Flight;
@@ -49,6 +51,12 @@ export function deriveReceipt(input: {
   nowMs: number;
 }): Receipt {
   const { delivery, returnFlight, readAt, nowMs } = input;
+  // A married pigeon never flies home: the sender learns at the marriage time (TECH 7).
+  // A married delivery that an interceptor caught first has a return flight, so it takes the normal path.
+  if (!returnFlight && isMarried(delivery)) {
+    if (nowMs < delivery.arrivesAt) return { state: 'in_flight', readAt: null, landedAt: null };
+    return { state: 'married', readAt: null, landedAt: delivery.arrivesAt };
+  }
   if (!returnFlight || returnFlight.arrivesAt > nowMs) {
     return { state: 'in_flight', readAt: null, landedAt: null };
   }
@@ -70,7 +78,8 @@ export function rainDamage(body: string, flight: Flight): RainDamage | null {
   const damaged = smudge(body, flight.damage, flight.seed);
   if (damaged === body) return null;
   const label = flight.timeline.find((s) => s.event === 'rain' && s.label)?.label ?? null;
-  return { body: damaged, damage: flight.damage, label };
+  const dropped = flight.timeline.some((s) => s.event === 'dropped');
+  return { body: damaged, damage: flight.damage, label, dropped };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -118,7 +127,10 @@ export function buildViewerMessages(input: BuildViewerMessagesInput): ViewerMess
           const ret = returnOf(d.id);
           const receipt = deriveReceipt({ delivery: d, returnFlight: ret, readAt: readAtOf(d.id, member), nowMs });
           const caught = effectiveEnd(d, allFlights) < d.arrivesAt;
-          if (caught && receipt.state !== 'in_flight') {
+          if (caught && receipt.state === 'married') {
+            // Caught before the marriage: it did not happen. Wait for the limp home.
+            receipts[member] = { state: 'in_flight', readAt: null, landedAt: null };
+          } else if (caught && receipt.state !== 'in_flight') {
             receipts[member] = { state: 'intercepted', readAt: null, landedAt: receipt.landedAt };
           } else if (receipt.state === 'seen' || receipt.state === 'delivered') {
             // The sender learns about the rain only when the return pigeon lands (TECH 8.8).

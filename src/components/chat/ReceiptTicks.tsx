@@ -13,6 +13,7 @@ const RECEIPT: Record<ShownState, { icon: IconName; text: string; cls: string }>
   delivered: { icon: 'check', text: 'delivered', cls: 'text-ink-soft' },
   seen: { icon: 'checks', text: 'Seen', cls: 'text-mint' },
   lost: { icon: 'hawk', text: 'lost', cls: 'text-coral' },
+  married: { icon: 'heart', text: 'lost (eloped)', cls: 'text-coral' },
   intercepted: { icon: 'target', text: 'intercepted', cls: 'text-lilac' },
 };
 

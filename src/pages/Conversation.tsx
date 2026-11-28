@@ -176,7 +176,9 @@ export default function Conversation() {
           if (kids.length === 0 && !swappedIds.has(f.id) && canIntercept(f, nowMs)) canUnsend = true;
         }
         // The sender only learns of a loss when the return pigeon lands (receipt state 'lost').
-        if (item.receipts[toUser]?.state === "lost") {
+        // A married pigeon never comes back: the sender learns at the marriage time (receipt state 'married').
+        const state = item.receipts[toUser]?.state;
+        if (state === "lost" || state === "married") {
           const at = positionAt(f, f.arrivesAt);
           const p = f.pigeonId ? pigeonById.get(f.pigeonId) : undefined;
           const ret = flights.data.find((x) => x.flight.kind === "return" && x.flight.parentFlightId === f.id);
@@ -186,6 +188,7 @@ export default function Conversation() {
             town: townName(at.lng, at.lat) ?? "the sea",
             pigeon: p?.name ?? "Your pigeon",
             followFlightId: ret?.flight.id ?? null,
+            married: state === "married",
           });
         }
       }

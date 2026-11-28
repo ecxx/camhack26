@@ -13,6 +13,12 @@ export const TEXT_KIND: Record<EventKind, TextKind> = {
   rain: 'rain',
   storm: 'rain',
   lost: 'hawk',
+  spoons: 'spoons',
+  tree: 'tree',
+  roundabout: 'roundabout',
+  plane: 'plane',
+  dropped: 'dropped',
+  married: 'married',
 };
 
 /** Copy for the stop that a flight is in at `pos`, or null when the flight is moving. */

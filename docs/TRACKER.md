@@ -109,6 +109,7 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 | 20 | Scenic routes | U1 | 2 | ✅ | `buildFlight` draws 1–3 waypoints from the `scenic` stream. Each waypoint is offset up to 25% of the distance. A quadratic Bézier passes through each waypoint. The path has 150 points or fewer. The rig is re-run: 3 rigged seeds changed. |
 | 18 | Seeds and breadcrumbs (wild pigeon flights) | U2 | 2 | ✅ | On `main` (branch `u2/breadcrumbs-eggs`). `src/api/lures.ts`: `scatterBreadcrumbs`, `useLures`, `useLureSweeper` (INTERFACE §11.1.1). `/loft` has the scatter button and a "Breadcrumbs out" card for each lure in the air. The sweeper in `Shell` inserts the wild pigeon when the flight lands. A lost lure shows "No pigeon came". Browser test: a scatter, the landing and the wild pigeon (one time) pass. The "followed the crumbs" toast and the lost path are not seen in the browser. |
 | 19 | Eggs and hatch | U2 | 1.5 | ✅ | On `main` (branch `u2/breadcrumbs-eggs`). `src/api/eggs.ts`: `useEggs`, `useEggSweeper` and the pure rules (INTERFACE §11.1.1). The sweeper lays an egg for the latest milestone only (5 delivered deliveries each), and hatches the chick at `hatch_at`. `/loft` shows an egg card with the parent and the time until the egg hatches. Browser test: the chicks of Gordon, Pavarotti and Biscuit exist one time each. The "The egg hatched! Mind the shell." toast is not seen in the browser. |
+| 25 | More flight events: Wetherspoons, tree, roundabout, 747 hop, dropped words, marriage | Both | 3 | 🔄 | The code and the unit tests are complete (2026-11-28). The total event rate did not change (TECH §7). A married pigeon retires and sends an egg home, only when the loft keeps 2 or more pigeons. The new events use the `events-more` RNG stream. The rig ran again. No browser test yet. |
 | | **Tier 1 total** | | **≈15** | | |
 
 ### 3.3 Stretch
@@ -127,7 +128,7 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 | # | Task | Status | Notes |
 |---|---|---|---|
 | D1 | Record the Open-Meteo fixtures for the demo routes (with one rainy route) | ✅ | Run `npm run record-fixtures`. Record again the day before the demo. See `fixtures/open-meteo/README.md`. |
-| D2 | Find the seeds for the interception at the Greggs and for the scroll swap | ✅ | `npm run rig-seeds` finds the interception, the reply, the Greggs, the lost flight and the swap (bri and edi cross near Liverpool). The seed scenario inserts the swapped pair and its `flight_swaps` row. |
+| D2 | Find the seeds for the interception at the Greggs and for the scroll swap | ✅ | The rig ran again after task 25 (2026-11-28). The reply, Greggs and lost seeds changed. The interception and swap seeds did not change. `npm run rig-seeds` finds the interception, the reply, the Greggs, the lost flight and the swap (bri and edi cross near Liverpool). The seed scenario inserts the swapped pair and its `flight_swaps` row. |
 | D3 | Send the pre-sent messages on the night before the demo | ⬜ | Use the `main` clock world at 1×. |
 | D4 | Make a local `supabase start` stack with the seed data, as a backup | ⬜ | |
 | D5 | Record a 60-second screen capture, as a backup | ⬜ | |
