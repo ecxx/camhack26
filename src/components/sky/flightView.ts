@@ -1,6 +1,7 @@
 import towns from '../../../fixtures/towns.json';
 import type { FlightRec, PigeonRow, UserRow } from '../../api/contract';
-import { nearestTown, positionAt, type FlightEndInfo, type Position, type Town } from '../../engine';
+import { nearestTown, positionAt, type Flight, type FlightEndInfo, type Position, type Town } from '../../engine';
+import { computeEta } from '../../tracker/milestones';
 import { windLine } from '../../copy/templates';
 import type { IconName } from '../../ui/Icon';
 import { textOfEvent } from '../../map/eventKinds';
@@ -27,10 +28,14 @@ export function viewOf(rec: FlightRec, ends: ReadonlyMap<string, FlightEndInfo>,
   return { rec, pos, over, end, frac, stalled: !over && (pos.state === 'stalled' || pos.state === 'detour') };
 }
 
-/** Naive ETA in minutes: distance left over the base speed of the pigeon. Never the true arrival. null when unknown. */
-export function naiveEtaMin(v: FlightView, pigeon: PigeonRow | undefined): number | null {
-  if (!pigeon || v.over || v.pos.state === 'waiting') return null;
-  return (Math.max(0, v.rec.flight.distanceKm - v.pos.km) * 60) / Math.max(pigeon.base_speed_kmh, 1);
+/**
+ * Naive ETA in minutes. The same rule as the tracker and the chat (computeEta): distance left over the
+ * current ground speed, so upgrades, hunger, payload and wind count. Never the true arrival. null when unknown.
+ */
+export function naiveEtaMin(v: FlightView, t: number, children: readonly Flight[] = []): number | null {
+  if (v.over || v.pos.state === 'waiting') return null;
+  const eta = computeEta(v.rec.flight, t, children);
+  return eta ? Math.max(0, (eta.etaMs - t) / 60_000) : null;
 }
 
 /** Icon and text of the current stall, from the engine event. */

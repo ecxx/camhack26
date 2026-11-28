@@ -4,6 +4,7 @@ import { useConversations, useMyFlights, usePigeons, useSession, useUsers, type 
 import { useNow } from '../clock';
 import { positionAt, type EventKind } from '../engine';
 import { eventText } from '../copy/templates';
+import { computeEta } from '../tracker/milestones';
 import { TEXT_KIND } from '../components/letters/helpers';
 import Pigeon from './Pigeon';
 import Icon, { type IconName } from './Icon';
@@ -30,12 +31,13 @@ export interface AirCardProps {
   className?: string;
 }
 
-/** A card for a pigeon in the air. The ETA is naive (distance over base speed) and never the true arrives_at. */
+/** A card for a pigeon in the air. The ETA is naive (computeEta, the same as the tracker) and never the true arrives_at. */
 export function AirCard({ rec, pigeon, nowMs, fromLabel, toLabel, className }: AirCardProps) {
   const { flight } = rec;
   const p = positionAt(flight, nowMs);
   const frac = flight.distanceKm > 0 ? Math.min(1, p.km / flight.distanceKm) : 0;
-  const etaMin = pigeon ? (Math.max(0, flight.distanceKm - p.km) * 60) / Math.max(pigeon.base_speed_kmh, 1) : null;
+  const eta = pigeon ? computeEta(flight, nowMs) : null;
+  const etaMin = eta ? Math.max(0, (eta.etaMs - nowMs) / 60_000) : null;
   const stalled = p.state === 'stalled' || p.state === 'detour';
   const key = flightColorKey(flight.kind, true);
   const tone: Tone = flight.kind === 'return' ? 'mint' : flight.kind === 'wild' ? 'lilac' : 'sky';

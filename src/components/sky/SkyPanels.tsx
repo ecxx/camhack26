@@ -80,12 +80,12 @@ export function Detail({ v, ctx, race, onClose }: { v: FlightView; ctx: SkyCtx; 
   const pigeon = flight.pigeonId ? ctx.pigeonsById.get(flight.pigeonId) : undefined;
   const name = pigeon?.name ?? 'A pigeon';
   const col = colorOf(v.rec);
-  const eta = naiveEtaMin(v, pigeon);
   const stall = stallOf(v);
   const wind = windOf(v, pigeon);
   const from = placeOf(meta.fromUser, meta.origin, ctx.usersById);
   const to = placeOf(meta.toUser, meta.dest, ctx.usersById);
   const children = ctx.all.map((r) => r.flight).filter((c) => c.parentFlightId === flight.id);
+  const eta = naiveEtaMin(v, ctx.t, children);
   const feed = feedWithOutcome(flight, ctx.t, children, towns as Town[]).reverse(); // only entries that started
   const statusText = v.over && v.end ? END_TEXT[v.end.how] : stall ? stall.text : STATE_TEXT[v.pos.state];
   const bad = v.stalled || (v.over && v.end?.how !== 'delivered') || v.pos.state === 'lost';
