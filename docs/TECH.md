@@ -337,6 +337,16 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
   - It has one column for each member. Each column lists the messages in the arrival order of that member.
   - SVG lines join the same message across columns. Crossing lines show the desync.
   - Add a **desync score**: the number of message pairs that a member received out of send order (Kendall tau distance). This is a good statistic for the pitch.
+  - Show the view to all group members. Open it from the group chat.
+  - **The settled rule.** The view must not show a member what the other members received before it is complete. Show a message only when it is settled:
+    - A message is settled when all of its delivery flights ended. A flight ends when it arrives, when it is lost or when it is caught.
+    - Do not show a message that is not settled. Do not show its body, its position or a placeholder.
+    - Show only a count, for example *"2 messages still in the air"*.
+  - **Lost or caught copies.** A settled message can have a copy that did not arrive for one member. Show a gap in the column of that member, for example *"🦅 never arrived (hawk over Swindon)"*.
+  - **Copies that the viewer did not get.** If the copy of the viewer did not arrive, do not show the body in any column. Show *"🔒 a message you never got"*.
+  - **Swaps.** Use `carriedMessageId` to find the message that each flight delivered.
+  - **Rain.** Each cell shows the copy of that member, with its own `smudge()` damage.
+  - The RLS policies already let a member read all of the flights of the conversation. The view needs no new policy. The settled rule is a client rule, like the rule that hides a body before its flight arrives.
 - Limit groups to 4 members for the MVP.
 
 ### 8.5 Parcel-tracker page
