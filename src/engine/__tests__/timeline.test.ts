@@ -86,6 +86,16 @@ describe('buildFlight', () => {
     expect(ret.arrivesAt).toBeLessThan(loyal.arrivesAt);
   });
 
+  it('hunger follows the TECH 3 rule at the boundaries', () => {
+    expect(hungry(T0 + 12 * HOUR_MS, T0)).toBe(0);
+    expect(hungry(T0 + 24 * HOUR_MS, T0)).toBe(0.5);
+    expect(hungry(T0 + 36 * HOUR_MS, T0)).toBe(1);
+    expect(hungry(T0 + 200 * HOUR_MS, T0)).toBe(1);
+    // A pigeon fed in the future (clock skew, other world) is not hungry.
+    expect(hungry(T0, T0 + 5 * HOUR_MS)).toBe(0);
+    expect(hungerSpeedMult(T0 + 24 * HOUR_MS, T0)).toBe(0.875);
+  });
+
   it('hunger slows the bird', () => {
     expect(hungry(T0, T0)).toBe(0);
     expect(hungry(T0 + 36 * HOUR_MS, T0)).toBe(1);
