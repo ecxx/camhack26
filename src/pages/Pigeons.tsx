@@ -1,138 +1,195 @@
-import { useState } from "react";
+import { useMemo, useState } from 'react';
 import {
-  FEED_COST_SEEDS,
   ContractError,
+  FEED_COST_SEEDS,
   feedPigeon,
+  isPigeonJetLagged,
   renamePigeon,
+  useMyFlights,
+  useSeedBalance,
+  useSession,
   usePigeonStatuses,
-  type PigeonWithStatus,
-} from "../api/contract";
-import { useNow } from "../clock";
-import PigeonBadge from "../components/pigeons/PigeonBadge";
+  useUsers,
+  type UserRow,
+} from '../api/contract';
+import { useNow } from '../clock';
+import { PigeonCard, type CardStatus } from '../components/loft/PigeonCard';
+import { fedToast, loftSub, loftTitle, pigeonNote } from '../copy/templates';
+import towns from '../../fixtures/towns.json';
+import { hungry, nearestTown, type Town } from '../engine';
+import Icon from '../ui/Icon';
+import { useToast } from '../ui/Shell';
+import { Button, Card, SectionTitle, Squiggle } from '../ui/kit';
 
-function Row({
-  item,
-  nowMs,
-  onChanged,
-}: {
-  item: PigeonWithStatus;
-  nowMs: number;
-  onChanged: () => void;
-}) {
-  const { pigeon } = item;
-  const [name, setName] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+const townList = towns as Town[];
 
-  const run = async (fn: () => Promise<unknown>) => {
-    setBusy(true);
-    setMsg(null);
+function errorText(e: unknown): string {
+  if (e instanceof ContractError && e.code === 'invalid') return 'Not enough seeds. Wait for a pigeon to bring some home.';
+  return e instanceof Error ? e.message : 'Something went wrong';
+}
+
+/** /loft: my pigeons, their hunger and status, and the seed jar. */
+export default function Pigeons() {
+  const push = useToast();
+  const session = useSession();
+  const pigeons = usePigeonStatuses();
+  const flights = useMyFlights();
+  const balance = useSeedBalance();
+  const t = useNow(1000);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const recById = useMemo(() => new Map(flights.data.map((r) => [r.flight.id, r])), [flights.data]);
+
+  // People named in the notes: the other end of each pigeon's current flight.
+  const userIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (session.userId) ids.add(session.userId);
+    for (const r of flights.data) {
+      if (r.meta.fromUser) ids.add(r.meta.fromUser);
+      if (r.meta.toUser) ids.add(r.meta.toUser);
+    }
+    return [...ids].sort();
+  }, [flights.data, session.userId]);
+  const users = useUsers(userIds);
+  const usersById = useMemo(() => new Map<string, UserRow>(users.data.map((u) => [u.id, u])), [users.data]);
+  const tzByUser = useMemo(() => Object.fromEntries(users.data.map((u) => [u.id, u.tz])), [users.data]);
+
+  const items = useMemo(
+    () =>
+      pigeons.data.map((item) => {
+        const { pigeon } = item;
+        const rec = item.flightId ? recById.get(item.flightId) : undefined;
+        const parent = rec?.flight.parentFlightId ? recById.get(rec.flight.parentFlightId) : undefined;
+        // A pigeon that flies home after a lost delivery is limping.
+        const lost = item.status === 'returning' && parent?.flight.outcome === 'lost' && t >= parent.flight.arrivesAt;
+        const status: CardStatus = lost ? 'limping' : item.status;
+        const jetlag = isPigeonJetLagged(pigeon.id, flights.data, tzByUser, t);
+        // The delivery or return that decides the status names the person on the other end.
+        const other = status === 'returning' || status === 'limping' ? (parent ?? rec) : rec;
+        const personId = other?.meta.toUser && other.meta.toUser !== session.userId ? other.meta.toUser : other?.meta.fromUser;
+        const person = personId ? usersById.get(personId)?.username : undefined;
+        const lostPoint = parent?.flight.path[parent.flight.path.length - 1];
+        const lostOver = lost && lostPoint ? nearestTown(townList, lostPoint, 80)?.town.name : undefined;
+        const note = pigeonNote({
+          name: pigeon.name,
+          personality: pigeon.personality,
+          status: status === 'incoming' ? 'home' : status,
+          person,
+          lostOver,
+          jetlag,
+        });
+        const deliveries = flights.data.filter((r) => r.flight.pigeonId === pigeon.id && r.flight.kind === 'delivery' && r.flight.outcome === 'delivered' && t >= r.flight.arrivesAt).length;
+        return { item, status, jetlag, note, deliveries, hunger: hungry(t, pigeon.fed_at) };
+      }),
+    [pigeons.data, recById, flights.data, tzByUser, usersById, session.userId, t],
+  );
+
+  const atHome = items.filter((i) => i.item.status === 'home').length;
+  const profile = session.profile;
+  const sub = loftSub(profile?.home_label ?? 'Home', items.length, atHome);
+  const seeds = balance.data;
+
+  const run = async (id: string, fn: () => Promise<unknown>, after?: () => void) => {
+    setBusyId(id);
+    setError(null);
     try {
       await fn();
-      onChanged();
+      after?.();
+      void pigeons.refetch();
+      void balance.refetch();
     } catch (e) {
-      setMsg(
-        e instanceof ContractError && e.code === "invalid"
-          ? "Not enough seeds. Wait for a pigeon to bring some home."
-          : e instanceof Error
-            ? e.message
-            : "Something went wrong",
-      );
+      setError(errorText(e));
+      throw e;
     } finally {
-      setBusy(false);
+      setBusyId(null);
     }
   };
 
-  return (
-    <li className="space-y-2 rounded-lg border border-slate-200 p-3">
-      <PigeonBadge pigeon={pigeon} status={item.status} nowMs={nowMs} />
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void run(() => feedPigeon(pigeon.id))}
-          className="rounded bg-amber-500 px-3 py-1 text-sm text-white disabled:opacity-40"
-        >
-          Feed ({FEED_COST_SEEDS} 🌾)
-        </button>
-        {name === null ? (
-          <button
-            type="button"
-            className="text-sm text-sky-700 underline"
-            onClick={() => setName(pigeon.name)}
-          >
-            Rename
-          </button>
-        ) : (
-          <form
-            className="flex items-center gap-1"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const n = name.trim();
-              if (!n) return;
-              void run(() => renamePigeon(pigeon.id, n)).then(() =>
-                setName(null),
-              );
-            }}
-          >
-            <input
-              value={name}
-              maxLength={24}
-              onChange={(e) => setName(e.target.value)}
-              className="w-32 rounded border border-slate-300 px-2 py-1 text-sm"
-              aria-label="New name"
-            />
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded border px-2 py-1 text-sm"
-            >
-              Save
-            </button>
-            <button
-              type="button"
-              className="text-sm text-slate-500"
-              onClick={() => setName(null)}
-            >
-              Cancel
-            </button>
-          </form>
-        )}
+  const jar = (
+    <>
+      <Icon name="grain" size={32} />
+      <div>
+        <p className="font-display text-2xl leading-none font-bold">{seeds}</p>
+        <p className="text-xs font-bold text-ink-soft">seeds in the jar</p>
       </div>
-      {msg && (
-        <p role="alert" className="text-sm text-red-700">
-          {msg}
-        </p>
-      )}
-    </li>
+    </>
   );
-}
 
-export default function Pigeons() {
-  const pigeons = usePigeonStatuses();
-  const nowMs = useNow(1000);
   return (
-    <main className="mx-auto max-w-xl space-y-4 p-4">
-      <h1 className="text-xl font-semibold">Your pigeons</h1>
-      <p className="text-sm text-slate-600">
-        A hungry pigeon flies slower. Feed it before a long flight.
-      </p>
-      {pigeons.error && (
-        <p role="alert" className="rounded bg-red-50 p-2 text-sm text-red-800">
-          {pigeons.error.message}
+    <div className="mx-auto max-w-5xl px-4 py-6 md:px-8 xl:max-w-[1500px] xl:px-10">
+      <header className="mb-8 flex flex-wrap items-end gap-6">
+        <div className="flex-1">
+          <h1 className="text-3xl font-bold md:text-4xl">{profile ? loftTitle(profile.username) : 'Your loft'}</h1>
+          <Squiggle color="var(--color-mint)" />
+          <p className="mt-2 text-ink-soft">
+            {sub.lead}
+            <b className="text-ink">{sub.home}</b>. {sub.tail}
+          </p>
+        </div>
+        <Card tone="sun" className="flex items-center gap-3 px-4 py-3 xl:hidden">
+          {jar}
+        </Card>
+      </header>
+
+      {(pigeons.error || error) && (
+        <p role="alert" className="mb-4 rounded-2xl border-2 border-ink bg-coral-soft p-3 text-sm">
+          {error ?? pigeons.error?.message}
         </p>
       )}
-      {pigeons.loading && <p className="text-sm text-slate-500">Loading…</p>}
-      <ul className="space-y-2">
-        {pigeons.data.map((p) => (
-          <Row
-            key={p.pigeon.id}
-            item={p}
-            nowMs={nowMs}
-            onChanged={() => void pigeons.refetch()}
-          />
-        ))}
-      </ul>
-    </main>
+
+      <div className="space-y-10 xl:grid xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start xl:gap-8 xl:space-y-0">
+        <section>
+          <SectionTitle>The flock</SectionTitle>
+          {pigeons.loading && items.length === 0 && <p className="text-sm text-ink-soft">Counting the pigeons…</p>}
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map(({ item, status, jetlag, note, deliveries, hunger }) => (
+              <PigeonCard
+                key={item.pigeon.id}
+                pigeon={item.pigeon}
+                status={status}
+                hunger={hunger}
+                jetlag={jetlag}
+                deliveries={deliveries}
+                note={note}
+                busy={busyId === item.pigeon.id}
+                canFeed={seeds >= FEED_COST_SEEDS}
+                onFeed={() =>
+                  void run(item.pigeon.id, () => feedPigeon(item.pigeon.id), () =>
+                    push({ icon: <Icon name="grain" size={26} />, ...fedToast(item.pigeon.name, FEED_COST_SEEDS), tone: 'sun' }),
+                  ).catch(() => undefined)
+                }
+                onRename={(name) => run(item.pigeon.id, () => renamePigeon(item.pigeon.id, name))}
+              />
+            ))}
+          </ul>
+        </section>
+
+        <div className="space-y-10 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:space-y-6 xl:overflow-y-auto xl:p-1">
+          <Card tone="sun" className="hidden items-center gap-4 px-5 py-4 xl:flex">
+            {jar}
+          </Card>
+
+          <section>
+            <SectionTitle>Get more pigeons</SectionTitle>
+            <div className="grid gap-5 md:grid-cols-3 xl:grid-cols-1 xl:gap-4">
+              {/* TODO(port): task 18 (breadcrumbs). No wild flight flow yet, so do not call spendSeeds('breadcrumbs'). The button stays off until the flow exists. */}
+              <Card tone="bubblegum" className="flex flex-col gap-3 p-5 xl:p-4">
+                <Icon name="bread" size={44} stroke={1.8} />
+                <h3 className="text-xl font-semibold">Scatter breadcrumbs</h3>
+                <p className="text-sm text-ink-soft">Leave some crumbs out. A wild pigeon might turn up in a few hours, with opinions.</p>
+                <Button tone="coral" className="mt-auto" disabled>
+                  Coming soon
+                </Button>
+              </Card>
+              {/* TODO(port): task 19 (eggs). No data source for an egg yet (PigeonRow has egg_id only). Show the egg card when a hook exposes eggs. */}
+            </div>
+          </section>
+
+          {/* TODO(port): the seed jar ledger needs a hook that lists seed_spend rows. None exists, so only the balance shows. */}
+          <p className="max-w-xl text-xs text-ink-soft">Pigeons earn seeds when they get home. Longer trips pay more.</p>
+        </div>
+      </div>
+    </div>
   );
 }

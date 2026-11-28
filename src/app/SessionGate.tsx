@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { useSession } from '../api/auth';
 import Onboarding from '../pages/Onboarding';
-import DevUserSwitch from './DevUserSwitch';
+import Icon from '../ui/Icon';
+import Pigeon from '../ui/Pigeon';
+import { Button, Card } from '../ui/kit';
 
 /**
  * Shows the onboarding page until the signed-in user has a profile, else the children.
- * Offline (no Supabase env vars): shows the children, so the local demo pages still work.
+ * Offline (no Supabase env vars): shows the children.
  */
 export default function SessionGate({ children }: { children: ReactNode }) {
   const session = useSession();
@@ -23,22 +25,30 @@ export default function SessionGate({ children }: { children: ReactNode }) {
   let body: ReactNode;
   if (offline || session.profile) body = children;
   else if (showOnboarding) body = <Onboarding />;
-  else if (session.loading) body = <p className="p-6 text-sm text-slate-500">Loading...</p>;
-  else {
+  else if (session.loading) {
     body = (
-      <div className="space-y-2 p-6 text-sm">
-        <p className="text-red-700">Could not load your profile.</p>
-        <button className="rounded border px-3 py-1" onClick={() => location.reload()}>
-          Reload
-        </button>
+      <div className="grid min-h-full place-items-center bg-paper p-6">
+        <div className="text-center">
+          <div className="mx-auto w-fit animate-bob">
+            <Pigeon size={90} flying />
+          </div>
+          <p className="mt-2 font-display text-xl font-semibold">Fetching your loft...</p>
+        </div>
+      </div>
+    );
+  } else {
+    body = (
+      <div className="grid min-h-full place-items-center bg-paper p-6">
+        <Card className="max-w-sm space-y-3 p-6 text-center">
+          <Icon name="warning" size={36} className="mx-auto" />
+          <p className="font-display text-xl font-semibold">Could not load your profile.</p>
+          <Button tone="sun" onClick={() => location.reload()}>
+            Reload
+          </Button>
+        </Card>
       </div>
     );
   }
 
-  return (
-    <>
-      {body}
-      {!offline && <DevUserSwitch />}
-    </>
-  );
+  return <>{body}</>;
 }

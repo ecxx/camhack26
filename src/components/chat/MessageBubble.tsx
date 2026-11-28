@@ -1,14 +1,47 @@
-import type { Receipt, ViewerMessage } from '../../api/contract';
+import { Link } from 'react-router-dom';
+import type { ViewerMessage } from '../../api/contract';
+import { inFlightLine, lostCard } from '../../copy/templates';
+import Icon from '../../ui/Icon';
+import Pigeon from '../../ui/Pigeon';
+import { Avatar, Meter, cx } from '../../ui/kit';
+import { clockText } from '../../ui/time';
+import { toneOf } from '../../ui/LettersLayout';
 import ReceiptTicks from './ReceiptTicks';
+import SystemCard from './SystemCard';
+import type { SentExtras } from './types';
 
-/** "14:05" in the timezone of the sender. Falls back to UTC for an unknown zone. */
-export function formatSentAt(sentAtMs: number, tz: string): string {
-  const opts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' };
-  try {
-    return new Intl.DateTimeFormat('en-GB', { ...opts, timeZone: tz }).format(sentAtMs);
-  } catch {
-    return new Intl.DateTimeFormat('en-GB', { ...opts, timeZone: 'UTC' }).format(sentAtMs);
+/** "14:05" in the timezone of the sender (the pigeon's body clock). Adds the day when it is not the same day now. */
+export function formatSentAt(sentAtMs: number, tz: string, nowMs: number): string {
+  const opts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
+  const day: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
+  const fmt = (o: Intl.DateTimeFormatOptions, zone: string) => new Intl.DateTimeFormat('en-GB', { ...o, timeZone: zone }).format(sentAtMs);
+  const sameDay = (zone: string) => new Intl.DateTimeFormat('en-GB', { ...day, timeZone: zone }).format(nowMs) === fmt(day, zone);
+  for (const zone of [tz, 'UTC']) {
+    try {
+      return sameDay(zone) ? fmt(opts, zone) : `${fmt(day, zone)}, ${fmt(opts, zone)}`;
+    } catch {
+      // unknown zone: try UTC
+    }
   }
+  return clockText(sentAtMs);
+}
+
+/** Draws block runs (rain damage) as smudged ink. */
+function Body({ text, smudged }: { text: string; smudged: boolean }) {
+  if (!smudged) return <>{text}</>;
+  return (
+    <>
+      {text.split(/(█+)/).map((part, i) =>
+        part.startsWith('█') ? (
+          <span key={i} className="smudge" title="Rain got to this word">
+            {part}
+          </span>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
+    </>
+  );
 }
 
 export interface MessageBubbleProps {
@@ -16,42 +49,116 @@ export interface MessageBubbleProps {
   senderName: string;
   names: Readonly<Record<string, string>>;
   isGroup: boolean;
-  /** Label of the place where the pigeon landed, for example "Landed over Stevenage". */
-  arrivalLabel?: string;
+  nowMs: number;
+  /** The quoted message, when the reply target is visible. */
+  quote?: { who: string; text: string } | null;
+  /** Sent messages only. */
+  extras?: SentExtras;
+  onUnsend?: () => void;
 }
 
-export default function MessageBubble({ item, senderName, names, isGroup, arrivalLabel }: MessageBubbleProps) {
+export default function MessageBubble({ item, senderName, names, isGroup, nowMs, quote, extras, onUnsend }: MessageBubbleProps) {
   const { message, direction } = item;
   const mine = direction === 'sent';
-  const receipts: Record<string, Receipt> = item.receipts;
 
   if (message.is_system) {
     return (
-      <div className="my-2 text-center text-xs italic text-slate-500">
+      <div className="my-1 text-center text-xs font-semibold text-ink-soft italic">
         {senderName}: {message.body}
       </div>
     );
   }
+
+  const air = extras?.air ?? [];
+  const flying = air.length > 0;
+  const lead = air[0];
+  const soggy = mine ? Object.entries(item.receipts).filter(([, r]) => r.rain).map(([id]) => id) : item.rain ? [message.sender_id] : [];
+  const arrivedAt = !mine && item.flight ? item.flight.flight.arrivesAt : null;
+
   return (
-    <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-[80%] rounded-2xl px-3 py-2 ${mine ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-900'}`}>
-        {!mine && isGroup && <div className="text-xs font-semibold opacity-70">{senderName}</div>}
-        {item.replyPlaceholder && (
-          <div className={`mb-1 rounded px-2 py-1 text-xs italic ${mine ? 'bg-sky-700' : 'bg-slate-200'}`}>
-            🙈 replying to a message still in the air
-          </div>
+    <div className={cx('animate-float-up flex flex-col', mine ? 'items-end' : 'items-start')}>
+      <div className={cx('flex max-w-[85%] items-end gap-2 md:max-w-[75%]', mine && 'flex-row-reverse')}>
+        {!mine && isGroup && (
+          <Avatar tone={toneOf(message.sender_id)} size={32}>
+            {senderName[0]?.toUpperCase()}
+          </Avatar>
         )}
-        <p className="whitespace-pre-wrap break-words">{message.body}</p>
-        <div className={`mt-1 text-[11px] ${mine ? 'text-sky-100' : 'text-slate-500'}`}>
-          sent {formatSentAt(message.sent_at, message.sender_tz)}
-          {!mine && arrivalLabel ? ` · ${arrivalLabel}` : ''}
+        <div
+          className={cx(
+            'min-w-0 rounded-3xl border-2 border-ink px-4 py-2.5 shadow-sticker-sm',
+            mine ? 'rounded-br-md' : 'rounded-bl-md',
+            flying ? 'border-dashed bg-white' : mine ? 'bg-sky' : 'bg-white',
+          )}
+        >
+          {!mine && isGroup && <p className="font-display text-sm font-semibold text-sky-deep">{senderName}</p>}
+          {item.replyPlaceholder && (
+            <div className="mb-1.5 flex items-center gap-1.5 rounded-xl border-2 border-dashed border-ink/40 bg-paper px-2 py-1 text-xs text-ink-soft italic">
+              <Icon name="bird" size={14} />
+              replying to a message still in the air
+            </div>
+          )}
+          {!item.replyPlaceholder && quote && (
+            <div className="mb-1.5 rounded-xl border-l-4 border-ink/40 bg-paper px-2 py-1 text-xs text-ink-soft">
+              {quote.who}: {quote.text}
+            </div>
+          )}
+          <p className="text-[15px] leading-snug break-words whitespace-pre-wrap">
+            <Body text={item.body} smudged={!mine && !!item.rain} />
+          </p>
+          <p className={cx('mt-1 text-[11px] font-semibold', mine && !flying ? 'text-ink/70' : 'text-ink-soft')}>
+            sent {formatSentAt(message.sent_at, message.sender_tz, nowMs)}
+            {arrivedAt != null && ` · landed ${clockText(arrivedAt)}`}
+          </p>
+          {soggy.length > 0 && (
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-sky-deep">
+              <Icon name="drop" size={12} stroke={2.4} /> arrived a bit soggy
+              {mine && isGroup && ` (${soggy.map((id) => names[id] ?? 'Someone').join(', ')})`}
+            </p>
+          )}
+
+          {flying && lead && (
+            <div className="mt-2 space-y-2 border-t-2 border-dashed border-ink/20 pt-2">
+              <Meter
+                value={lead.progress}
+                tone="sky"
+                rider={<Pigeon size={26} skin={lead.skin} personality={lead.personality} flying={lead.flying} />}
+                className="mx-2 my-2"
+                label="Flight progress"
+              />
+              <p className="flex items-center gap-1 text-xs font-bold text-ink-soft">
+                <Icon name="bird" size={14} />
+                <span>
+                  {inFlightLine(lead.pigeonName, lead.town)} · ETA {lead.etaText} <span className="font-normal">(unless hawks)</span>
+                </span>
+              </p>
+              <div className="flex gap-2">
+                <Link
+                  to={`/sky?flight=${lead.flightId}`}
+                  className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-white px-3 py-0.5 font-display text-xs font-semibold hover:bg-sky-soft"
+                >
+                  <Icon name="eye" size={14} /> Watch
+                </Link>
+                {extras?.canUnsend && onUnsend && (
+                  <button
+                    type="button"
+                    onClick={onUnsend}
+                    className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-coral px-3 py-0.5 font-display text-xs font-semibold text-white hover:brightness-105"
+                  >
+                    <Icon name="siren" size={14} /> Unsend
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
-        {mine && (
-          <div className="mt-0.5 text-sky-100 [&_span]:!text-sky-100">
-            <ReceiptTicks receipts={receipts} names={names} isGroup={isGroup} />
-          </div>
-        )}
       </div>
+      {mine && (
+        <ReceiptTicks receipts={item.receipts} names={names} isGroup={isGroup} inAir={new Set(air.map((a) => a.toUser))} />
+      )}
+      {mine &&
+        extras?.lost.map((l) => (
+          <SystemCard key={l.key} card={lostCard(l.person, l.town, l.pigeon)} to={l.followFlightId ? `/sky?flight=${l.followFlightId}` : '/sky'} />
+        ))}
     </div>
   );
 }

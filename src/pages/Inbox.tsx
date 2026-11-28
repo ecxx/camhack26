@@ -1,83 +1,65 @@
-import { Link, useNavigate } from "react-router-dom";
-import {
-  useConversations,
-  useSeedBalance,
-  useSession,
-  type ConversationSummary,
-} from "../api/contract";
-import ConversationListItem from "../components/chat/ConversationListItem";
+import { Link } from "react-router-dom";
+import { useSeedBalance } from "../api/contract";
+import Icon from "../ui/Icon";
+import { AirCard, useAirFlights } from "../ui/LettersLayout";
+import Pigeon from "../ui/Pigeon";
+import { Card, SectionTitle, SeedPill, Squiggle } from "../ui/kit";
 
-function titleOf(c: ConversationSummary, myId: string | null): string {
-  if (c.conversation.title) return c.conversation.title;
-  const others = c.members.filter((m) => m.id !== myId).map((m) => m.username);
-  return others.length ? others.join(", ") : "Just you";
-}
-
-function previewOf(c: ConversationSummary, myId: string | null): string | null {
-  const others = c.members.filter((m) => m.id !== myId).map((m) => m.username);
-  if (c.lastMessageAt == null) return null;
-  return c.conversation.is_group
-    ? `With ${others.join(", ")}`
-    : "Open the chat";
-}
-
+/** The /inbox right pane on desktop. Below lg the layout hides it and shows the list page. */
 export default function Inbox() {
-  const session = useSession();
-  const navigate = useNavigate();
-  const convs = useConversations();
+  const { nowMs, out, pigeonById, placeOf, home } = useAirFlights();
   const seeds = useSeedBalance();
-  const myId = session.userId;
-  const sorted = [...convs.data].sort(
-    (a, b) =>
-      (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0) ||
-      b.conversation.created_at.localeCompare(a.conversation.created_at),
-  );
 
   return (
-    <main className="mx-auto max-w-xl space-y-4 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Inbox</h1>
-        <Link
-          to="/new"
-          className="rounded bg-sky-600 px-3 py-2 text-sm text-white"
+    <div className="mx-auto max-w-5xl space-y-8 px-6 py-6 xl:px-10">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold">Your pigeons</h1>
+          <Squiggle />
+          <p className="mt-2 text-ink-soft">
+            {out.length} out · {home} at home
+          </p>
+        </div>
+        {!seeds.loading && <SeedPill seeds={seeds.data} />}
+      </header>
+
+      <section>
+        <SectionTitle
+          aside={
+            <Link to="/sky" className="text-sm font-bold text-sky-deep underline decoration-2 underline-offset-2">
+              Open the sky →
+            </Link>
+          }
         >
-          New chat
-        </Link>
-      </div>
+          Up in the air
+        </SectionTitle>
+        {out.length === 0 ? (
+          <p className="text-ink-soft">Nobody out there. Quiet skies.</p>
+        ) : (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
+            {out.map((r) => (
+              <AirCard
+                key={r.flight.id}
+                rec={r}
+                pigeon={r.flight.pigeonId ? pigeonById.get(r.flight.pigeonId) : undefined}
+                nowMs={nowMs}
+                fromLabel={placeOf(r.meta.fromUser)}
+                toLabel={placeOf(r.meta.toUser)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
 
-      <div className="flex items-center justify-between rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-        <span>
-          🌾 {seeds.loading ? "…" : seeds.data} seeds in the pigeon loft
-        </span>
-        <Link to="/pigeons" className="underline">
-          Your pigeons
-        </Link>
-      </div>
-
-      {convs.error && (
-        <p role="alert" className="rounded bg-red-50 p-2 text-sm text-red-800">
-          Could not load your chats. {convs.error.message}
+      {/* TODO(port): the design shows a small sky map here. Add MultiFlightMap when the map agent confirms a compact mode. */}
+      <Card tone="sun" className="flex flex-col items-center justify-center gap-2 p-6 text-center">
+        <Pigeon size={96} skin="classic" personality="loyal" />
+        <p className="font-display text-2xl font-bold">Pick a letter</p>
+        <p className="text-ink-soft">Or write a new one.</p>
+        <p className="inline-flex items-center gap-1 text-sm font-bold text-ink-soft">
+          <Icon name="bird" size={14} /> They get there when they get there.
         </p>
-      )}
-      {convs.loading && <p className="text-sm text-slate-500">Loading…</p>}
-      {!convs.loading && !convs.error && sorted.length === 0 && (
-        <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">
-          No chats yet. Find a friend and send your first pigeon.
-        </p>
-      )}
-      <ul className="divide-y divide-slate-100">
-        {sorted.map((c) => (
-          <li key={c.conversation.id}>
-            <ConversationListItem
-              title={titleOf(c, myId)}
-              isGroup={c.conversation.is_group}
-              preview={previewOf(c, myId)}
-              lastAt={c.lastMessageAt}
-              onOpen={() => navigate(`/c/${c.conversation.id}`)}
-            />
-          </li>
-        ))}
-      </ul>
-    </main>
+      </Card>
+    </div>
   );
 }

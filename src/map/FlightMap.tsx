@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import * as maplibregl from 'maplibre-gl';
+import { maplibregl } from './maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { indexPath, positionAt, slicePath, type Flight } from '../engine';
 import { now } from '../clock';
+import { BirdPin } from './BirdPin';
+import { createPinHost } from './pinHost';
+import { addRouteLayers, warmUpStyle } from './mapStyle';
+import { FLIGHT_COLOR } from '../ui/meta';
+import type { Skin } from '../ui/meta';
+import type { Personality } from '../engine';
 
 export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 
@@ -10,24 +16,30 @@ export interface FlightMapProps {
   flight: Flight;
   /** Called a few times a second with the live position (for HUDs). Not React state. */
   onFrame?: (p: ReturnType<typeof positionAt>, t: number) => void;
+  /** Look of the pigeon sprite. Default: classic skin, no accessory. */
+  skin?: Skin;
+  personality?: Personality;
 }
 
 const EMPTY: GeoJSON.Feature<GeoJSON.LineString> = {
   type: 'Feature',
-  properties: {},
+  properties: { color: '#3a8be0', width: 3, opacity: 1 },
   geometry: { type: 'LineString', coordinates: [] },
 };
 
-const line = (coords: number[][]): GeoJSON.Feature<GeoJSON.LineString> => ({
-  ...EMPTY,
+const line = (coords: number[][], color: string, width: number): GeoJSON.Feature<GeoJSON.LineString> => ({
+  type: 'Feature',
+  properties: { color, width, opacity: 1 },
   geometry: { type: 'LineString', coordinates: coords },
 });
 
 /** One map, one pigeon. The rAF loop reads refs and the clock, never React state. */
-export function FlightMap({ flight, onFrame }: FlightMapProps) {
+export function FlightMap({ flight, onFrame, skin = 'classic', personality }: FlightMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const flightRef = useRef(flight);
   const onFrameRef = useRef(onFrame);
+  const lookRef = useRef({ skin, personality });
+  lookRef.current = { skin, personality };
   const [mapError, setMapError] = useState<string | null>(null);
   flightRef.current = flight;
   onFrameRef.current = onFrame;
@@ -51,31 +63,17 @@ export function FlightMap({ flight, onFrame }: FlightMapProps) {
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
     // MapLibre positions the marker by writing `transform` on the element it is given, so the
-    // flip/opacity must go on an inner element or every frame would overwrite the position.
-    const el = document.createElement('div');
-    const bird = document.createElement('div');
-    bird.className = 'select-none text-3xl leading-none drop-shadow transition-transform';
-    bird.textContent = '\u{1F54A}️';
-    el.appendChild(bird);
-    const marker = new maplibregl.Marker({ element: el }).setLngLat(f0.path[0]).addTo(map);
+    // sprite is rendered by React inside a host element.
+    const host = createPinHost();
+    const marker = new maplibregl.Marker({ element: host.el }).setLngLat(f0.path[0]).addTo(map);
 
     let ready = false;
     let framed: string | null = null;
     map.on('load', () => {
+      warmUpStyle(map);
       map.addSource('remaining', { type: 'geojson', data: EMPTY });
       map.addSource('flown', { type: 'geojson', data: EMPTY });
-      map.addLayer({
-        id: 'remaining',
-        type: 'line',
-        source: 'remaining',
-        paint: { 'line-color': '#475569', 'line-width': 3, 'line-dasharray': [2, 2] },
-      });
-      map.addLayer({
-        id: 'flown',
-        type: 'line',
-        source: 'flown',
-        paint: { 'line-color': '#e11d48', 'line-width': 4 },
-      });
+      addRouteLayers(map, 'remaining', 'flown');
       ready = true;
     });
 
@@ -86,14 +84,20 @@ export function FlightMap({ flight, onFrame }: FlightMapProps) {
       const t = now();
       const p = positionAt(f, t);
       marker.setLngLat([p.lng, p.lat]);
-      // The dove emoji faces left (west); mirror it when the bird heads east.
-      bird.style.transform = p.bearing > 0 && p.bearing < 180 ? 'scaleX(-1)' : '';
-      bird.style.opacity = p.state === 'waiting' ? '0.5' : '1';
+      const color = FLIGHT_COLOR[f.kind];
+      const flip = p.bearing > 180 && p.bearing < 360;
+      const flying = p.state === 'flying';
+      const dim = p.state === 'waiting';
+      const { skin: sk, personality: pe } = lookRef.current;
+      host.update(
+        [sk, pe, color, flip, flying, dim].join('|'),
+        <BirdPin skin={sk} personality={pe} color={color} flip={flip} flying={flying} dim={dim} />,
+      );
 
       if (ready) {
         const idx = indexPath(f.path);
-        (map.getSource('flown') as maplibregl.GeoJSONSource).setData(line(slicePath(idx, 0, p.km)));
-        (map.getSource('remaining') as maplibregl.GeoJSONSource).setData(line(slicePath(idx, p.km, idx.totalKm)));
+        (map.getSource('flown') as maplibregl.GeoJSONSource).setData(line(slicePath(idx, 0, p.km), color, 4));
+        (map.getSource('remaining') as maplibregl.GeoJSONSource).setData(line(slicePath(idx, p.km, idx.totalKm), color, 3));
         if (framed !== f.id) {
           framed = f.id;
           const b = new maplibregl.LngLatBounds();
@@ -112,13 +116,14 @@ export function FlightMap({ flight, onFrame }: FlightMapProps) {
     return () => {
       cancelAnimationFrame(raf);
       marker.remove();
+      host.destroy();
       map.remove();
     };
   }, []);
 
   if (mapError) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6 text-center text-sm text-slate-600">
+      <div className="flex h-full w-full items-center justify-center bg-sea p-6 text-center text-sm text-ink-soft">
         The map cannot start on this device (no WebGL). The flight still runs: see the panel.
       </div>
     );

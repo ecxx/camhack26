@@ -1,129 +1,175 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import towns from '../../fixtures/towns.json';
-import { fetchWeather, samplePoints } from '../api/openMeteo';
-import { now, setLocalMult, useClock, useNow } from '../clock';
-import { buildFlight, feedAt, greatCirclePath, type Flight, type Position, type Town } from '../engine';
-import { FlightMap } from '../map';
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import {
+  useMyFlights,
+  usePigeons,
+  useSession,
+  useUsers,
+  type FlightRec,
+  type PigeonRow,
+  type UserRow,
+} from "../api/contract";
+import { getClock, now, useNow } from "../clock";
+import {
+  Detail,
+  EmptySky,
+  FlightRow,
+  Legend,
+  RaceBanner,
+  type SkyCtx,
+} from "../components/sky/SkyPanels";
+import { viewOf } from "../components/sky/flightView";
+import { MultiFlightMap, flightEndInfos, graceMs } from "../map";
+import { buildDemoWorld } from "../map/demoFlights";
+import { SkyClock } from "../ui/Shell";
+import { LinkButton } from "../ui/kit";
+import Icon from "../ui/Icon";
 
-const CAMBRIDGE: [number, number] = [0.1218, 52.2053];
-const EDINBURGH: [number, number] = [-3.1883, 55.9533];
-const WARPS = [1, 60, 600, 3600];
+const toMap = <T extends { id: string }>(rows: readonly T[]): Map<string, T> =>
+  new Map(rows.map((r) => [r.id, r]));
 
-/** Vertical slice: engine + weather fixture + map + clock, no Supabase. ?live=1 uses real Open-Meteo. */
-async function buildDemoFlight(): Promise<Flight> {
-  const live = new URLSearchParams(location.search).get('live') === '1';
-  const weather = await fetchWeather(samplePoints(greatCirclePath(CAMBRIDGE, EDINBURGH), 5), {
-    offline: !live,
-    fixture: 'cambridge-edinburgh',
-  });
-  return buildFlight({
-    id: `demo-cambridge-edinburgh-${live ? 'live' : 'fixture'}`,
-    seed: 'demo',
-    kind: 'delivery',
-    pigeon: { id: 'demo-pigeon', personality: 'showoff', baseSpeedKmh: 80, fedAt: now() },
-    origin: CAMBRIDGE,
-    dest: EDINBURGH,
-    departsAt: now(),
-    chars: 120,
-    weather,
-    weatherBaseMs: weather[0]?.startMs,
-    towns: towns as Town[],
-    eventMult: 0.6,
-  });
-}
-
-const fmtDur = (ms: number) => {
-  const m = Math.max(0, Math.round(ms / 60_000));
-  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
-};
-
+/** /sky: a full-bleed map of MY flights, with the list and the log of the selected flight. */
 export default function Home() {
-  const [flight, setFlight] = useState<Flight | null>(null);
-  const [pos, setPos] = useState<Position | null>(null);
-  const [run, setRun] = useState(0);
-  const { mult } = useClock();
+  const [params, setParams] = useSearchParams();
+  const selected = params.get("flight");
+  const raceParam = params.get("race") === "1";
+
+  const session = useSession();
+  const offline = session.error?.code === "offline";
+  const liveFlights = useMyFlights();
+  const myPigeons = usePigeons();
+  // Without a backend, show a local set of flights so the map still works. Built once: departures stay fixed.
+  const [fallback] = useState(() => buildDemoWorld(now()));
+  const localWorld = offline ? fallback : null;
+
+  const myIds = useMemo(
+    () => new Set(myPigeons.data.map((p) => p.id)),
+    [myPigeons.data],
+  );
+  // The map shows only my own flights: flights of my pigeons (deliveries, returns, interceptors). No wild flights.
+  const recs: readonly FlightRec[] = useMemo(() => {
+    if (localWorld)
+      return localWorld.flights.filter((r) => r.flight.kind !== "wild");
+    return liveFlights.data.filter(
+      (r) =>
+        r.flight.kind !== "wild" &&
+        r.flight.pigeonId != null &&
+        myIds.has(r.flight.pigeonId),
+    );
+  }, [localWorld, liveFlights.data, myIds]);
+
+  const userIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (session.userId) ids.add(session.userId);
+    for (const r of recs) {
+      if (r.meta.fromUser) ids.add(r.meta.fromUser);
+      if (r.meta.toUser) ids.add(r.meta.toUser);
+    }
+    return [...ids].sort();
+  }, [recs, session.userId]);
+  const users = useUsers(userIds);
+  const usersById = useMemo(
+    () => localWorld?.usersById ?? toMap<UserRow>(users.data),
+    [localWorld, users.data],
+  );
+  const pigeonsById = useMemo(
+    () => localWorld?.pigeonsById ?? toMap<PigeonRow>(myPigeons.data),
+    [localWorld, myPigeons.data],
+  );
+
   const t = useNow(500);
+  const ends = useMemo(() => flightEndInfos(recs), [recs]);
+  const ctx: SkyCtx = { pigeonsById, usersById, ends, all: recs, t };
 
-  useEffect(() => {
-    let cancelled = false;
-    void buildDemoFlight().then((f) => !cancelled && setFlight(f));
-    return () => {
-      cancelled = true;
-    };
-  }, [run]);
+  const grace = graceMs(getClock().mult);
+  const inAir = recs
+    .filter((r) => {
+      const end = ends.get(r.flight.id)?.atMs ?? r.flight.arrivesAt;
+      return t >= r.flight.departsAt && t < end + grace;
+    })
+    .sort((a, b) => b.flight.departsAt - a.flight.departsAt);
 
-  const onFrame = useCallback((p: Position) => setPos(p), []);
-  const feed = useMemo(() => (flight ? feedAt(flight, t).reverse() : []), [flight, t]);
+  const selRec = recs.find((r) => r.flight.id === selected) ?? null;
+  const chaser = selRec
+    ? recs.find(
+        (r) =>
+          r.flight.kind === "intercept" &&
+          r.flight.parentFlightId === selRec.flight.id,
+      )
+    : undefined;
+  const race = raceParam && !!selRec && !!chaser;
+
+  const pick = (id: string | null) => {
+    const next = new URLSearchParams(params);
+    if (id && id !== selected) next.set("flight", id);
+    else next.delete("flight");
+    setParams(next, { replace: true });
+  };
+  const leaveRace = () => setParams(new URLSearchParams(), { replace: true });
 
   return (
     <div className="flex h-full flex-col md:flex-row">
-      <div className="relative h-[55%] md:h-full md:flex-1">
-        {flight ? <FlightMap flight={flight} onFrame={onFrame} /> : <p className="p-6">Loading weather...</p>}
-      </div>
-      <aside className="flex h-[45%] flex-col gap-3 overflow-y-auto p-4 md:h-full md:w-96">
-        <header>
-          <h1 className="text-xl font-semibold">PigeonPost</h1>
-          <p className="text-sm text-slate-600">Demo flight: Cambridge to Edinburgh</p>
-        </header>
-
-        <section>
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Time warp (local only)</h2>
-          <div className="mt-1 flex gap-2">
-            {WARPS.map((w) => (
-              <button
-                key={w}
-                onClick={() => setLocalMult(w)}
-                className={`rounded border px-3 py-1 text-sm ${mult === w ? 'bg-slate-900 text-white' : 'bg-white'}`}
-              >
-                {w}x
-              </button>
-            ))}
-            <button onClick={() => setRun((r) => r + 1)} className="ml-auto rounded border px-3 py-1 text-sm">
-              Relaunch
-            </button>
+      <div className="relative h-[62%] shrink-0 border-b-2 border-ink md:h-full md:flex-1 md:border-r-2 md:border-b-0">
+        <MultiFlightMap
+          flights={recs}
+          pigeonsById={pigeonsById}
+          usersById={usersById}
+          selectedFlightId={selected}
+          onSelectFlight={pick}
+          myUserId={session.userId}
+          labelMode="name"
+          hideFlightPanel
+          autoFrame
+        />
+        <div className="pointer-events-none absolute top-3 left-3 flex flex-col items-start gap-2 xl:top-5 xl:left-5">
+          <span className="rounded-full border-2 border-ink bg-white px-3 py-1 text-sm shadow-sticker-sm">
+            <SkyClock />
+          </span>
+        </div>
+        {race && selRec && chaser && (
+          <div className="absolute right-3 bottom-3 left-3 md:top-3 md:right-3 md:bottom-auto md:left-auto md:w-80 xl:top-5 xl:right-5">
+            <RaceBanner target={selRec} chaser={chaser} ctx={ctx} />
           </div>
-        </section>
-
-        {flight && pos && (
-          <section className="text-sm">
-            <p>
-              State: <b>{pos.state}</b> &middot; {pos.km.toFixed(0)} / {flight.distanceKm.toFixed(0)} km
-            </p>
-            <p>
-              Elapsed {fmtDur(t - flight.departsAt)} &middot; true ETA {fmtDur(flight.arrivesAt - t)} (spoiler: tracker
-              shows a naive one)
-            </p>
-            {flight.timeline[pos.segmentIndex]?.windKmh != null && pos.state === 'flying' && (
-              <p>
-                Wind {flight.timeline[pos.segmentIndex].windKmh} km/h, {(flight.timeline[pos.segmentIndex].tailKmh ?? 0) >= 0 ? 'tail' : 'head'}
-                {' '}component {Math.abs(flight.timeline[pos.segmentIndex].tailKmh ?? 0)} km/h
-              </p>
-            )}
-            <p>Rain {flight.rainMm.toFixed(1)} mm &middot; damage {(flight.damage * 100).toFixed(0)}%</p>
-          </section>
         )}
+      </div>
 
-        <section>
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Event feed</h2>
-          <ul className="mt-1 space-y-1 text-sm">
-            {feed.length === 0 && <li className="text-slate-500">Nothing yet. Try 3600x.</li>}
-            {feed.map((e) => (
-              <li key={e.atMs}>
-                {fmtDur(e.atMs - (flight?.departsAt ?? 0))} in: {e.segment.label}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <nav className="mt-auto flex flex-wrap gap-3 text-sm text-sky-700 underline">
-          <Link to="/c/demo">Conversation</Link>
-          <Link to="/track/demo">Tracker</Link>
-          <Link to="/director">Director</Link>
-        </nav>
-        <p className="text-xs text-slate-500">
-          Map: OpenFreeMap &copy; OpenMapTiles, data from OpenStreetMap. Weather: Open-Meteo (CC BY 4.0).
-        </p>
+      <aside className="min-h-0 flex-1 overflow-y-auto bg-paper p-4 md:w-[380px] md:flex-none md:p-5 xl:w-[420px] xl:p-6">
+        {selRec ? (
+          <Detail
+            v={viewOf(selRec, ends, t)}
+            ctx={ctx}
+            race={race}
+            onClose={() => (race ? leaveRace() : pick(null))}
+          />
+        ) : (
+          <div className="space-y-4">
+            <div>
+              <h1 className="text-2xl font-bold">The sky</h1>
+              <p className="text-sm text-ink-soft">
+                Tap a pigeon to see how it’s getting on.
+              </p>
+            </div>
+            <Legend />
+            {inAir.length === 0 ? (
+              <EmptySky />
+            ) : (
+              <div className="space-y-2">
+                {inAir.map((r) => (
+                  <FlightRow
+                    key={r.flight.id}
+                    v={viewOf(r, ends, t)}
+                    ctx={ctx}
+                    onPick={() => pick(r.flight.id)}
+                  />
+                ))}
+              </div>
+            )}
+            <LinkButton to="/loft" tone="paper" size="sm">
+              <Icon name="home" size={16} /> Your loft
+            </LinkButton>
+            {/* TODO(port): swap icons need flight_swaps rows. The contract has no hook for them yet. Pass `swaps` to the map when one exists. */}
+          </div>
+        )}
       </aside>
     </div>
   );

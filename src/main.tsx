@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import './index.css';
 import { startClockSync } from './clock';
 import { supabase } from './api/supabase';
@@ -9,13 +9,29 @@ import Conversation from './pages/Conversation';
 import Tracker from './pages/Tracker';
 import Director from './pages/Director';
 import SessionGate from './app/SessionGate';
-import ChatPreview from './pages/ChatPreview';
-import AppShell from './app/AppShell';
 import Inbox from './pages/Inbox';
 import NewChat from './pages/NewChat';
 import Pigeons from './pages/Pigeons';
+import SecretsIndex from './pages/secrets/Index';
+import SecretsUsers from './pages/secrets/Users';
+import SecretsKit from './pages/secrets/Kit';
+import Shell, { ToastProvider } from './ui/Shell';
+import LettersLayout from './ui/LettersLayout';
 
 startClockSync(supabase);
+
+function StaffToasts() {
+  return (
+    <ToastProvider>
+      <Outlet />
+    </ToastProvider>
+  );
+}
+
+function ChatRedirect() {
+  const { conversationId = '' } = useParams();
+  return <Navigate to={`/chat/${conversationId}`} replace />;
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -24,19 +40,30 @@ createRoot(document.getElementById('root')!).render(
         <Route
           element={
             <SessionGate>
-              <AppShell />
+              <ToastProvider>
+                <Shell />
+              </ToastProvider>
             </SessionGate>
           }
         >
-          <Route path="/" element={<Home />} />
-          <Route path="/inbox" element={<Inbox />} />
-          <Route path="/new" element={<NewChat />} />
-          <Route path="/pigeons" element={<Pigeons />} />
-          <Route path="/c/:conversationId" element={<Conversation />} />
+          <Route element={<LettersLayout />}>
+            <Route path="/inbox" element={<Inbox />} />
+            <Route path="/new" element={<NewChat />} />
+            <Route path="/chat/:id" element={<Conversation />} />
+          </Route>
+          <Route path="/sky" element={<Home />} />
+          <Route path="/loft" element={<Pigeons />} />
         </Route>
+        <Route path="/" element={<Navigate to="/inbox" replace />} />
+        <Route path="/c/:conversationId" element={<ChatRedirect />} />
+        <Route path="/pigeons" element={<Navigate to="/loft" replace />} />
         <Route path="/track/:flightId" element={<Tracker />} />
-        <Route path="/director" element={<Director />} />
-        <Route path="/preview" element={<ChatPreview />} />
+        <Route element={<StaffToasts />}>
+          <Route path="/secrets" element={<SecretsIndex />} />
+          <Route path="/secrets/director" element={<Director />} />
+          <Route path="/secrets/users" element={<SecretsUsers />} />
+          <Route path="/secrets/kit" element={<SecretsKit />} />
+        </Route>
       </Routes>
     </BrowserRouter>
   </StrictMode>,

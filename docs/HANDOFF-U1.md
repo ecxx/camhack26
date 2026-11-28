@@ -26,7 +26,7 @@ This document tells the U1 developer (or the U1 agent) the state of the project 
 
 ## 2. Rules for the next phase
 
-1. **Do not change the UI.** Another Claude is redesigning the UI now. Do not edit `src/pages/**`, `src/components/**` or `src/app/**` until the redesign is on `main`. U1 can edit `src/map/**` and `src/tracker/**` for logic only.
+1. **The UI redesign is on `main`.** Follow the design rules in `design/README.md`. Put all dev tools under `/secrets/`. Do not put dev controls on the player pages.
 2. Work on a branch (`u1/...`). Merge to `main` often, in small pull requests.
 3. Contract changes must be additive. Change `docs/INTERFACE.md` in the same pull request. U2 writes code against the names in section 3. If a name changes, tell U2.
 4. Keep the engine pure. Use separate RNG streams (`makeRng(seed, '<stream>')`). Never add a draw to the `events` stream, because it changes all of the rigged seeds.
@@ -83,7 +83,7 @@ Spec: TECH §4. `buildFlight` makes one scenic detour now. Change it to 1 to 3 w
 | 12c | Rehearse in the `rehearsal` world. Run the interception at 600× or slower. The rig gives a launch window of 12 to 53 virtual minutes after the target departs. |
 
 ## 4. Known points
-- The browser checks were headless. Headless Chromium has no WebGL, so nobody saw the map with live data yet. Do this first in a real browser: sign in as `cam` on `/director`, select Live, then open a `/track/<flight id>` link.
+- The browser checks were headless. Headless Chromium has no WebGL, so nobody saw the map with live data yet. Do this first in a real browser: sign in as `cam` on `/secrets/users`, open `/secrets/director`, select Live, then open a `/track/<flight id>` link.
 - The flights table has no clock world column. All clock worlds share the same flights. The last seed run wins.
 - `canIntercept(target, nowMs)` cannot see swaps. The caller checks `flight_swaps`.
 - `planReturnFlight` starts at the end of the parent path. For a lost or caught parent, the caller sets `fromKm`.

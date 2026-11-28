@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import * as maplibregl from 'maplibre-gl';
+import { maplibregl } from './maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { FlightRec, FlightSwapRow, MultiFlightMapProps } from '../api/contract';
 import towns from '../../fixtures/towns.json';
@@ -13,18 +13,33 @@ import {
   type Flight,
   type FlightEnd,
   type FlightEndInfo,
-  type FlightKind,
+  type EventKind,
   type Town,
 } from '../engine';
 import { getClock, now, useNow } from '../clock';
 import { MAP_STYLE } from './FlightMap';
+import { BirdPin, SwapPin, type PinBubble } from './BirdPin';
+import { createPinHost, type PinHost } from './pinHost';
+import { addRouteLayers, warmUpStyle } from './mapStyle';
+import { TEXT_KIND, stripEmoji, textOfEvent } from './eventKinds';
+import { eventText } from '../copy/templates';
+import { FLIGHT_COLOR, flightColorKey, skinOf } from '../ui/meta';
+import Icon from '../ui/Icon';
+import type { IconName } from '../ui/Icon';
 
-const KIND_COLOR: Record<FlightKind, string> = {
-  delivery: '#2563eb',
-  return: '#16a34a',
-  intercept: '#dc2626',
-  wild: '#9333ea',
-};
+/** Optional props on top of the contract's MultiFlightMapProps. Everything here is backward compatible. */
+export interface MultiFlightMapExtras {
+  /** With this id, a delivery that arrives for me (and is not from me) gets the "incoming" colour. */
+  myUserId?: string | null;
+  /** 'full' (default): pigeon, sender and recipient. 'name': the pigeon name only (for players). */
+  labelMode?: 'full' | 'name';
+  /** Hide the built-in panel with the flight log of the selected flight (the page shows its own). */
+  hideFlightPanel?: boolean;
+  /** Fit the map to all flights on screen one time, when no flight is selected. */
+  autoFrame?: boolean;
+  /** Text for the swap icon. Default: no place name. */
+  swapTitle?: string;
+}
 
 /** Real end of a flight for display: a caught interceptor lands at the catch, a target at its catch. */
 export function flightEnds(recs: readonly FlightRec[]): Map<string, number> {
@@ -60,11 +75,11 @@ export function graceMs(mult: number): number {
   return Math.max(5 * 60_000, 8_000 * Math.max(mult, 0));
 }
 
-const END_BADGE: Record<FlightEnd, string> = {
-  delivered: '\u{1F4EC}',
-  lost: '\u{1FAB6}',
-  intercepted: '\u{1F575}️',
-  caught: '\u{1F3AF}',
+const END_BUBBLE: Record<FlightEnd, PinBubble | undefined> = {
+  delivered: { icon: 'envelope', text: 'Landed' },
+  lost: undefined,
+  intercepted: { icon: 'target', text: 'Caught!', hot: true },
+  caught: { icon: eventText({ kind: 'caught' }).icon, text: eventText({ kind: 'caught' }).bubble ?? 'Gotcha', hot: true },
 };
 const END_LABEL: Record<FlightEnd, string> = { delivered: 'landed', lost: 'lost', intercepted: 'caught', caught: 'caught it' };
 
@@ -75,16 +90,13 @@ const fmtDur = (ms: number) => {
 
 interface Mk {
   marker: maplibregl.Marker;
-  el: HTMLDivElement;
-  badge: HTMLDivElement;
-  bird: HTMLDivElement;
-  label: HTMLDivElement;
+  host: PinHost;
 }
 
 const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features });
-const lineFeature = (coords: number[][], color: string, width: number): GeoJSON.Feature => ({
+const lineFeature = (coords: number[][], color: string, width: number, opacity: number): GeoJSON.Feature => ({
   type: 'Feature',
-  properties: { color, width },
+  properties: { color, width, opacity },
   geometry: { type: 'LineString', coordinates: coords },
 });
 
@@ -99,13 +111,18 @@ export function MultiFlightMap({
   selectedFlightId = null,
   onSelectFlight,
   swaps,
-}: MultiFlightMapProps) {
+  myUserId = null,
+  labelMode = 'full',
+  hideFlightPanel = false,
+  autoFrame = false,
+  swapTitle = 'Scrolls swapped',
+}: MultiFlightMapProps & MultiFlightMapExtras) {
   const container = useRef<HTMLDivElement>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const ends = useMemo(() => flightEndInfos(flights), [flights]);
 
-  const propsRef = useRef({ flights, pigeonsById, usersById, selectedFlightId, onSelectFlight, ends, swaps });
-  propsRef.current = { flights, pigeonsById, usersById, selectedFlightId, onSelectFlight, ends, swaps };
+  const propsRef = useRef({ flights, pigeonsById, usersById, selectedFlightId, onSelectFlight, ends, swaps, myUserId, labelMode, autoFrame, swapTitle });
+  propsRef.current = { flights, pigeonsById, usersById, selectedFlightId, onSelectFlight, ends, swaps, myUserId, labelMode, autoFrame, swapTitle };
 
   useEffect(() => {
     if (!container.current) return;
@@ -119,58 +136,42 @@ export function MultiFlightMap({
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
     const markers = new Map<string, Mk>();
-    const swapMarkers = new Map<string, maplibregl.Marker>();
+    const swapMarkers = new Map<string, { marker: maplibregl.Marker; host: PinHost }>();
     let ready = false;
     map.on('load', () => {
+      warmUpStyle(map);
       map.addSource('remaining', { type: 'geojson', data: fc([]) });
       map.addSource('flown', { type: 'geojson', data: fc([]) });
-      map.addLayer({
-        id: 'remaining',
-        type: 'line',
-        source: 'remaining',
-        paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': 0.55, 'line-dasharray': [2, 2] },
-      });
-      map.addLayer({
-        id: 'flown',
-        type: 'line',
-        source: 'flown',
-        paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'] },
-      });
+      addRouteLayers(map, 'remaining', 'flown');
       ready = true;
     });
     // Click on empty map deselects. Marker clicks stop propagation.
     map.on('click', () => propsRef.current.onSelectFlight?.(null));
 
     const makeMarker = (f: Flight): Mk => {
-      // MapLibre writes `transform` on the outer element, so all styling goes on inner elements.
-      const el = document.createElement('div');
-      el.className = 'flex cursor-pointer flex-col items-center';
-      const badge = document.createElement('div');
-      badge.className = 'flex items-center gap-0.5 rounded-full border-2 bg-white px-1 text-2xl leading-none shadow';
-      const bird = document.createElement('div');
-      bird.className = 'select-none';
-      bird.textContent = '\u{1F54A}️';
-      badge.appendChild(bird);
-      if (f.kind === 'return') {
-        const ticks = document.createElement('span');
-        ticks.className = 'text-xs font-bold text-green-600';
-        ticks.textContent = '✓✓';
-        badge.appendChild(ticks);
-      }
-      const label = document.createElement('div');
-      label.className = 'mt-0.5 whitespace-nowrap rounded bg-white/90 px-1 text-xs text-slate-800 shadow';
-      el.append(badge, label);
-      el.addEventListener('click', (ev) => {
+      // MapLibre writes `transform` on the outer element, so all styling goes on the React content inside.
+      const host = createPinHost();
+      host.el.setAttribute('role', 'button');
+      host.el.tabIndex = 0;
+      const pick = () => propsRef.current.onSelectFlight?.(f.id);
+      host.el.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        propsRef.current.onSelectFlight?.(f.id);
+        pick();
       });
-      const marker = new maplibregl.Marker({ element: el }).setLngLat(f.path[0]).addTo(map);
-      return { marker, el, badge, bird, label };
+      host.el.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          pick();
+        }
+      });
+      const marker = new maplibregl.Marker({ element: host.el }).setLngLat(f.path[0]).addTo(map);
+      return { marker, host };
     };
 
     const labelFor = (r: FlightRec) => {
-      const { pigeonsById: pb, usersById: ub } = propsRef.current;
+      const { pigeonsById: pb, usersById: ub, labelMode: mode } = propsRef.current;
       const pg = r.flight.pigeonId ? pb?.get(r.flight.pigeonId)?.name : undefined;
+      if (mode === 'name') return pg ?? '';
       const from = r.meta.fromUser ? ub?.get(r.meta.fromUser)?.username : undefined;
       const to = r.meta.toUser ? ub?.get(r.meta.toUser)?.username : undefined;
       const route = from && to ? `${from} → ${to}` : '';
@@ -182,8 +183,9 @@ export function MultiFlightMap({
     let lastPaths = 0;
     let lastCam = 0;
     let camFor: string | null = null;
+    let framed = false;
     const tick = () => {
-      const { flights: recs, selectedFlightId: sel, ends: endMap } = propsRef.current;
+      const { flights: recs, selectedFlightId: sel, ends: endMap, myUserId: me, pigeonsById: pb } = propsRef.current;
       const t = now();
       const grace = graceMs(getClock().mult);
       const real = performance.now();
@@ -210,26 +212,54 @@ export function MultiFlightMap({
         }
         mk.marker.setLngLat([p.lng, p.lat]);
         const isSel = f.id === sel;
-        const color = KIND_COLOR[f.kind];
-        mk.badge.style.borderColor = color;
-        mk.badge.style.boxShadow = isSel ? `0 0 0 3px ${color}66` : '';
-        mk.bird.style.transform = p.bearing > 0 && p.bearing < 180 ? 'scaleX(-1)' : '';
-        mk.el.style.zIndex = isSel ? '10' : '1';
-        const badgeText = over && info ? END_BADGE[info.how] : '\u{1F54A}️';
-        if (mk.bird.textContent !== badgeText) mk.bird.textContent = badgeText;
-        const text = over && info ? `${labelFor(r)} (${END_LABEL[info.how]})` : labelFor(r);
-        if (mk.label.textContent !== text) mk.label.textContent = text;
+        const dim = !!sel && !isSel;
+        const mine = !(me && r.meta.toUser === me && r.meta.fromUser !== me);
+        const color = FLIGHT_COLOR[flightColorKey(f.kind, mine)];
+
+        const pigeon = f.pigeonId ? pb?.get(f.pigeonId) : undefined;
+        const lost = (over && info?.how === 'lost') || p.state === 'lost';
+        let bubble: PinBubble | undefined;
+        if (over && info) bubble = END_BUBBLE[info.how];
+        else if (p.state === 'stalled' || p.state === 'detour') {
+          const ev = f.timeline[p.segmentIndex]?.event;
+          const txt = ev ? textOfEvent(ev) : null;
+          if (txt?.bubble) bubble = { icon: txt.icon, text: txt.bubble };
+        }
+        const label = labelFor(r) + (over && info ? ` (${END_LABEL[info.how]})` : '');
+        const flip = p.bearing > 180 && p.bearing < 360;
+        const flying = !over && p.state === 'flying';
+        const mood = (over && info?.how === 'intercepted') || p.state === 'intercepted' ? 'dizzy' : 'happy';
+        const skin = pigeon ? skinOf(pigeon) : 'classic';
+        mk.host.el.style.zIndex = isSel ? '10' : '1';
+        mk.host.update(
+          [skin, pigeon?.personality, color, flip, flying, isSel, dim, mood, bubble?.text, label, lost].join('|'),
+          <BirdPin
+            skin={skin}
+            personality={pigeon?.personality}
+            color={color}
+            flip={flip}
+            flying={flying}
+            selected={isSel}
+            dim={dim}
+            mood={mood}
+            bubble={bubble}
+            label={label}
+            lost={lost}
+          />,
+        );
 
         if (doPaths) {
           const idx = indexPath(f.path);
-          const width = isSel ? 5 : 3;
-          flown.push(lineFeature(slicePath(idx, 0, p.km), color, width));
-          remaining.push(lineFeature(slicePath(idx, p.km, idx.totalKm), color, width));
+          const width = isSel ? 5 : 3.5;
+          const opacity = dim ? 0.35 : 1;
+          flown.push(lineFeature(slicePath(idx, 0, p.km), color, width, opacity));
+          remaining.push(lineFeature(slicePath(idx, p.km, idx.totalKm), color, width - 1, opacity));
         }
       }
       for (const [id, mk] of markers) {
         if (!live.has(id)) {
           mk.marker.remove();
+          mk.host.destroy();
           markers.delete(id);
         }
       }
@@ -242,15 +272,15 @@ export function MultiFlightMap({
         if (swapMarkers.has(key)) continue;
         const pt = swapPoint(s, recs);
         if (!pt) continue;
-        const el = document.createElement('div');
-        el.className = 'select-none text-2xl leading-none';
-        el.title = `Swapped scrolls near ${s.near_label}`;
-        el.textContent = '\u{1F500}';
-        swapMarkers.set(key, new maplibregl.Marker({ element: el }).setLngLat([pt.lng, pt.lat]).addTo(map));
+        const host = createPinHost('size-9');
+        host.el.title = propsRef.current.swapTitle;
+        host.update('swap', <SwapPin />);
+        swapMarkers.set(key, { marker: new maplibregl.Marker({ element: host.el }).setLngLat([pt.lng, pt.lat]).addTo(map), host });
       }
       for (const [key, m] of swapMarkers) {
         if (!shownSwaps.has(key)) {
-          m.remove();
+          m.marker.remove();
+          m.host.destroy();
           swapMarkers.delete(key);
         }
       }
@@ -284,14 +314,27 @@ export function MultiFlightMap({
         }
       }
       if (!sel) camFor = null;
+      // Frame everything on screen one time (Sky page).
+      if (ready && !sel && !framed && propsRef.current.autoFrame && positions.size > 0) {
+        framed = true;
+        const b = new maplibregl.LngLatBounds();
+        for (const id of positions.keys()) recs.find((c) => c.flight.id === id)?.flight.path.forEach((c) => b.extend(c));
+        map.fitBounds(b, { padding: 90, maxZoom: 8, duration: 0 });
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
 
     return () => {
       cancelAnimationFrame(raf);
-      markers.forEach((m) => m.marker.remove());
-      swapMarkers.forEach((m) => m.remove());
+      markers.forEach((m) => {
+        m.marker.remove();
+        m.host.destroy();
+      });
+      swapMarkers.forEach((m) => {
+        m.marker.remove();
+        m.host.destroy();
+      });
       map.remove();
     };
   }, []);
@@ -308,23 +351,26 @@ export function MultiFlightMap({
   return (
     <div className="relative h-full w-full">
       {mapError ? (
-        <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6 text-center text-sm text-slate-600">
+        <div className="flex h-full w-full items-center justify-center bg-sea p-6 text-center text-sm text-ink-soft">
           The map cannot start on this device (no WebGL).
         </div>
       ) : (
         <div ref={container} className="h-full w-full" />
       )}
-      {selected && (
-        <div className="absolute bottom-2 left-2 max-h-48 w-72 overflow-y-auto rounded bg-white/95 p-2 text-sm shadow">
-          <p className="font-semibold">
+      {selected && !hideFlightPanel && (
+        <div className="absolute bottom-2 left-2 max-h-48 w-72 overflow-y-auto rounded-2xl border-2 border-ink bg-paper p-3 text-sm shadow-sticker">
+          <p className="font-display font-semibold">
             {selected.flight.kind} flight
             {selected.flight.pigeonId ? ` · ${pigeonsById?.get(selected.flight.pigeonId)?.name ?? ''}` : ''}
           </p>
           <ul className="mt-1 space-y-1">
-            {feed.length === 0 && <li className="text-slate-500">Nothing yet.</li>}
+            {feed.length === 0 && <li className="text-ink-soft">Nothing yet.</li>}
             {feed.map((e, i) => (
-              <li key={`${e.atMs}-${i}`}>
-                {fmtDur(e.atMs - selected.flight.departsAt)} in: {e.label}
+              <li key={`${e.atMs}-${i}`} className="flex items-start gap-1.5">
+                <Icon name={feedIcon(e.event)} size={14} className="mt-0.5 shrink-0" />
+                <span>
+                  {fmtDur(e.atMs - selected.flight.departsAt)} in: {stripEmoji(e.label)}
+                </span>
               </li>
             ))}
           </ul>
@@ -332,4 +378,11 @@ export function MultiFlightMap({
       )}
     </div>
   );
+}
+
+function feedIcon(event: string | undefined): IconName {
+  if (event === 'delivered') return 'envelope';
+  if (event === 'intercepted' || event === 'caught') return 'target';
+  const kind = event && event in TEXT_KIND ? textOfEvent(event as EventKind) : null;
+  return kind?.icon ?? 'pin';
 }
