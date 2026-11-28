@@ -265,3 +265,17 @@ Setup: `npm run seed -- --swap-now` inserted one new swapped pair (`bri` and `ed
 - **Fix options:** give the swap marker a z-index above the pins that are not selected, or move the icon a small distance from the path.
 - **Fix (2026-11-28):** the swap marker has `z-index: 5`. This is above the pins that are not selected (1) and below the selected pin (10). Branch `u1/swap-icon-z`.
 - **Check:** the same headless script ran again for `bri` and `edi`. Each swap marker has `z-index: 5`, and no console error occurred. Irn had moved away from the swap point, so the test did not see the old overlap again.
+
+## 10. Test of the upgrades (task 21, 2026-11-28)
+
+The user did this test by hand in a browser. The user reported that the government drone works. The test did not use a headless script, and it has no screenshots.
+
+| Check | Result | Evidence |
+|---|---|---|
+| U1. `npm run e2e -- --upgrades` (step 11, 7 checks) | Pass | The purchase, the second purchase (`23505`), the wrong owner (`42501`), the RLS read checks and the `seed_grants` insert check pass. The "too few seeds" check skips itself, because the balance of `edi` is enough for the drone. |
+| U2. Buy the drone and send a message with it | Pass | `edi` bought the drone for Tunnock and sent messages with it. The user reported that the drone works. |
+| U3. The ETA on `/sky` and on the tracker | Pass (after a fix) | The two pages gave different times for a drone flight. `/sky` used the base speed of the pigeon. The fix is on `main` (`3fa2b38`): `/sky` now uses `computeEta`, the same as the tracker. |
+
+### Notes for the upgrades test
+- The first drone flight of Tunnock used the first drone rules (×1.5 speed). The user then made the drone stronger (TECH §8.11). An engine flight does not change after it departs, so that flight kept the old timeline.
+- A script moved that old flight back in time and added a return flight, so Tunnock was `home` again. Thus the message from `edi` to `bri` shows a delivery time before its send time. This applies to that one test message only.
