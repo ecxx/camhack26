@@ -11,6 +11,7 @@
     "test": "vitest run",
     "lint": "eslint .",
     "seed": "tsx scripts/seed.ts",
+    "e2e": "tsx scripts/e2e-live.ts",
     "rig-seeds": "tsx scripts/rig-seeds.ts",
     "record-fixtures": "tsx scripts/record-fixtures.ts"
   },
