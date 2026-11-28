@@ -43,6 +43,7 @@ function row(id: string, from: string, to: string, arrivesAt: number, over: Part
     distance_km: 500,
     caught_at: null,
     catch_km: null,
+    upgrades: [],
     created_at: '2026-11-28T09:00:00Z',
     ...over,
   };

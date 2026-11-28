@@ -18,7 +18,8 @@ import { realDelayUntil } from './receipts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const seedListeners = new Set<() => void>();
-const notifySeedsChanged = () => seedListeners.forEach((l) => l());
+/** Tell the seed balance hooks to fetch again (after a spend or a purchase). */
+export const notifySeedsChanged = () => seedListeners.forEach((l) => l());
 
 async function rpcBalance(client: SupabaseClient): Promise<number> {
   const res = await client.rpc('seed_balance');

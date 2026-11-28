@@ -61,6 +61,7 @@ Do these tasks before the build starts. Most of them are manual tasks in the Sup
 | S20 | Turn off "Confirm email" (Authentication → Sign In / Providers → User Signups). Increase the rate limit for sign-ups and sign-ins | 👤 | "Confirm email" is off (2026-11-28). The rate limit is not changed yet. Do it before the event. See [HANDOFF-U2.md §4.4](HANDOFF-U2.md). |
 | S21 | Apply migration `0008_username_available.sql` (`npx supabase db push`). Then run `npm run e2e` | ✅ | Done on 2026-11-28. For task 1b. The migration adds one function and changes no table. The two `isUsernameAvailable` checks in step 1 of `npm run e2e` must pass. |
 | S22 | Apply migration `0009_more_personalities.sql` (`npx supabase db push`) | ✅ | Done on 2026-11-28. For task 25. The check on `pigeons.personality` now permits `fussy` and `disorganised`. |
+| S23 | Apply migration `0010_upgrades.sql` (`npx supabase db push`). Then run `npm run seed -- --rich` and `npm run e2e -- --upgrades` | 👤 | For task 21. The migration adds `pigeon_upgrades`, `seed_grants`, `flights.upgrades` and the RPC `buy_upgrade`. It also changes `seed_balance()`. The app works before the migration, because a flight with no upgrades does not send the `upgrades` column. |
 
 ---
 
@@ -119,7 +120,7 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 
 | # | Task | Owner | Hrs | Status |
 |---|---|---|---|---|
-| 21 | Upgrades (battery pack, government drone). The drone is a mystery upgrade. Its name and price show only after its first flight. Plan: [HANDOFF-U1.md §3.5](HANDOFF-U1.md) | U1 | 5–6 | ⬜ |
+| 21 | Upgrades (battery pack, government drone). The drone is a mystery upgrade. Its name and price show only after its first flight. Plan: [HANDOFF-U1.md §3.5](HANDOFF-U1.md) | U1 | 5–6 | 🔄 | The code and the unit tests are complete (branch `u1/upgrades`). TECH §8.11 describes the rules. The engine, the migration `0010_upgrades.sql`, `src/api/upgrades.ts`, the flows, the loft shop, the reveal sheet and the drone pin are done. `buy_upgrade` has a third parameter `p_at` (the virtual time of the client), because the server cannot know the clock world. The rig check is not stale. Next: apply the migration (S23), run `npm run e2e -- --upgrades`, and do the browser test of HANDOFF-U1 §3.5.7. |
 | 21a | More upgrades (wax jacket, Greggs blinkers, wax seal). Do it after task 21. The plan is not written yet. | – | 2 | ⬜ |
 | 22 | Real Greggs and wind turbine locations (cached Overpass data) | B | 3 | ⬜ |
 | 23 | Windowsill strangers and stray pigeons | B/C | 3 | ⬜ |

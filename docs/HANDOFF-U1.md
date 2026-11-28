@@ -54,7 +54,7 @@ The new work is order 5, task 21 (§3.5).
 | 2 | Task 17: jet lag in the flows and body-clock timestamps | `u1/jetlag-flows` | §3.2 | Live test not done |
 | 3 | Task 6: check the hunger values | `u1/hunger-check` | §3.3 | Done |
 | 4 | Task 16: see the swap icon on the map | `u1/swap-icon-test` | §3.4 | Done (M2 fixed) |
-| 5 | Task 21: upgrades (battery pack, government drone) | `u1/upgrades` | §3.5 | Not started |
+| 5 | Task 21: upgrades (battery pack, government drone) | `u1/upgrades` | §3.5 | Code done. Migration, e2e and browser test not done (S23) |
 
 §3.1 to §3.4 stay here as a record.
 

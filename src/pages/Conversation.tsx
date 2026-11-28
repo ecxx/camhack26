@@ -29,6 +29,8 @@ import TypingIndicator from "../components/chat/TypingIndicator";
 import type { AirInfo, LostInfo, SentExtras } from "../components/chat/types";
 import ComposeBox from "../components/compose/ComposeBox";
 import InfoRail from "../components/letters/InfoRail";
+import DroneReveal from "../components/loft/DroneReveal";
+import { useDroneRevealTrigger } from "../components/loft/revealState";
 import UnsendSheet, { type UnsendTarget } from "../components/letters/UnsendSheet";
 import { townName } from "../components/letters/helpers";
 import Icon from "../ui/Icon";
@@ -88,6 +90,9 @@ export default function Conversation() {
   } | null>(null);
   const [sending, setSending] = useState(false);
   const [sheetFor, setSheetFor] = useState<string | null>(null);
+  const drone = useDroneRevealTrigger();
+  /** Where to go when the reveal sheet closes (an unsend with the drone). */
+  const afterReveal = useRef<string | null>(null);
 
   const members: UserRow[] = useMemo(
     () => conv.data?.members ?? NO_MEMBERS,
@@ -248,6 +253,7 @@ export default function Conversation() {
     try {
       const res = await sendMessage({ conversationId, body, pigeonByRecipient: picks });
       void pigeons.refetch();
+      drone.check(res.flights);
       const first = res.flights[0]?.flight;
       const p = first?.pigeonId ? pigeonById.get(first.pigeonId) : undefined;
       if (first && p) {
@@ -309,6 +315,8 @@ export default function Conversation() {
       const res = await unsendMessage({ messageId: sheetFor, targets: pairs });
       setSheetFor(null);
       void pigeons.refetch();
+      // Rule 4: a chase with the drone reveals it. Go to the map after the user closes the sheet.
+      const revealed = drone.check(res.intercepts);
       push({
         icon: <Icon name="siren" size={28} />,
         ...chaseToast(chaser.name, target.pigeon?.name ?? "your pigeon"),
@@ -316,7 +324,9 @@ export default function Conversation() {
       });
       // /sky?race=1 takes the TARGET flight id and finds its interceptor child itself.
       const raceTarget = res.intercepts[0]?.flight.parentFlightId ?? null;
-      navigate(raceTarget ? `/sky?race=1&flight=${raceTarget}` : `/sky?flight=${target.rec.flight.id}`);
+      const to = raceTarget ? `/sky?race=1&flight=${raceTarget}` : `/sky?flight=${target.rec.flight.id}`;
+      if (revealed) afterReveal.current = to;
+      else navigate(to);
       return null;
     } catch (e) {
       return e instanceof Error ? `The chase never left the loft: ${e.message}` : "The chase never left the loft. Try again.";
@@ -412,6 +422,17 @@ export default function Conversation() {
             nowMs={nowMs}
             onClose={() => setSheetFor(null)}
             onChase={chase}
+          />
+        )}
+        {drone.pigeonId && (
+          <DroneReveal
+            pigeonId={drone.pigeonId}
+            onClose={() => {
+              drone.close();
+              const to = afterReveal.current;
+              afterReveal.current = null;
+              if (to) navigate(to);
+            }}
           />
         )}
       </div>

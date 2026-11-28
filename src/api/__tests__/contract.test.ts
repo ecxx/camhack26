@@ -47,6 +47,7 @@ const base: FlightRow = {
   distance_km: 500.5,
   caught_at: null,
   catch_km: null,
+  upgrades: [],
   created_at: '2026-11-28T10:00:00Z',
 };
 
@@ -56,7 +57,8 @@ function roundTrip(row: FlightRow) {
   return flightToInsert(rec.flight, insertExtraFromMeta(rec.meta));
 }
 
-const { created_at: _createdAt, ...rowWithoutCreatedAt } = base;
+// The insert omits `upgrades` when it is empty (the app works before migration 0010).
+const { created_at: _createdAt, upgrades: _upgrades, ...rowWithoutCreatedAt } = base;
 
 describe('flightFromRow', () => {
   it('maps every snake_case column to the camelCase engine field', () => {
@@ -121,7 +123,7 @@ describe('flightToInsert round trip', () => {
       caught_at: 1_800_001_000_000,
       catch_km: 42.5,
     };
-    const { created_at: _c, ...expected } = row;
+    const { created_at: _c, upgrades: _u, ...expected } = row;
     expect(roundTrip(row)).toEqual(expected);
   });
 

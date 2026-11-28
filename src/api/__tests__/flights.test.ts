@@ -36,6 +36,7 @@ function row(id: string, over: Partial<FlightRow> = {}): FlightRow {
     distance_km: 500,
     caught_at: null,
     catch_km: null,
+    upgrades: [],
     created_at: '2026-11-28T10:00:00Z',
     ...over,
   };
@@ -47,6 +48,7 @@ const rec = (id: string, departs: number): FlightRec => flightRecFromRow(row(id,
 const asDb = (ins: FlightInsert): FlightRow => ({
   ...(ins as FlightRow),
   created_by: UID,
+  upgrades: [],
   created_at: '2026-11-28T10:00:00Z',
   distance_km: Math.fround(ins.distance_km),
 });

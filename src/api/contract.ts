@@ -17,7 +17,9 @@ import type {
   Personality,
   PigeonSpec,
   Segment,
+  UpgradeKind,
 } from '../engine';
+import { normalizeUpgrades } from '../engine/upgrades';
 import type { ClockRow } from '../clock';
 import { getTrackerImpl } from './tracker';
 import {
@@ -32,7 +34,7 @@ import {
   planSwapImpl,
 } from './plan';
 
-export type { ClockRow };
+export type { ClockRow, UpgradeKind };
 
 // ---------------------------------------------------------------------------------------------
 // Errors
@@ -148,6 +150,8 @@ export interface FlightRow {
   /** Intercept flights only. null = the target escaped. */
   caught_at: number | null;
   catch_km: number | null;
+  /** text[]: upgrades of the pigeon at plan time (UpgradeKind values). '{}' = none. Migration 0010. */
+  upgrades: string[];
   created_at: string;
 }
 
@@ -159,7 +163,11 @@ export type FlightCoreRow = Omit<FlightRow, 'message_id' | 'created_by' | 'conve
   Partial<Pick<FlightRow, 'created_at'>>;
 
 /** Insert shape for public.flights. created_by and created_at have DB defaults. */
-export type FlightInsert = Omit<FlightRow, 'created_by' | 'created_at'> & { created_by?: string };
+export type FlightInsert = Omit<FlightRow, 'created_by' | 'created_at' | 'upgrades'> & {
+  created_by?: string;
+  /** Omitted when the flight has no upgrades (the column default is '{}'). */
+  upgrades?: string[];
+};
 
 export interface FlightReadRow {
   flight_id: string;
@@ -278,6 +286,8 @@ export function flightFromRow(row: FlightCoreRow): Flight {
   if (row.caught_at != null) f.caughtAt = Number(row.caught_at);
   if (row.catch_km != null) f.catchKm = row.catch_km;
   if (row.parent_flight_id != null) f.parentFlightId = row.parent_flight_id;
+  const upgrades = normalizeUpgrades(row.upgrades);
+  if (upgrades.length) f.upgrades = upgrades;
   return f;
 }
 
@@ -348,6 +358,7 @@ export function flightToInsert(flight: Flight, extra: FlightInsertExtra = {}): F
     catch_km: flight.catchKm ?? null,
   };
   if (extra.createdBy) row.created_by = extra.createdBy;
+  if (flight.upgrades?.length) row.upgrades = normalizeUpgrades(flight.upgrades);
   return row;
 }
 
@@ -745,6 +756,8 @@ export interface PlanDeliveryInput {
   jetLagged?: boolean;
   /** The pigeon can marry and retire on this flight (see MARRIAGE_MIN_PIGEONS). Default false. */
   canMarry?: boolean;
+  /** Upgrades of the pigeon (pigeonUpgrades). Stored on the flight. Default none. */
+  upgrades?: UpgradeKind[];
 }
 
 /** Build a delivery flight: fetch weather (fixture fallback), call buildFlight. Never rejects on a weather error. */
@@ -769,6 +782,8 @@ export interface PlanReturnInput {
   limping?: boolean;
   /** Pigeon is jet lagged at departsAt (TECH 8.10): speed x 0.7, double stall rate. Use isPigeonJetLagged. */
   jetLagged?: boolean;
+  /** Upgrades: use parent.upgrades (never read pigeon_upgrades for a return). Default none. */
+  upgrades?: UpgradeKind[];
 }
 
 /** Build a return flight: reverse the sliced parent path, parentFlightId = parent.id, seed from parent.id + 'return'. */
@@ -785,6 +800,8 @@ export interface PlanInterceptInput {
   departsAt: number;
   /** Pigeon is jet lagged at departsAt (TECH 8.10). Use isPigeonJetLagged. */
   jetLagged?: boolean;
+  /** Upgrades of the chasing pigeon (pigeonUpgrades). Default none. */
+  upgrades?: UpgradeKind[];
 }
 
 /**

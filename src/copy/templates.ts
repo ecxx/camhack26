@@ -43,7 +43,8 @@ export type EventKind =
   | 'roundabout'
   | 'plane'
   | 'dropped'
-  | 'married';
+  | 'married'
+  | 'powerline';
 
 export interface EventInput {
   kind: EventKind;
@@ -143,6 +144,13 @@ export function eventText(e: EventInput): EventText {
       return { label: `Dropped part of the scroll${near}. Some words are gone.`, icon: 'question', bubble: 'Oops', why: `to look for a bit of the scroll${near}` };
     case 'married':
       return { label: `Met someone special${near}. Married, retired, not coming back.`, icon: 'heart', bubble: 'Love' };
+    case 'powerline':
+      return {
+        label: `Recharged on a power line${near}. Feeling zippy.`,
+        icon: 'battery',
+        bubble: 'Bzzt',
+        why: `to recharge on a power line${near}`,
+      };
   }
 }
 
@@ -365,3 +373,63 @@ export const stampCopy = {
   showLocal: "Tap to see the time on your own clock. The pigeon's body clock is still on another time zone.",
   showBodyClock: "Tap to see the pigeon's body clock again.",
 };
+
+// ---------------------------------------------------------------------------------------------
+// Pigeon upgrades (task 21). All UI text of the upgrade shop, the badges and the drone reveal.
+// ---------------------------------------------------------------------------------------------
+
+export const upgradeCopy = {
+  button: 'Upgrades',
+  buttonAway: 'Upgrades (pigeon must be home)',
+  sheetTitle: (pigeonName: string) => `Upgrades for ${pigeonName}`,
+  sheetIntro: 'Permanent. Each pigeon can have each upgrade once. Seeds are not refunded, because the pigeon has already got used to them.',
+  homeOnly: 'Wait for this pigeon to land. Nobody fits a battery to a moving target.',
+  close: 'Close',
+  owned: 'Fitted',
+  buy: 'Buy',
+  buying: 'Fitting…',
+  balance: (n: number) => `${n} seeds in the jar`,
+  tooPoor: 'Not enough seeds yet.',
+  battery: {
+    name: 'Battery pack',
+    description:
+      'Adds power lines to the route. Over land, a pigeon can stop at one for a short recharge, then fly 10% faster. The bonus stops at +30%.',
+    badge: 'Battery pack',
+  },
+  drone: {
+    name: 'Government drone',
+    description: 'Airspeed x1.5. Hawks are half as keen. No Greggs, no toddlers. Hunger does not slow it down.',
+    badge: 'Government drone',
+    classifiedName: 'CLASSIFIED',
+    bars: '███████████',
+    barsShort: '███',
+    classifiedLine: 'Purchase is final. Questions are not.',
+    cannotAfford: 'You cannot afford whatever this is.',
+    unknownBadge: '???',
+    unknownTitle: 'Something is fitted. Nobody will say what.',
+    unknownNote: 'It will become clear on the next flight.',
+    buyClassified: 'Buy it anyway',
+  },
+  buyError: (code: string) => {
+    switch (code) {
+      case 'invalid':
+        return 'Not enough seeds. Wait for a pigeon to bring some home.';
+      case 'conflict':
+        return 'This pigeon already has that one.';
+      case 'forbidden':
+        return 'That pigeon is not yours to upgrade.';
+      default:
+        return 'The workshop is closed. Try again in a moment.';
+    }
+  },
+} as const;
+
+export const droneRevealCopy = {
+  title: 'Classified document',
+  stamp: 'TOP SECRET',
+  redacted: 'REDACTED',
+  line1: 'FIRMWARE UPDATE 4.2 COMPLETE. GOVERNMENT DRONE ACTIVE.',
+  line2: "Birds aren't real.",
+  close: 'Understood',
+  closeLabel: 'Close the document',
+} as const;

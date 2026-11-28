@@ -267,6 +267,8 @@ async function ensureReturnFlightOnce(parentFlightId: string): Promise<FlightRec
     fromKm: decision.fromKm,
     limping: decision.limping,
     jetLagged,
+    // From the parent flight, never from pigeon_upgrades: the recipient cannot read the upgrades of the sender.
+    upgrades: parent.flight.upgrades,
   });
   const flight: Flight = { ...planned, kind: 'return', parentFlightId: parent.flight.id };
   // The other party may have created the return while we planned (a cross-user race). Look again: a

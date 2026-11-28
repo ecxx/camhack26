@@ -88,10 +88,11 @@ export function FlightMap({ flight, onFrame, skin = 'classic', personality }: Fl
       const flip = p.bearing > 180 && p.bearing < 360;
       const flying = p.state === 'flying';
       const dim = p.state === 'waiting';
+      const drone = f.upgrades?.includes('gov_drone') ?? false;
       const { skin: sk, personality: pe } = lookRef.current;
       host.update(
-        [sk, pe, color, flip, flying, dim].join('|'),
-        <BirdPin skin={sk} personality={pe} color={color} flip={flip} flying={flying} dim={dim} />,
+        [sk, pe, color, flip, flying, dim, drone].join('|'),
+        <BirdPin skin={sk} personality={pe} color={color} flip={flip} flying={flying} dim={dim} drone={drone} />,
       );
 
       if (ready) {

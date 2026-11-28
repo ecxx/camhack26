@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { PigeonRow, PigeonSource } from '../../api/contract';
 import { FEED_COST_SEEDS } from '../../api/contract';
+import type { UpgradeKind } from '../../api/upgrades';
+import { upgradeCopy } from '../../copy/templates';
 import Icon, { type IconName } from '../../ui/Icon';
 import Pigeon from '../../ui/Pigeon';
 import { Button, Card, Chip, Meter, cx } from '../../ui/kit';
@@ -32,9 +34,15 @@ export interface PigeonCardProps {
   onFeed: () => void;
   /** Resolves when the rename is saved. */
   onRename: (name: string) => Promise<void>;
+  /** Upgrades of this pigeon. Default none. */
+  upgrades?: readonly UpgradeKind[];
+  /** A flight with the drone has departed: the badge shows the real name. */
+  droneRevealed?: boolean;
+  /** Open the upgrade sheet. */
+  onUpgrades?: () => void;
 }
 
-export function PigeonCard({ pigeon, status, hunger, jetlag, deliveries, note, busy, canFeed, onFeed, onRename }: PigeonCardProps) {
+export function PigeonCard({ pigeon, status, hunger, jetlag, deliveries, note, busy, canFeed, onFeed, onRename, upgrades = [], droneRevealed = false, onUpgrades }: PigeonCardProps) {
   const per = PERSONALITY[pigeon.personality];
   const st = STATUS[status];
   const away = status !== 'home';
@@ -129,6 +137,30 @@ export function PigeonCard({ pigeon, status, hunger, jetlag, deliveries, note, b
           <Meter value={1 - hunger} tone={hunger >= 0.5 ? 'coral' : 'mint'} label="Fullness" />
           {hunger >= 0.5 && <p className="mt-1 text-xs text-coral">Hungry pigeons fly slower. Fair enough.</p>}
         </div>
+        {upgrades.length > 0 && (
+          <ul className="flex flex-wrap gap-1.5" aria-label="Upgrades">
+            {upgrades.includes('battery_pack') && (
+              <li>
+                <Chip tone="mint" title={upgradeCopy.battery.description}>
+                  <Icon name="battery" size={13} stroke={2.4} /> {upgradeCopy.battery.badge}
+                </Chip>
+              </li>
+            )}
+            {upgrades.includes('gov_drone') && (
+              <li>
+                {droneRevealed ? (
+                  <Chip tone="ink" title={upgradeCopy.drone.description}>
+                    <Icon name="drone" size={13} stroke={2.4} /> {upgradeCopy.drone.badge}
+                  </Chip>
+                ) : (
+                  <Chip tone="lilac" title={upgradeCopy.drone.unknownTitle}>
+                    <Icon name="box" size={13} stroke={2.4} /> {upgradeCopy.drone.unknownBadge}
+                  </Chip>
+                )}
+              </li>
+            )}
+          </ul>
+        )}
         <div className="mt-auto flex gap-2">
           <Button tone="sun" size="sm" onClick={onFeed} disabled={busy || !canFeed} className="flex-1">
             <span className="inline-flex items-center gap-0.5">
@@ -136,6 +168,18 @@ export function PigeonCard({ pigeon, status, hunger, jetlag, deliveries, note, b
               <Icon name="grain" size={16} />
             </span>
           </Button>
+          {onUpgrades && (
+            <Button
+              tone="paper"
+              size="sm"
+              onClick={onUpgrades}
+              disabled={busy || status !== 'home'}
+              title={status !== 'home' ? upgradeCopy.homeOnly : undefined}
+              className="flex-1"
+            >
+              <Icon name="battery" size={16} /> {upgradeCopy.button}
+            </Button>
+          )}
         </div>
       </div>
     </Card>

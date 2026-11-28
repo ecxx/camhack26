@@ -1,3 +1,4 @@
+import type { UpgradeKind } from './upgrades';
 // Shared engine types. Everything here is plain JSON so a Flight can be
 // stored in Postgres (jsonb) and re-read by any client without loss.
 // All times are VIRTUAL ms since epoch (see src/clock) unless stated otherwise.
@@ -27,7 +28,8 @@ export type EventKind =
   | 'roundabout'
   | 'plane'
   | 'dropped'
-  | 'married';
+  | 'married'
+  | 'powerline';
 
 export interface Segment {
   durMs: number;
@@ -63,6 +65,8 @@ export interface Flight {
   caughtAt?: number | null;
   catchKm?: number | null;
   parentFlightId?: string | null;
+  /** Upgrades of the pigeon at plan time, sorted. Absent = none. */
+  upgrades?: UpgradeKind[];
 }
 
 export type PositionState =

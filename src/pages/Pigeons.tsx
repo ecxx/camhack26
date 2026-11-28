@@ -20,7 +20,11 @@ import {
   useUsers,
   type UserRow,
 } from '../api/contract';
+import { usePigeonUpgrades, droneRevealed as isDroneRevealed } from '../api/upgrades';
 import { useNow } from '../clock';
+import DroneReveal from '../components/loft/DroneReveal';
+import UpgradeSheet from '../components/loft/UpgradeSheet';
+import { droneRevealSeen } from '../components/loft/revealState';
 import { EggCard } from '../components/loft/EggCard';
 import { LureCard } from '../components/loft/LureCard';
 import { PigeonCard, type CardStatus } from '../components/loft/PigeonCard';
@@ -49,7 +53,11 @@ export default function Pigeons() {
   const balance = useSeedBalance();
   const lures = useLures();
   const eggs = useEggs();
+  const upgrades = usePigeonUpgrades();
   const t = useNow(1000);
+  const [sheetFor, setSheetFor] = useState<string | null>(null);
+  const [revealDismissed, setRevealDismissed] = useState<Set<string>>(() => new Set());
+  const [revealing, setRevealing] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -121,6 +129,18 @@ export default function Pigeons() {
   });
   const pigeonById = useMemo(() => new Map(pigeons.data.map((i) => [i.pigeon.id, i.pigeon])), [pigeons.data]);
   const eggCards = useMemo(() => unhatchedEggs(eggs.data, pigeons.data.map((i) => i.pigeon)), [eggs.data, pigeons.data]);
+
+  const myFlights = useMemo(() => flights.data.map((r) => r.flight), [flights.data]);
+  const revealedIds = useMemo(
+    () => pigeons.data.filter((i) => isDroneRevealed(i.pigeon.id, myFlights, t)).map((i) => i.pigeon.id),
+    [pigeons.data, myFlights, t],
+  );
+  // Rule 5: the drone is revealed and the reveal did not play on this device (second device, closed tab).
+  const candidate = revealedIds.find((id) => !revealDismissed.has(id) && !droneRevealSeen(id)) ?? null;
+  // Latch it: the sheet sets the key when it opens, so `candidate` is null from the next render on.
+  if (!revealing && candidate) setRevealing(candidate);
+  const pendingReveal = revealing;
+  const sheetPigeon = sheetFor ? pigeonById.get(sheetFor) : undefined;
 
   // UI only: one batch of crumbs at a time. The API does not enforce this.
   const crumbsOut = lures.data.some((v) => lureState(v.flight?.flight ?? null, t) === 'out');
@@ -196,6 +216,9 @@ export default function Pigeons() {
                   ).catch(() => undefined)
                 }
                 onRename={(name) => run(item.pigeon.id, () => renamePigeon(item.pigeon.id, name))}
+                upgrades={upgrades.data[item.pigeon.id] ?? []}
+                droneRevealed={revealedIds.includes(item.pigeon.id)}
+                onUpgrades={() => setSheetFor(item.pigeon.id)}
               />
             ))}
           </ul>
@@ -244,6 +267,29 @@ export default function Pigeons() {
           <p className="max-w-xl text-xs text-ink-soft">Pigeons earn seeds when they get home. Longer trips pay more. Nobody has told the union.</p>
         </div>
       </div>
+      {sheetPigeon && (
+        <UpgradeSheet
+          pigeonId={sheetPigeon.id}
+          pigeonName={sheetPigeon.name}
+          owned={upgrades.data[sheetPigeon.id] ?? []}
+          droneRevealed={revealedIds.includes(sheetPigeon.id)}
+          balance={seeds}
+          onClose={() => setSheetFor(null)}
+          onBought={() => {
+            void upgrades.refetch();
+            void balance.refetch();
+          }}
+        />
+      )}
+      {pendingReveal && (
+        <DroneReveal
+          pigeonId={pendingReveal}
+          onClose={() => {
+            setRevealDismissed((s) => new Set(s).add(pendingReveal));
+            setRevealing(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -26,10 +26,12 @@ export interface BirdPinProps {
   label?: string;
   /** The pigeon was lost: show a question mark in a dashed ring. */
   lost?: boolean;
+  /** The flight has the government drone: show the drone in place of the bird. */
+  drone?: boolean;
 }
 
 /** The pigeon sprite on the map. The component is 40 px wide and tall: the bubble and the label hang outside. */
-export function BirdPin({ skin, personality, color, flip, flying, selected, dim, mood, bubble, label, lost }: BirdPinProps): ReactNode {
+export function BirdPin({ skin, personality, color, flip, flying, selected, dim, mood, bubble, label, lost, drone }: BirdPinProps): ReactNode {
   return (
     <div className="relative size-10 select-none" style={{ opacity: dim ? 0.55 : 1 }}>
       {selected && <span className="absolute -inset-2 animate-pulse rounded-full" style={{ background: color, opacity: 0.2 }} />}
@@ -40,6 +42,10 @@ export function BirdPin({ skin, personality, color, flip, flying, selected, dim,
         {lost ? (
           <span style={{ color }}>
             <Icon name="question" size={20} stroke={2.6} />
+          </span>
+        ) : drone ? (
+          <span className={flying ? 'animate-bob' : undefined} style={{ color }}>
+            <Icon name="drone" size={26} stroke={2.2} />
           </span>
         ) : (
           <span className={flying ? 'animate-bob' : undefined}>

@@ -19,6 +19,7 @@ export const TEXT_KIND: Record<EventKind, TextKind> = {
   plane: 'plane',
   dropped: 'dropped',
   married: 'married',
+  powerline: 'powerline',
 };
 
 /** Template text of an engine event. */

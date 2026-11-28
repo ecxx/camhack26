@@ -14,6 +14,7 @@ import {
 import { resetFlightStoreForTests } from '../flights';
 import { setClientForTests } from '../internal';
 import { pigeonJetLagged } from '../jetlag';
+import { pigeonUpgrades } from '../upgrades';
 import { planFlightImpl } from '../plan';
 import { failedMessageId, retryDeliveries, sameViewerMessages, sendMessage, validateBody } from '../messages';
 import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from './fakeSupabase';
@@ -28,6 +29,12 @@ const planFlightMock = vi.mocked(planFlightImpl);
 // The jet lag check is tested in jetlag.test.ts. Here it only gives an answer.
 vi.mock('../jetlag', () => ({ pigeonJetLagged: vi.fn(async () => false) }));
 const jetLagMock = vi.mocked(pigeonJetLagged);
+// The upgrade lookup is tested in upgrades.test.ts. Here it only gives an answer.
+vi.mock('../upgrades', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../upgrades')>();
+  return { ...mod, pigeonUpgrades: vi.fn(async () => [] as string[]) };
+});
+const upgradesMock = vi.mocked(pigeonUpgrades);
 
 const ME = 'me-1';
 const BOB = 'bob-2';
@@ -235,6 +242,16 @@ describe('sendMessage', () => {
     const departsAt = plan.mock.calls[0][0].departsAt;
     expect(jetLagMock).toHaveBeenCalledWith('p2', departsAt);
     jetLagMock.mockImplementation(async () => false);
+  });
+
+  it('asks the upgrades of each pigeon and passes them to the planner', async () => {
+    const { plan } = setup();
+    upgradesMock.mockImplementation(async (pigeonId) => (pigeonId === 'p2' ? ['battery_pack', 'gov_drone'] : []));
+    await sendMessage({ conversationId: CONV, body: 'hi', pigeonByRecipient: { [BOB]: 'p1', [CAROL]: 'p2' } });
+    const byPigeon = Object.fromEntries(plan.mock.calls.map(([i]) => [i.pigeon.id, i.upgrades]));
+    expect(byPigeon).toEqual({ p1: [], p2: ['battery_pack', 'gov_drone'] });
+    expect(upgradesMock).toHaveBeenCalledWith('p2');
+    upgradesMock.mockImplementation(async () => []);
   });
 
   it('keeps the message id in cause when the planner fails', async () => {
