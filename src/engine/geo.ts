@@ -45,6 +45,11 @@ export interface ScenicWaypoint {
   side: 1 | -1;
 }
 
+/** The point `km` away from `origin` on the compass bearing `bearing` (degrees). */
+export function pointAtBearing(origin: LngLat, bearing: number, km: number): LngLat {
+  return destination(origin, km, bearing, { units: 'kilometers' }).geometry.coordinates as LngLat;
+}
+
 /**
  * Scenic route: offset waypoints perpendicular from the great circle, then a hand-written
  * quadratic Bezier per leg so the curve passes through every waypoint. The control point of a

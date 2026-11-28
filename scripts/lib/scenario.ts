@@ -6,7 +6,7 @@
 //   - Flight length does not depend on the departure time (pigeons are fed, weather is re-based to the
 //     departure), so the scripted flights are placed BACKWARD from the moment that must be exact.
 //   - Ids are derived from (world, label), so a re-run makes the same ids and the same return seeds.
-//   - Not built yet, so not seeded: eggs, lures, wild pigeons, swaps (TRACKER tasks 16, 18, 19).
+//   - Not built yet, so not seeded: swaps (TRACKER task 16).
 import {
   cyrb128,
   effectiveEnd,
@@ -26,8 +26,8 @@ import {
   type MessageRow,
   type PigeonRow,
 } from '../../src/api/contract';
-import { derivePigeonStatusImpl } from '../../src/api/plan';
-import { DEMO_USERS } from './demo';
+import { buildWildFlight, derivePigeonStatusImpl } from '../../src/api/plan';
+import { DEMO_USERS, homeOf } from './demo';
 import {
   HOUR,
   MIN,
@@ -54,6 +54,22 @@ type Pg = Omit<PigeonRow, 'created_at'>;
 type Conv = Omit<ConversationRow, 'created_at'>;
 type Msg = MessageRow;
 
+export interface LureSeed {
+  id: string;
+  user_id: string;
+  placed_at: number;
+  flight_id: string;
+}
+
+export interface EggSeed {
+  id: string;
+  owner_id: string;
+  parent_pigeon_id: string;
+  milestone: number;
+  laid_at: number;
+  hatch_at: number;
+}
+
 export interface SeedFlight {
   label: string;
   flight: Flight;
@@ -71,6 +87,8 @@ export interface Scenario {
   messages: Msg[];
   flights: SeedFlight[];
   reads: FlightReadRow[];
+  lures: LureSeed[];
+  eggs: EggSeed[];
   /** Short facts for the summary (what was checked). */
   facts: string[];
   /** What the seed does not contain yet. */
@@ -144,10 +162,10 @@ export function buildScenario(input: ScenarioInput): Scenario {
     messages: [],
     flights: [],
     reads: [],
+    lures: [],
+    eggs: [],
     facts: [],
     skipped: [
-      'eggs (task 19)',
-      'lures and wild pigeons (task 18)',
       'scroll swaps and flight_swaps rows (task 16)',
       'seed_spend rows (the balance is derived from landed returns)',
     ],
@@ -392,6 +410,31 @@ export function buildScenario(input: ScenarioInput): Scenario {
     addFlight('new york return JET-LAGGED (nyc>cam)', ret, { conversationId: nConv, fromUser: uid('nyc'), toUser: uid('cam'), createdBy: uid('nyc') });
     out.reads.push({ flight_id: d.id, reader_id: uid('nyc'), read_at: retDep });
     out.facts.push(`jet-lagged return from New York: in the air now, lands at now+${((ret.arrivesAt - N) / HOUR).toFixed(0)} h (speed x0.7)`);
+  }
+
+  // --- (7) A wild pigeon on its way to the loft of cam (a breadcrumb lure), and an egg that hatches soon.
+  {
+    // The lure id is the flight id: wildPersonality(lure id) then matches the engine pigeon of the flight.
+    let wild: Flight | null = null;
+    for (let k = 0; k < 40 && !wild; k++) {
+      const wid = id(k === 0 ? 'flight:wild' : `flight:wild~${k}`);
+      const f = buildWildFlight({ id: wid, ownerHome: homeOf('cam'), departsAt: round(N - 10 * MIN) });
+      if (f.outcome === 'delivered' && f.arrivesAt > N + 10 * MIN) wild = f;
+    }
+    if (!wild) throw new Error('No wild flight seed lands after now');
+    addFlight('wild pigeon (to cam)', wild, { conversationId: null, fromUser: null, toUser: uid('cam'), createdBy: uid('cam') });
+    out.lures.push({ id: wild.id, user_id: uid('cam'), placed_at: wild.departsAt, flight_id: wild.id });
+    out.facts.push(`wild pigeon: ${wild.distanceKm.toFixed(0)} km out, lands at the loft of cam at now+${((wild.arrivesAt - N) / MIN).toFixed(0)} min`);
+
+    out.eggs.push({
+      id: id('egg:cam-gordon:1'),
+      owner_id: uid('cam'),
+      parent_pigeon_id: pigeonId('cam-gordon'),
+      milestone: 1,
+      laid_at: round(N - 4 * HOUR + 10 * MIN),
+      hatch_at: round(N + 10 * MIN),
+    });
+    out.facts.push('egg of Gordon (cam) hatches at now+10 min');
   }
 
   // ================================================================ history (forward from sentAt)

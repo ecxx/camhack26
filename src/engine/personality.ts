@@ -1,3 +1,4 @@
+import { makeRng } from './rng';
 import type { Personality } from './types';
 
 export interface PersonalityMods {
@@ -31,4 +32,22 @@ export function hungry(nowMs: number, fedAtMs: number): number {
 
 export function hungerSpeedMult(nowMs: number, fedAtMs: number): number {
   return 1 - 0.25 * hungry(nowMs, fedAtMs);
+}
+
+const ALL_PERSONALITIES: readonly Personality[] = ['lazy', 'showoff', 'loyal', 'chaotic'];
+
+/** Chance that a hatched chick has the personality of its parent (TECH 8.6). */
+export const EGG_INHERIT_PROB = 0.8;
+
+/** Pure. The personality of a wild pigeon, from its lure id. Own RNG stream 'personality'. */
+export function wildPersonality(lureId: string): Personality {
+  return makeRng(lureId, 'personality').pick(ALL_PERSONALITIES);
+}
+
+/** Pure. The personality of a chick: the parent's with probability 0.8, else a random one. Stream 'hatch'. */
+export function hatchPersonality(eggId: string, parentPersonality: Personality): Personality {
+  const rng = makeRng(eggId, 'hatch');
+  const inherit = rng.chance(EGG_INHERIT_PROB);
+  const other = rng.pick(ALL_PERSONALITIES);
+  return inherit ? parentPersonality : other;
 }
