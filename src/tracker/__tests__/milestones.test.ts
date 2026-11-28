@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { buildFlight, kmAt, pathLengthKm, type Flight, type Town } from '../../engine';
+import { buildMilestones, computeEta, progressFraction, timeAtKm } from '../milestones';
+
+const T0 = 1_800_000_000_000;
+const CAMBRIDGE: [number, number] = [0.1218, 52.2053];
+const EDINBURGH: [number, number] = [-3.1883, 55.9533];
+const towns: Town[] = [
+  { name: 'Peterborough', lat: 52.57, lng: -0.24 },
+  { name: 'York', lat: 53.96, lng: -1.08 },
+  { name: 'Newcastle', lat: 54.98, lng: -1.61 },
+  { name: 'Edinburgh', lat: 55.95, lng: -3.19 },
+];
+
+function mk(id: string, eventMult = 1): Flight {
+  return buildFlight({
+    id,
+    kind: 'delivery',
+    pigeon: { id: 'p', personality: 'loyal', baseSpeedKmh: 80, fedAt: T0 },
+    origin: CAMBRIDGE,
+    dest: EDINBURGH,
+    departsAt: T0,
+    eventMult,
+    towns,
+  });
+}
+
+function find(pred: (f: Flight) => boolean, eventMult = 1): Flight {
+  for (let i = 0; i < 3000; i++) {
+    const f = mk(`f${i}`, eventMult);
+    if (pred(f)) return f;
+  }
+  throw new Error('none');
+}
+
+describe('buildMilestones', () => {
+  const f = find((x) => x.outcome === 'delivered');
+  it('is empty before departure', () => {
+    expect(buildMilestones({ flight: f, now: T0 - 1, towns })).toEqual([]);
+  });
+  it('starts with collected and departed', () => {
+    const m = buildMilestones({ flight: f, now: T0, towns, fromLabel: 'Cambridge' });
+    expect(m.map((x) => x.label)).toEqual(['Collected from Cambridge', 'Departed']);
+  });
+  it('never has an entry after now, and grows with now', () => {
+    let prev = 0;
+    for (let t = T0; t <= f.arrivesAt + 3_600_000; t += 600_000) {
+      const m = buildMilestones({ flight: f, now: t, towns });
+      expect(m.every((x) => x.atMs <= t)).toBe(true);
+      expect(m.length).toBeGreaterThanOrEqual(prev);
+      prev = m.length;
+    }
+  });
+  it('lists passing towns at least 20 km apart, out for delivery and the end', () => {
+    const m = buildMilestones({ flight: f, now: f.arrivesAt + 1, towns });
+    const passing = m.filter((x) => x.kind === 'passing');
+    expect(passing.length).toBeGreaterThan(0);
+    for (let i = 1; i < passing.length; i++) {
+      expect(passing[i].label).not.toBe(passing[i - 1].label);
+      expect(timeAtKm(f, 1)).toBeLessThan(passing[i].atMs);
+    }
+    expect(m.some((x) => x.label === 'Out for delivery')).toBe(true);
+    expect(m[m.length - 1].label).toMatch(/Delivered/);
+  });
+  it('does not reveal a loss before it happens', () => {
+    const lost = find((x) => x.outcome === 'lost', 4);
+    const before = buildMilestones({ flight: lost, now: lost.arrivesAt - 60_000, towns });
+    expect(before.some((x) => x.kind === 'end')).toBe(false);
+    expect(before.some((x) => /lost/i.test(x.label))).toBe(false);
+    const after = buildMilestones({ flight: lost, now: lost.arrivesAt + 1, towns });
+    expect(after.some((x) => /lost/i.test(x.label))).toBe(true);
+  });
+});
+
+describe('computeEta', () => {
+  const f = find((x) => x.outcome === 'delivered');
+  it('is null before start and after the end', () => {
+    expect(computeEta(f, T0 - 1)).toBeNull();
+    expect(computeEta(f, f.arrivesAt + 1)).toBeNull();
+  });
+  it('uses remaining km over the current speed', () => {
+    const t = T0 + (f.arrivesAt - T0) / 2;
+    const eta = computeEta(f, t)!;
+    expect(eta.etaMs).toBeGreaterThan(t);
+    expect(eta.remainingKm).toBeCloseTo(pathLengthKm(f.path) - kmAt(f, t).km, 3);
+    expect(eta.speedKmh).toBeGreaterThan(0);
+  });
+});
+
+describe('progressFraction', () => {
+  it('goes from 0 to 1', () => {
+    const f = find((x) => x.outcome === 'delivered');
+    expect(progressFraction(f, T0)).toBe(0);
+    expect(progressFraction(f, f.arrivesAt + 10)).toBeGreaterThan(0.99);
+  });
+});

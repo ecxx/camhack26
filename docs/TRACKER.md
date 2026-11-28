@@ -74,7 +74,7 @@ Each person works on a separate branch and merges to `main` with a pull request.
 |---|---|---|---|---|---|
 | 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | 🔄 | ⛔ Wait: save the profile and the home pin. ✅ Start now: the onboarding UI and the place search (Open-Meteo geocoding). |
 | 2 | Flight engine: distance, wind, headwind, timeline builder, seeded RNG, unit tests | U1 | 9 | ✅ | The scaffold did the engine core. `src/api/plan.ts` has `planFlight`, `planReturnFlight`, `planInterceptFlight`, `canIntercept` and `derivePigeonStatus`, with 18 tests. |
-| 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | 🔄 | Done: `MultiFlightMap`, `DirectorPanel` and the `/director` page with local demo flights. The panel uses a local clock by default. Add `?world=<id>` to the URL to select a clock world. ⛔ Wait: live flights from `useMyFlights()`. |
+| 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | ✅ | `/director` shows live flights from `useMyFlights()`, with a Live / Demo switch and the demo sign-in. Pigeon names of other owners do not show: U2 needs a hook such as `usePigeonsByIds`. Not yet tested with live data in a browser. |
 | 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | U2 | 8 | ⬜ | ⛔ Wait: the send flow and the live inbox data. ✅ Start now: the chat components with test data (bubbles, sent-at stamps, arrival order, reply placeholder). |
 | 5 | Event table, event feed, lost outcomes | U1 | 4 | ✅ | `feedWithOutcome` adds the end entry (delivered, lost, intercepted). The map keeps an ended pigeon visible for a short time. `events.test.ts` measures the event rates. |
 | 6 | Pigeons: starter flock, status, hunger, personalities, pigeon picker | U2 | 3 | ⬜ | ⛔ Wait: read and create pigeons in the database. ✅ Start now: the pigeon picker and the status badges with test data. |
@@ -96,8 +96,8 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 | # | Task | Owner | Hrs | Status | Notes |
 |---|---|---|---|---|---|
 | 13 | Compare-timelines view and desync score | U2 | 3 | ⬜ | Priority 1 |
-| 14 | Parcel tracker page, town milestones, QR code | U1 | 3 | ⬜ | Priority 1 |
-| 15 | Weather damage: rain total, `smudge()`, rain labels | U1 | 2 | ⬜ | Priority 1 |
+| 14 | Parcel tracker page, town milestones, QR code | U1 | 3 | ✅ | `/track/:flightId` uses `getTracker`, with milestones, a progress bar, an ETA "(unless hawks)", an optional map and a QR code. It polls every 7 s. Not yet tested with a real flight. |
+| 15 | Weather damage: rain total, `smudge()`, rain labels | U1 | 2 | ✅ | `smudge()` is done. The rain label is "⛈️ Heavy rain over <town>". The rainy fixture gives damage 0.19. U2 must call `smudge(body, flight.damage, flight.seed)` with the flight that delivers the message. |
 | 16 | Mid-air gossip: swap detection, `flight_swaps`, delivery rules | U1 | 3 | ⬜ | Priority 2 |
 | 17 | Jet lag: time zone at signup, slow multiplier, body-clock timestamps | U2 | 1.5 | ⬜ | Priority 3 |
 | 20 | Scenic routes | U1 | 2 | ⬜ | Priority 4 |

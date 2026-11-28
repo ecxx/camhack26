@@ -19,6 +19,7 @@ import type {
   Segment,
 } from '../engine';
 import type { ClockRow } from '../clock';
+import { getTrackerImpl } from './tracker';
 import {
   canInterceptImpl,
   derivePigeonStatusImpl,
@@ -793,8 +794,8 @@ export interface TrackerPayload {
 }
 
 /** RPC get_tracker(p_flight_id). Works without sign-in. Returns null when the flight id is unknown. */
-export function getTracker(_flightId: string): Promise<TrackerPayload | null> {
-  return notImplemented('getTracker', 'U1');
+export function getTracker(flightId: string): Promise<TrackerPayload | null> {
+  return getTrackerImpl(flightId);
 }
 
 // ---------------------------------------------------------------------------------------------

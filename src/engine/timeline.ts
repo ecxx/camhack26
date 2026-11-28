@@ -166,12 +166,17 @@ export function buildFlight(input: BuildInput): Flight {
     }
 
     const wet = wx.precipMm > 1;
+    // Label at the start of each wet stretch (TECH 8.8). No rng draws. If another label is pending,
+    // retry in the next wet bucket instead of dropping the rain label.
     if (wet && !prevRainy && !pendingLabel) {
-      pendingLabel = { label: `\u{1F327}️ Heavy rain${where(midPt)}, message getting soggy`, event: 'rain' };
+      pendingLabel = { label: `⛈️ Heavy rain${where(midPt)}, message getting soggy`, event: 'rain' };
+      prevRainy = true;
+    } else if (!wet) {
+      prevRainy = false;
     }
-    prevRainy = wet;
 
     pushFlying(len);
+    // rain_mm = precipitation (mm/h) x hours spent in this bucket, stalls included (a bird that sits in the rain gets wet).
     rainMm += wx.precipMm * ((elapsedMs - bucketStartElapsed) / HOUR_MS);
 
     function pushFlying(lenKm: number) {

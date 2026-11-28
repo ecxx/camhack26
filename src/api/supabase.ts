@@ -1,7 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+// import.meta.env is undefined under tsx (scripts): treat that as no client.
+const env = (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
+const url = env.VITE_SUPABASE_URL;
+const anon = env.VITE_SUPABASE_ANON_KEY;
 
 /** null when env vars are missing: the app runs offline (local clock, fixtures). */
 export const supabase: SupabaseClient | null = url && anon ? createClient(url, anon) : null;
