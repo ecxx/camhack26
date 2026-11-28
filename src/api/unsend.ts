@@ -25,8 +25,8 @@ import { getPlanners } from './planFallback';
 export const UNSEND_BODY = 'please ignore my last message';
 
 /**
- * Unsend: check canIntercept and a home pigeon for each target, insert ONE system message, plan
- * one intercept flight per target, insert them with ONE createFlights call.
+ * Unsend: check canIntercept and a home pigeon for each target, plan one intercept flight per
+ * target, then insert ONE system message and the chasers with ONE createFlights call.
  * 'invalid' when a check fails, 'forbidden' when the message is not mine.
  */
 export async function unsendMessage(input: UnsendInput): Promise<UnsendResult> {
@@ -83,30 +83,13 @@ export async function unsendMessage(input: UnsendInput): Promise<UnsendResult> {
   const away = pigeonStatuses(pigeons, pigeonFlights, nowMs).filter((s) => s.status !== 'home');
   if (away.length > 0) throw new ContractError('invalid', `pigeon ${away[0].pigeon.name} is not home (${away[0].status})`);
 
-  // Step 2: one system message.
-  const systemMessage = unwrap(
-    await client
-      .from('messages')
-      .insert({
-        id: newId(),
-        conversation_id: original.conversation_id,
-        sender_id: me,
-        body: UNSEND_BODY,
-        reply_to: original.id,
-        sent_at: toVirtualMs(now()),
-        sender_tz: profile.tz,
-        is_system: true,
-      })
-      .select('*')
-      .single(),
-    'insert system message',
-  ) as MessageRow;
-  notifyConversationsChanged();
-
-  // Steps 3 and 4: plan the chasers, insert them in one call.
+  // Step 2: plan the chasers BEFORE any write. If a plan fails, nothing is in the DB (no
+  // "please ignore my last message" without a chaser).
+  const systemMessageId = newId();
+  const departsAt = toVirtualMs(now());
+  let items;
   try {
-    const departsAt = toVirtualMs(now());
-    const items = await Promise.all(
+    items = await Promise.all(
       plan.map(async ({ row, target, pigeon }) => {
         const flight = await planInterceptFlight({
           id: newId(),
@@ -118,13 +101,39 @@ export async function unsendMessage(input: UnsendInput): Promise<UnsendResult> {
           flight: { ...flight, kind: 'intercept' as const, parentFlightId: target.id },
           extra: {
             conversationId: original.conversation_id,
-            messageId: systemMessage.id,
+            messageId: systemMessageId,
             fromUser: me,
             toUser: row.to_user,
           },
         };
       }),
     );
+  } catch (e) {
+    throw toContractError(e, 'plan interceptors');
+  }
+
+  // Step 3: one system message.
+  const systemMessage = unwrap(
+    await client
+      .from('messages')
+      .insert({
+        id: systemMessageId,
+        conversation_id: original.conversation_id,
+        sender_id: me,
+        body: UNSEND_BODY,
+        reply_to: original.id,
+        sent_at: departsAt,
+        sender_tz: profile.tz,
+        is_system: true,
+      })
+      .select('*')
+      .single(),
+    'insert system message',
+  ) as MessageRow;
+  notifyConversationsChanged();
+
+  // Step 4: insert the chasers in one call.
+  try {
     const intercepts = await createFlights(items);
     return { systemMessage, intercepts };
   } catch (e) {

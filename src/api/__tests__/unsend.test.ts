@@ -219,6 +219,25 @@ describe('unsendMessage', () => {
     expect(calls.some((c) => c.op === 'insert')).toBe(false);
   });
 
+  it('a failed plan writes nothing: no system message without a chaser (task 9)', async () => {
+    const { calls, plan } = setup();
+    plan.mockRejectedValueOnce(new Error('no weather'));
+    const err = await unsendMessage(input).catch((e) => e);
+    expect(err).toBeInstanceOf(ContractError);
+    expect(calls.some((c) => c.op === 'insert')).toBe(false);
+  });
+
+  it('plans the chaser before the first insert', async () => {
+    const { calls, plan } = setup();
+    let insertsAtPlan = -1;
+    plan.mockImplementationOnce(async (i: PlanInterceptInput) => {
+      insertsAtPlan = calls.filter((c) => c.op === 'insert').length;
+      return chaserOf(i);
+    });
+    await unsendMessage(input);
+    expect(insertsAtPlan).toBe(0);
+  });
+
   it('a failed flight insert keeps the system message id in cause', async () => {
     setup({ flightsInsert: () => ({ data: null, error: pgError('42501', 'rls') }) });
     const err = await unsendMessage(input).catch((e) => e);

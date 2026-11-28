@@ -24,7 +24,7 @@ Each developer builds one side and calls the other side through the contract. A 
 | `supabase/migrations` | U2 | both |
 
 Three data flows cross the line:
-- The U1 map reads flights from the U2 hooks `useMyFlights`, `usePigeons` and `useUsers`.
+- The U1 map reads flights from the U2 hooks `useMyFlights`, `usePigeons`, `usePigeonsByIds` and `useUsers`.
 - The U2 send flow calls the U1 functions `planFlight`, `planReturnFlight` and `planInterceptFlight`.
 - The U2 pigeon list calls the U1 function `derivePigeonStatus`.
 
@@ -155,6 +155,7 @@ Serves TECH.md section 2.4 (status), section 3 and section 8.6.
 | Function | Description | Called by | Errors |
 |---|---|---|---|
 | `usePigeons(ownerId?)` | Returns the pigeons of an owner. The default is me. | pages, the map | `network` |
+| `getPigeons(ids)` and `usePigeonsByIds(ids)` | Return the `pigeons` rows for the ids, of all owners. Unknown ids are not in the result. | the map (names of the pigeons in `useMyFlights()`) | `network` |
 | `createStarterFlock()` | Inserts 2 starter pigeons. Does not insert a pigeon if the user has pigeons. RLS allows at most 4 for each owner. | `signUpAnonymous` | `forbidden` over the cap |
 | `usePigeonStatuses()` | Returns my pigeons with a derived `PigeonStatus` and the id of the flight that sets the status. | pigeon picker, compose | none |
 | `derivePigeonStatus(pigeonId, flights, nowMs)` | Pure. Returns `home`, `outbound`, `waiting`, `returning` or `incoming`. | `usePigeonStatuses` | none |
@@ -268,6 +269,9 @@ Serves TECH.md section 2.2, section 8.4 and section 8.7.
 | `sendMessage(input)` | Sends a message (section 8.1). | compose box | `not_enough_pigeons`, `invalid`, `forbidden`, `network` |
 | `retryDeliveries(messageId, pigeonByRecipient)` | Repeats the flight steps for a message that has no flights. | compose box | same |
 | `useMessages(conversationId)` | Returns `ViewerMessage[]` for the viewer (section 8.2). | chat page | `network` |
+| `useRouteWind(origin, dest)` | Returns the mean tailwind in km/h from `origin` to `dest`. A headwind is negative. It gets the weather one time for each route. The value is 0 until the weather loads. | compose box | none |
+| `routeTailKmh(origin, dest, weather, realMs)` | Pure. The calculation of `useRouteWind`. | `useRouteWind` | none |
+| `estimateEta({ distanceKm, chars, baseSpeedKmh, fedAt, nowMs, tailKmh, personality })` | Pure. The ETA in the compose box. Set `tailKmh` from `useRouteWind`. Call it on each key press. It does not get the weather again. | compose box | none |
 
 ### 8.1 Steps of `sendMessage`
 
@@ -294,6 +298,19 @@ A new conversation also needs two steps. Insert the conversation. Then insert al
 - The UI shows the "sent at" stamp from `sent_at` and `sender_tz`.
 - A system message arrives with its `intercept` flight. It is in the list of a recipient only if the target escaped.
 
+#### 8.2.1 Rain damage
+
+Serves TECH.md section 8.8.
+
+- Show `ViewerMessage.body`. Do not show `message.body`.
+- For a received message, `body` is `smudge(message.body, flight.damage, flight.seed)`. The flight is my delivery flight.
+- `ViewerMessage.rain` is a `RainDamage` if the rain changed the text. Otherwise, it is `null`.
+- `RainDamage` has the damaged `body`, the `damage` and the first rain `label` of the timeline.
+- For a sent message, `body` is `message.body` and `rain` is `null`.
+- The sender sees the damaged copy of each member in `receipts[member].rain`. This field is set only when the state is `seen` or `delivered`. Copy: *"Your message arrived a bit soggy 💧"*.
+- Each member has a different flight. Thus, each member gets a different copy.
+- `rainDamage(body, flight)` is pure. Do not store the damaged text.
+
 ### 8.3 Receipts
 
 Serves TECH.md section 8.1.
@@ -301,6 +318,7 @@ Serves TECH.md section 8.1.
 | Function | Description | Called by | Errors |
 |---|---|---|---|
 | `deriveReceipt({ delivery, returnFlight, readAt, nowMs })` | Pure. Returns a `Receipt`. | `useMessages` | none |
+| `rainDamage(body, flight)` | Pure. Returns the `RainDamage` of one copy, or `null` if the rain did not change the text. | `useMessages` | none |
 | `markRead(flightId)` | Inserts a `flight_reads` row. On `23505`, selects the row and returns it. | chat page, when the message is shown | `forbidden` if I am not the recipient |
 | `ensureReturnFlight(parentFlightId)` | Creates the return when it is due. Returns `null` if not due. On `23505`, selects the winner. | `useReturnSweeper`, chat page | `forbidden`, `network` |
 | `useReturnSweeper()` | A hook for the app root. Calls `ensureReturnFlight` for each due flight. | the app root | none |
@@ -333,8 +351,8 @@ Serves TECH.md section 8.3.
 
 Steps:
 1. For each target, check `canIntercept(flight, now())`. Check that the pigeon is `home`.
-2. Insert one system message. Set `is_system` to `true`, `reply_to` to the original, and the body to *"please ignore my last message"*.
-3. For each target, call `planInterceptFlight`.
+2. For each target, call `planInterceptFlight`. Do this before the first insert. If a plan fails, nothing is written.
+3. Insert one system message. Set `is_system` to `true`, `reply_to` to the original, and the body to *"please ignore my last message"*.
 4. Insert the intercept flights with `createFlights`. Set `kind` to `intercept` and `parentFlightId` to the target. Set `messageId` to the system message. Set `fromUser` to me. Set `toUser` to the recipient of the target.
 5. Return the system message and the flights.
 

@@ -2,23 +2,30 @@
 // Spec: docs/INTERFACE.md sections 8.2, 8.3 and 10, TECH.md sections 8.1, 8.2, 8.4 and 8.7.
 
 import {
+  bearingDeg,
   effectiveEnd,
+  greatCirclePath,
   haversineKm,
   hungerSpeedMult,
   nearestTown,
   payloadMult,
   PERSONALITIES,
   positionAt,
+  smudge,
+  weatherAt,
+  windEffect,
   type Flight,
   type LngLat,
   type Personality,
   type Town,
+  type WeatherPoint,
 } from '../engine';
 import {
   TYPING_PING_SPEED_KMH,
   type FlightReadRow,
   type FlightRec,
   type MessageRow,
+  type RainDamage,
   type Receipt,
   type TypingIndicator,
   type ViewerMessage,
@@ -47,6 +54,21 @@ export function deriveReceipt(input: {
   if (delivery.outcome === 'lost') return { state: 'lost', readAt: null, landedAt };
   if (readAt != null && readAt <= returnFlight.departsAt) return { state: 'seen', readAt, landedAt };
   return { state: 'delivered', readAt, landedAt };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rain damage (TECH 8.8, task 15)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The copy of `body` that `flight` delivers. null when the rain did not change the text.
+ * Pure: compute it again each time and never store the result.
+ */
+export function rainDamage(body: string, flight: Flight): RainDamage | null {
+  const damaged = smudge(body, flight.damage, flight.seed);
+  if (damaged === body) return null;
+  const label = flight.timeline.find((s) => s.event === 'rain' && s.label)?.label ?? null;
+  return { body: damaged, damage: flight.damage, label };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -90,11 +112,26 @@ export function buildViewerMessages(input: BuildViewerMessagesInput): ViewerMess
           const ret = returnOf(d.id);
           const receipt = deriveReceipt({ delivery: d, returnFlight: ret, readAt: readAtOf(d.id, member), nowMs });
           const caught = effectiveEnd(d, allFlights) < d.arrivesAt;
-          receipts[member] =
-            caught && receipt.state !== 'in_flight' ? { state: 'intercepted', readAt: null, landedAt: receipt.landedAt } : receipt;
+          if (caught && receipt.state !== 'in_flight') {
+            receipts[member] = { state: 'intercepted', readAt: null, landedAt: receipt.landedAt };
+          } else if (receipt.state === 'seen' || receipt.state === 'delivered') {
+            // The sender learns about the rain only when the return pigeon lands (TECH 8.8).
+            receipts[member] = { ...receipt, rain: rainDamage(message.body, d) };
+          } else {
+            receipts[member] = receipt;
+          }
         }
       }
-      out.push({ message, direction: 'sent', flight: null, sortKey: message.sent_at, replyPlaceholder: false, receipts });
+      out.push({
+        message,
+        direction: 'sent',
+        flight: null,
+        sortKey: message.sent_at,
+        replyPlaceholder: false,
+        receipts,
+        body: message.body,
+        rain: null,
+      });
       continue;
     }
 
@@ -105,7 +142,16 @@ export function buildViewerMessages(input: BuildViewerMessagesInput): ViewerMess
       );
       // The system message shows only if the target escaped and the chaser landed.
       if (!rec || rec.flight.caughtAt != null || nowMs < rec.flight.arrivesAt) continue;
-      out.push({ message, direction: 'received', flight: rec, sortKey: rec.flight.arrivesAt, replyPlaceholder: false, receipts: {} });
+      out.push({
+        message,
+        direction: 'received',
+        flight: rec,
+        sortKey: rec.flight.arrivesAt,
+        replyPlaceholder: false,
+        receipts: {},
+        body: message.body,
+        rain: null,
+      });
       continue;
     }
     const rec = deliveryFor(message.id, viewerId);
@@ -113,7 +159,18 @@ export function buildViewerMessages(input: BuildViewerMessagesInput): ViewerMess
     const f = rec.flight;
     if (f.outcome !== 'delivered' || nowMs < f.arrivesAt) continue;
     if (effectiveEnd(f, allFlights) < f.arrivesAt) continue;
-    out.push({ message, direction: 'received', flight: rec, sortKey: f.arrivesAt, replyPlaceholder: false, receipts: {} });
+    // Each copy has its own flight, so each member gets its own damage (TECH 8.8).
+    const rain = rainDamage(message.body, f);
+    out.push({
+      message,
+      direction: 'received',
+      flight: rec,
+      sortKey: f.arrivesAt,
+      replyPlaceholder: false,
+      receipts: {},
+      body: rain ? rain.body : message.body,
+      rain,
+    });
   }
 
   const visible = new Set(out.map((v) => v.message.id));
@@ -260,6 +317,36 @@ export interface EtaInput {
 export interface EtaEstimate {
   speedKmh: number;
   etaMs: number;
+}
+
+/** Sample points along the route for the compose wind: one Open-Meteo call (TECH 8.7, task 10). */
+export function routeSamplePoints(origin: LngLat, dest: LngLat, n = 5): LngLat[] {
+  if (haversineKm(origin, dest) < 1) return [origin, dest];
+  return greatCirclePath(origin, dest, n);
+}
+
+/**
+ * Mean tailwind (km/h, negative = headwind) along the straight route, from weather fetched once.
+ * Each leg between two samples uses the wind of the nearest weather point at `realMs`. Pure:
+ * call it on each keystroke without a new fetch. No weather: 0.
+ */
+export function routeTailKmh(origin: LngLat, dest: LngLat, weather: readonly WeatherPoint[], realMs: number, n = 5): number {
+  if (weather.length === 0) return 0;
+  const pts = routeSamplePoints(origin, dest, n);
+  let sumKm = 0;
+  let sum = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const km = haversineKm(a, b);
+    if (km <= 0) continue;
+    const mid: LngLat = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const wx = weatherAt(weather, mid, realMs);
+    // The tail component does not depend on the air speed.
+    sum += windEffect(1, wx.windKmh, wx.windDirFrom, bearingDeg(a, b)).tailKmh * km;
+    sumKm += km;
+  }
+  return sumKm > 0 ? sum / sumKm : 0;
 }
 
 /** Naive estimate: distance / (base x payload x hunger x personality + tail). No events. */

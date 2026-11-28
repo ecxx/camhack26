@@ -17,6 +17,7 @@ import {
   requireClient,
   setSessionProfile,
   toContractError,
+  uniqueIds,
   unwrap,
   useLive,
   useSessionState,
@@ -187,8 +188,6 @@ export function geocodePlace(query: string): Promise<GeoPlace[]> {
 // ---------------------------------------------------------------------------------------------
 // Users
 // ---------------------------------------------------------------------------------------------
-
-const uniqueIds = (ids: readonly string[]) => [...new Set(ids.filter(Boolean))].sort();
 
 async function fetchUsers(client: SupabaseClient, ids: readonly string[]): Promise<UserRow[]> {
   if (ids.length === 0) return [];

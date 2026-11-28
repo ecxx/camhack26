@@ -444,6 +444,9 @@ export interface PigeonWithStatus {
 /** Pigeons of an owner (default: me). Includes a pigeon of another owner only when ownerId is set. */
 export { usePigeons } from './pigeons';
 
+/** Pigeons by id, of any owner. Unknown ids are absent. For the map labels (task 3). */
+export { getPigeons, usePigeonsByIds } from './pigeons';
+
 /**
  * Insert the 2 starter pigeons of the signed-in user. Does nothing when the user has pigeons.
  * RLS allows at most 4 pigeons per owner. Returns the pigeons of the user.
@@ -535,6 +538,22 @@ export interface Receipt {
   readAt: number | null;
   /** arrivesAt of the return flight, when known. */
   landedAt: number | null;
+  /**
+   * Set by useMessages only (deriveReceipt does not set it). The copy of the message that this
+   * member got, when rain changed it and the return flight landed. Copy: "Your message arrived a
+   * bit soggy 💧" (TECH 8.8).
+   */
+  rain?: RainDamage | null;
+}
+
+/** Rain damage of one delivered copy (TECH 8.8). Computed again each time: never store `body`. */
+export interface RainDamage {
+  /** smudge(message.body, flight.damage, flight.seed). */
+  body: string;
+  /** flight.damage, 0..0.4. */
+  damage: number;
+  /** The first rain label of the timeline, e.g. "⛈️ Heavy rain over Peterborough, message getting soggy". */
+  label: string | null;
 }
 
 export interface ViewerMessage {
@@ -548,6 +567,13 @@ export interface ViewerMessage {
   replyPlaceholder: boolean;
   /** sent only: one receipt for each other member, keyed by user id. */
   receipts: Record<string, Receipt>;
+  /**
+   * The text to show. received: the rain-damaged copy (rain.body) or message.body. sent: message.body
+   * (the per-member damaged copies are in receipts[member].rain). Render this, not message.body.
+   */
+  body: string;
+  /** received only: the rain damage of my copy. null when the rain did not change the text. */
+  rain: RainDamage | null;
 }
 
 /**
@@ -563,6 +589,16 @@ export { useMessages } from './messages';
 
 /** Pure. Receipt of one delivery (TECH 8.1). returnFlight null = not created yet. */
 export { deriveReceipt } from './derive';
+
+/** Pure. The rain-damaged copy that a flight delivers, or null when dry (TECH 8.8). Never store it. */
+export { rainDamage } from './derive';
+
+/**
+ * Compose ETA with the wind (TECH 8.7, task 10). useRouteWind fetches the weather one time for each
+ * route. Pass its data as estimateEta({ tailKmh }) on each keystroke. routeTailKmh is the pure part.
+ */
+export { useRouteWind } from './compose';
+export { routeTailKmh, estimateEta } from './derive';
 
 /**
  * Recipient opened a delivery: insert flight_reads (read_at = round(now())).

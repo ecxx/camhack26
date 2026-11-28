@@ -17,7 +17,7 @@ vi.mock('../contract', async (importOriginal) => {
   };
 });
 
-const { createStarterFlock, pickStarterPigeons, pigeonStatuses, renamePigeon, PERSONALITY_LIST } = await import(
+const { createStarterFlock, getPigeons, pickStarterPigeons, pigeonStatuses, renamePigeon, PERSONALITY_LIST } = await import(
   '../pigeons'
 );
 
@@ -111,6 +111,29 @@ describe('createStarterFlock', () => {
   it('needs a session', async () => {
     setClientForTests(fakeClient(() => ({ data: [], error: null }), null).client);
     await expect(createStarterFlock()).rejects.toMatchObject({ code: 'not_signed_in' });
+  });
+});
+
+describe('getPigeons', () => {
+  it('reads pigeons of any owner by id, once for each distinct id', async () => {
+    const other = pigeon('p9', { owner_id: 'someone-else' });
+    const fake = fakeClient((call) => {
+      expect(call.table).toBe('pigeons');
+      expect(filterValue(call, 'owner_id')).toBeUndefined();
+      expect(filterValue(call, 'id', 'in')).toEqual(['p1', 'p9']);
+      return { data: [pigeon('p1'), other], error: null };
+    }, UID);
+    setClientForTests(fake.client);
+    await expect(getPigeons(['p9', 'p1', 'p9', ''])).resolves.toEqual([pigeon('p1'), other]);
+  });
+
+  it('makes no request for an empty list', async () => {
+    const fake = fakeClient(() => {
+      throw new Error('unexpected request');
+    }, UID);
+    setClientForTests(fake.client);
+    await expect(getPigeons([])).resolves.toEqual([]);
+    expect(fake.calls).toHaveLength(0);
   });
 });
 

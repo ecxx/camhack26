@@ -307,6 +307,8 @@ describe('sameViewerMessages', () => {
     sortKey: 1,
     replyPlaceholder: false,
     receipts: { [BOB]: { state: 'in_flight', readAt: null, landedAt: null } },
+    body: id,
+    rain: null,
     ...over,
   });
   it('compares ids, keys and receipt states', () => {

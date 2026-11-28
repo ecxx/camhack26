@@ -82,6 +82,9 @@ export function unwrap<T>(res: { data: T | null; error: unknown }, context?: str
 // Realtime channel names
 // ---------------------------------------------------------------------------------------------
 
+/** Pure. Distinct, non-empty ids in a stable order (a good hook dependency key). */
+export const uniqueIds = (ids: readonly string[]): string[] => [...new Set(ids.filter(Boolean))].sort();
+
 let channelSeq = 0;
 
 /**
