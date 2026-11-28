@@ -61,7 +61,7 @@ Do these tasks before the build starts. Most of them are manual tasks in the Sup
 | S20 | Turn off "Confirm email" (Authentication → Sign In / Providers → User Signups). Increase the rate limit for sign-ups and sign-ins | 👤 | "Confirm email" is off (2026-11-28). The rate limit is not changed yet. Do it before the event. See [HANDOFF-U2.md §4.4](HANDOFF-U2.md). |
 | S21 | Apply migration `0008_username_available.sql` (`npx supabase db push`). Then run `npm run e2e` | ✅ | Done on 2026-11-28. For task 1b. The migration adds one function and changes no table. The two `isUsernameAvailable` checks in step 1 of `npm run e2e` must pass. |
 | S22 | Apply migration `0009_more_personalities.sql` (`npx supabase db push`) | ✅ | Done on 2026-11-28. For task 25. The check on `pigeons.personality` now permits `fussy` and `disorganised`. |
-| S23 | Apply migration `0010_upgrades.sql` (`npx supabase db push`). Then run `npm run seed -- --rich` and `npm run e2e -- --upgrades` | 👤 | For task 21. The migration adds `pigeon_upgrades`, `seed_grants`, `flights.upgrades` and the RPC `buy_upgrade`. It also changes `seed_balance()`. The app works before the migration, because a flight with no upgrades does not send the `upgrades` column. |
+| S23 | Apply migration `0010_upgrades.sql` (`npx supabase db push`). Then run `npm run seed -- --rich` and `npm run e2e -- --upgrades` | ✅ | Done on 2026-11-28. The 7 checks of step 11 pass. For task 21. The migration adds `pigeon_upgrades`, `seed_grants`, `flights.upgrades` and the RPC `buy_upgrade`. It also changes `seed_balance()`. The app works before the migration, because a flight with no upgrades does not send the `upgrades` column. |
 
 ---
 

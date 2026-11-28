@@ -277,6 +277,10 @@ async function main() {
     });
   }
 
+  // 11: upgrades (migration 0010, task 21). Off by default. It runs before step 3, because it needs
+  // no home pigeons and a SKIP in step 3 stops the run.
+  if (process.argv.includes('--upgrades')) await upgradeChecks(ediC, camC, anonC);
+
   // 3: pick a sender with 2 home pigeons (the test sends one message and chases it with a second pigeon).
   step = '3 pigeons';
   type Side = { name: string; c: SupabaseClient; profile: UserRow };
@@ -485,16 +489,21 @@ async function main() {
     const rows = await fetchMessages(sender.c, convId);
     must(rows.some((r) => r.body === `${TAG} #1`) && rows.some((r) => r.is_system && r.reply_to === m1.id), 'missing');
   });
-
-  // 11: upgrades (migration 0010, task 21). Off by default: the migration may not be on the database yet.
-  if (process.argv.includes('--upgrades')) await upgradeChecks(ediC, camC, anonC);
 }
 
 /** Step 11. Needs migration 0010 and `npm run seed -- --rich`. Buys a battery pack for one pigeon of edi (permanent). */
 async function upgradeChecks(ediClient: SupabaseClient, camClient: SupabaseClient, anonClient: SupabaseClient) {
   step = '11 upgrades';
   as(ediClient);
-  const mine = (((await ediClient.from('pigeons').select('id').order('id')).data ?? []) as { id: string }[]).map((p) => p.id);
+  // pigeons_select is `using (true)`: filter by owner, or the list has the pigeons of all users.
+  const ediId = (await ediClient.auth.getSession()).data.session?.user.id;
+  if (!ediId) {
+    record('edi is signed in', false, 'no session');
+    return;
+  }
+  const mine = (
+    ((await ediClient.from('pigeons').select('id').eq('owner_id', ediId).order('id')).data ?? []) as { id: string }[]
+  ).map((p) => p.id);
   const rows = async () =>
     (((await ediClient.from('pigeon_upgrades').select('pigeon_id, kind, spend_id')).data ?? []) as { pigeon_id: string; kind: string; spend_id: number }[]);
   const spends = async () =>
