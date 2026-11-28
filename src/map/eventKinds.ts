@@ -1,4 +1,5 @@
-import type { EventKind } from '../engine';
+import type { EventKind, FeedKind } from '../engine';
+import type { IconName } from '../ui/Icon';
 import { eventText, type EventKind as TextKind, type EventText } from '../copy/templates';
 
 /** Engine timeline event kind -> copy template kind. */
@@ -22,3 +23,12 @@ export const stripEmoji = (s: string): string =>
     .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
+
+/** The icon of a feed entry (engine event or end of the flight). The UI shows it in place of the emoji of the label. */
+export function feedIcon(event: FeedKind | string | undefined): IconName {
+  if (event === 'delivered') return 'envelope';
+  if (event === 'intercepted' || event === 'caught') return 'target';
+  if (event === 'lost') return 'hawk';
+  if (event && event in TEXT_KIND) return textOfEvent(event as EventKind).icon;
+  return 'pin';
+}

@@ -3,8 +3,8 @@ import type { FlightRec, PigeonRow, UserRow } from '../../api/contract';
 import { feedWithOutcome, haversineKm, type FlightEnd, type FlightEndInfo, type Town } from '../../engine';
 import towns from '../../../fixtures/towns.json';
 import { chaseStatus, raceText } from '../../copy/templates';
-import { stripEmoji, textOfEvent } from '../../map/eventKinds';
-import Icon, { type IconName } from '../../ui/Icon';
+import { feedIcon, stripEmoji, textOfEvent } from '../../map/eventKinds';
+import Icon from '../../ui/Icon';
 import Pigeon from '../../ui/Pigeon';
 import { IconButton, LinkButton, Meter, cx } from '../../ui/kit';
 import { FLIGHT_COLOR, FLIGHT_LABEL, flightColorKey, skinOf, type Tone } from '../../ui/meta';
@@ -185,14 +185,6 @@ export function Detail({ v, ctx, race, onClose }: { v: FlightView; ctx: SkyCtx; 
       </div>
     </div>
   );
-}
-
-function feedIcon(event: string | undefined): IconName {
-  if (event === 'delivered') return 'envelope';
-  if (event === 'intercepted' || event === 'caught') return 'target';
-  if (event === 'lost') return 'hawk';
-  if (event === 'greggs' || event === 'bread' || event === 'turbine' || event === 'hawk' || event === 'rival' || event === 'rain' || event === 'storm') return textOfEvent(event).icon;
-  return 'pin';
 }
 
 /** The interception race: the chaser and its target. Uses only my own flights. */

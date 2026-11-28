@@ -1,12 +1,15 @@
 // Parcel tracker milestones (TECH 8.5). Pure. Never returns an entry after `now`,
 // never reads arrivesAt before the flight has ended, never reveals a future loss.
 
-import { feedWithOutcome, flightEndInfo, indexPath, kmAt, nearestTown, pathLengthKm, positionAtKm, type Flight, type Town } from '../engine';
+import { feedWithOutcome, flightEndInfo, indexPath, kmAt, nearestTown, pathLengthKm, positionAtKm, type FeedKind, type Flight, type Town } from '../engine';
+import { stripEmoji } from '../map/eventKinds';
 
 export interface Milestone {
   atMs: number;
   label: string;
   kind: 'collected' | 'departed' | 'passing' | 'event' | 'out_for_delivery' | 'end';
+  /** The engine event of an 'event' or 'end' milestone. The page shows its icon (the label has no emoji). */
+  event?: FeedKind;
 }
 
 export const TOWN_GAP_KM = 20;
@@ -73,7 +76,7 @@ export function buildMilestones({ flight: f, children = [], now, towns, fromLabe
   for (const e of feedWithOutcome(f, now, children, towns)) {
     if (!e.event || !e.label) continue;
     const isEnd = e.event === 'delivered' || e.event === 'intercepted' || e.event === 'caught' || e.event === 'lost';
-    out.push({ atMs: e.atMs, label: e.label, kind: isEnd ? 'end' : 'event' });
+    out.push({ atMs: e.atMs, label: stripEmoji(e.label), kind: isEnd ? 'end' : 'event', event: e.event });
   }
   return out.filter((m) => m.atMs <= now).sort((a, b) => a.atMs - b.atMs);
 }
