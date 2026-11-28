@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { Personality } from '../../engine';
+import { ALL_PERSONALITIES, type Personality } from '../../engine';
 import { PERSONALITY, STATUS, SKINS as SKIN_LIST, FLIGHT_COLOR, FLIGHT_LABEL, type Skin } from '../../ui/meta';
 import { eggHatchedToast, letterLandedToast, lostCard, lureLostToast, pigeonHomeToast, wildArrivedToast } from '../../copy/templates';
 import { EGG_HATCH_MS, type EggRow, type FlightRec, type PigeonRow } from '../../api/contract';
@@ -180,8 +180,9 @@ export default function SecretsKit() {
           <div className="flex flex-wrap items-end gap-4">
             {SKINS.map((s, i) => (
               <div key={s} className="text-center">
-                <Pigeon size={80} skin={s} personality={(['lazy', 'showoff', 'loyal', 'chaotic'] as Personality[])[i % 4]} flying={i === 3} />
+                <Pigeon size={80} skin={s} personality={ALL_PERSONALITIES[i % ALL_PERSONALITIES.length]} flying={i === 3} />
                 <p className="text-xs font-bold text-ink-soft">{s}</p>
+                <p className="text-[10px] text-ink-soft">{PERSONALITY[ALL_PERSONALITIES[i % ALL_PERSONALITIES.length]].label}</p>
               </div>
             ))}
             <div className="text-center">
@@ -193,13 +194,16 @@ export default function SecretsKit() {
               <p className="text-xs font-bold text-ink-soft">sleepy</p>
             </div>
           </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(Object.keys(PERSONALITY) as Personality[]).map((k) => (
-              <div key={k} className="rounded-2xl border-2 border-ink/15 p-3">
-                <Chip tone={PERSONALITY[k].tone}>
-                  <Icon name={PERSONALITY[k].icon} size={14} /> {PERSONALITY[k].label}
-                </Chip>
-                <p className="mt-2 text-sm text-ink-soft">{PERSONALITY[k].blurb}</p>
+              <div key={k} className="flex items-start gap-3 rounded-2xl border-2 border-ink/15 p-3">
+                <Pigeon size={56} skin="classic" personality={k} />
+                <div className="min-w-0">
+                  <Chip tone={PERSONALITY[k].tone}>
+                    <Icon name={PERSONALITY[k].icon} size={14} /> {PERSONALITY[k].label}
+                  </Chip>
+                  <p className="mt-2 text-sm text-ink-soft">{PERSONALITY[k].blurb}</p>
+                </div>
               </div>
             ))}
           </div>

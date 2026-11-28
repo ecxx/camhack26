@@ -127,8 +127,8 @@ export default function Pigeon({ skin = 'classic', personality, size = 64, flyin
         )}
         {personality === 'disorganised' && (
           <g>
-            <path d="M40 9 Q40 4 44 4 Q48 4 48 7 Q48 9.5 44.5 10.5" fill="none" strokeWidth="1.6" />
-            <circle cx="44.5" cy="13.2" r="0.9" fill="#2d2552" stroke="none" />
+            <path d="M40 6 Q40 1 44 1 Q48 1 48 4 Q48 6.5 44.5 7.5" fill="none" strokeWidth="1.6" />
+            <circle cx="44.5" cy="10" r="0.9" fill="#2d2552" stroke="none" />
           </g>
         )}
         {mood === 'hurt' && <rect x="38" y="13" width="9" height="4" rx="1.5" fill="#fff2bd" transform="rotate(-25 42 15)" />}
