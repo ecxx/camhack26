@@ -58,7 +58,7 @@ Do these tasks before the build starts. Most of them are manual tasks in the Sup
 | S17 | Install Docker Desktop or OrbStack | 👤 | Optional. It is necessary for the local backup stack (D4). |
 | S18 | Write the interface contract (`docs/INTERFACE.md`, `src/api/contract.ts`) | ✅ | The "⛔ Wait" parts in section 3 can start now. Each owner fills in the stubs in `src/api/contract.ts`. |
 | S19 | Apply migration `0007_demo_passwords.sql` (`npx supabase db push`). Then run `npm run seed -- --users-only` | ✅ | Migration `0007` is on the live database. The login of `edi`, `bri` and `nyc` (password = username) works (checked 2026-11-28). |
-| S20 | Turn off "Confirm email" (Authentication → Sign In / Providers → Email). Increase the rate limit for sign-ups and sign-ins | ✅ | Do this before the browser test of task 1a. Without it, `signUp` gives no session. See [HANDOFF-U2.md §4.4](HANDOFF-U2.md). |
+| S20 | Turn off "Confirm email" (Authentication → Sign In / Providers → User Signups). Increase the rate limit for sign-ups and sign-ins | 👤 | "Confirm email" is off (2026-11-28). The rate limit is not changed yet. Do it before the event. See [HANDOFF-U2.md §4.4](HANDOFF-U2.md). |
 
 ---
 

@@ -52,10 +52,10 @@ A new account has a username and a password. The user can log out. The user can 
 ### 4.4 Manual steps (task S20, 👤)
 Do these steps in the Supabase dashboard before the browser test.
 
-1. Go to Authentication → Sign In / Providers → Email.
-2. Turn off "Confirm email". If this setting is on, `signUp` gives no session.
-3. Read the value of "Minimum password length". Use the same value for `PASSWORD_MIN` in the code.
-4. Go to Authentication → Rate Limits. Increase the limit for sign-ups and sign-ins.
+1. Go to Authentication → Sign In / Providers. Find the "User Signups" section at the top of the page.
+2. Turn off "Confirm email". If this setting is on, `signUp` gives no session. (Done on 2026-11-28.)
+3. Open the Email provider. Read the value of "Minimum password length". Use the same value for `PASSWORD_MIN`.
+4. Go to Authentication → Rate Limits. Increase the limit for sign-ups and sign-ins. (Not done yet.)
 
 All users on the venue wifi have the same IP address (see task S4).
 
