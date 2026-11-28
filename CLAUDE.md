@@ -34,5 +34,5 @@ Do not change these to STE:
 - `docs/TECH-REVIEW.md`: the review of the technical plan.
 - `docs/BACKLOG.md`: ideas that are not in the scope.
 - `docs/INTERFACE.md`: the contract between U1 and U2 (`src/api/contract.ts` is the code version). Change both together.
-- `docs/HANDOFF-U2.md`: the state of `main` and the split of the next work between U1 and U2.
+- `docs/HANDOFF-U1.md` and `docs/HANDOFF-U2.md`: the state of `main` and the next work of each developer.
 - `docs/TRACKER.md`: all of the tasks and the status of each task. Update it when the status of a task changes.

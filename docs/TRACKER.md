@@ -68,7 +68,7 @@ The team has two people:
 
 Each person works on a separate branch and merges to `main` with a pull request. The hours are the estimates from [TECH.md §11](TECH.md).
 
-**Branches (2026-11-28):** `main` contains all of the U1 and U2 work. Make new branches from `main`. See [HANDOFF-U2.md](HANDOFF-U2.md) for the split of the next work. Do not change the UI until the redesign is on `main`.
+**Branches (2026-11-28):** `main` contains all of the U1 and U2 work. Make new branches from `main`. See [HANDOFF-U1.md](HANDOFF-U1.md) and [HANDOFF-U2.md](HANDOFF-U2.md) for the split of the next work. Do not change the UI until the redesign is on `main`.
 
 ### 3.1 MVP
 

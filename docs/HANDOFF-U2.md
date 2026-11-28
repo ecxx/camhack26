@@ -55,7 +55,7 @@ Do the tasks in this order.
 
 5. **Scroll swaps (task 16).** After `sendMessage` and `unsendMessage` insert their flights, call `planSwap` for each new flight. Insert the result in `flight_swaps`. Treat `23505` as success (each flight can swap one time only). In `buildViewerMessages`, use `carriedMessageId` to find the message that a flight carries. Disable unsend for a flight that has a swap (`canIntercept` cannot see swaps).
 6. **Jet lag (task 17).** Before `planFlight`, `planReturnFlight` or `planInterceptFlight`, call `isPigeonJetLagged` and pass `jetLagged`. Onboarding already saves `tz`.
-7. **Breadcrumbs (task 18).** `spendSeeds('breadcrumbs', …)`, then insert a `lures` row and a `wild` flight from `planWildFlight`. When the flight lands, the owner client creates the pigeon with `lure_id` set and the personality from `wildPersonality(lureId)`.
+7. **Breadcrumbs (task 18).** `spendSeeds('breadcrumbs', …)`. Then insert the `wild` flight from `planWildFlight`, with `from_user` and `to_user` set to me. Then insert the `lures` row: `lures_insert` checks that the flight exists. When the flight lands, the owner client creates the pigeon with `lure_id` set and the personality from `wildPersonality(lureId)`.
 8. **Eggs (task 19).** Insert an `eggs` row at each 5th delivery of a pigeon. Hatch when `now() >= hatch_at`, with `hatchPersonality(eggId, parentPersonality)`. Note: the starter cap trigger counts only `source = 'starter'`, but the RLS insert policy for pigeons has its own rules. Check it for `wild` and `egg`.
 
 ### 3.3 After the redesign
