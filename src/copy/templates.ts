@@ -316,3 +316,12 @@ export const notFoundCopy = {
   body: 'No pigeon lives at this address. The link is wrong, or the page migrated south for the winter.',
   action: 'Back to your letters',
 };
+
+// ---------------------------------------------------------------- chat timestamps (jet lag)
+
+export const stampCopy = {
+  marker: '🕰️',
+  localSuffix: 'your time',
+  showLocal: "Tap to see the time on your own clock. The pigeon's body clock is still on another time zone.",
+  showBodyClock: "Tap to see the pigeon's body clock again.",
+};
