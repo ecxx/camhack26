@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { ViewerMessage } from '../../api/contract';
+import { useSession, type ViewerMessage } from '../../api/contract';
 import { useState } from 'react';
 import { inFlightLine, lostCard, stampCopy, swapCard } from '../../copy/templates';
 import Icon from '../../ui/Icon';
@@ -14,7 +14,9 @@ import type { SentExtras } from './types';
 
 export { formatSentAt };
 
-function localTimeZone(): string {
+/** The time zone of the viewer: the profile tz, else the zone of the browser (one laptop can sign in as nyc). */
+function viewerTimeZone(profileTz: string | null | undefined): string {
+  if (profileTz) return profileTz;
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   } catch {
@@ -25,7 +27,8 @@ function localTimeZone(): string {
 /** The sent time. It has a tap action only when the body clock and the local clock differ. */
 function SentStamp({ sentAt, tz, nowMs }: { sentAt: number; tz: string; nowMs: number }) {
   const [local, setLocal] = useState(false);
-  const view = stampView(sentAt, tz, localTimeZone(), nowMs, local);
+  const { profile } = useSession();
+  const view = stampView(sentAt, tz, viewerTimeZone(profile?.tz), nowMs, local);
   if (!view.differs) return <>sent {view.text}</>;
   return (
     <button
