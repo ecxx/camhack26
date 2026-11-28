@@ -104,6 +104,11 @@ export interface ScenarioInput {
   rigged: RiggedSeeds;
   /** The interception target departs this many virtual minutes after `now`. */
   targetDepartsInMin?: number;
+  /**
+   * Added to the labels (and so to the ids) of the swap pair, for example ':now1797001435000'.
+   * With a tag, the pair gets new ids, so `seed --swap-now` can insert it next to an earlier full seed.
+   */
+  swapTag?: string;
 }
 
 interface PigeonDef {
@@ -141,6 +146,25 @@ const HISTORY_ORDER: Record<string, string[]> = {
   bri: ['bri-wallace', 'bri-brunel', 'bri-banksy', 'bri-clifton'],
   nyc: ['nyc-liberty', 'nyc-empire', 'nyc-hudson', 'nyc-yankee'],
 };
+
+/** Labels of the two flights of the swap pair (section 8 of buildScenario). */
+export const SWAP_LABELS = ['swap A (bri>edi)', 'swap B (edi>bri)'] as const;
+
+/** The rows of the swap pair only: its conversation and members, the 2 messages, the 2 flights and the swap row. */
+export function swapPairOnly(sc: Scenario): Pick<Scenario, 'conversations' | 'members' | 'messages' | 'flights' | 'swaps'> {
+  const flights = sc.flights.filter((f) => (SWAP_LABELS as readonly string[]).includes(f.label));
+  if (flights.length !== 2) throw new Error(`The scenario has ${flights.length} swap flights, not 2`);
+  const convId = flights[0].row.conversation_id;
+  const messageIds = new Set(flights.map((f) => f.row.message_id));
+  const flightIds = new Set(flights.map((f) => f.row.id));
+  return {
+    conversations: sc.conversations.filter((c) => c.id === convId),
+    members: sc.members.filter((m) => m.conversation_id === convId),
+    messages: sc.messages.filter((m) => messageIds.has(m.id)),
+    flights,
+    swaps: sc.swaps.filter((s) => flightIds.has(s.flight_a) && flightIds.has(s.flight_b)),
+  };
+}
 
 export function buildScenario(input: ScenarioInput): Scenario {
   const { world, now: N, rigged } = input;
@@ -442,18 +466,19 @@ export function buildScenario(input: ScenarioInput): Scenario {
   // --- (8) Scroll swap (TECH 8.9): bri -> edi and edi -> bri pass in mid-air 5 virtual minutes before now.
   {
     const sw = rigged.swap;
+    const tag = input.swapTag ?? '';
     const dA = round(N - 5 * MIN - sw.swapAtMin * MIN);
     const dB = round(dA + sw.gapMin * MIN);
     const sConv = addConv('bri-edi', 'bri', ['bri', 'edi'], null);
-    const mA = addMsg('swapA', sConv, 'bri', BODIES.swapA, dA);
-    const mB = addMsg('swapB', sConv, 'edi', BODIES.swapB, dB);
-    const fA = buildDelivery({ id: id('flight:swapA'), seed: sw.a.seed, personality: sw.a.personality, pigeonId: pigeonId('bri-wallace'), from: 'bri', to: 'edi', chars: mA.body.length, departsAt: dA });
-    const fB = buildDelivery({ id: id('flight:swapB'), seed: sw.b.seed, personality: sw.b.personality, pigeonId: pigeonId('edi-irn'), from: 'edi', to: 'bri', chars: mB.body.length, departsAt: dB });
+    const mA = addMsg(`swapA${tag}`, sConv, 'bri', BODIES.swapA, dA);
+    const mB = addMsg(`swapB${tag}`, sConv, 'edi', BODIES.swapB, dB);
+    const fA = buildDelivery({ id: id(`flight:swapA${tag}`), seed: sw.a.seed, personality: sw.a.personality, pigeonId: pigeonId('bri-wallace'), from: 'bri', to: 'edi', chars: mA.body.length, departsAt: dA });
+    const fB = buildDelivery({ id: id(`flight:swapB${tag}`), seed: sw.b.seed, personality: sw.b.personality, pigeonId: pigeonId('edi-irn'), from: 'edi', to: 'bri', chars: mB.body.length, departsAt: dB });
     if (fA.outcome !== 'delivered' || fB.outcome !== 'delivered') throw new Error('A rigged swap flight is lost: run npx tsx scripts/rig-seeds.ts');
     claim('bri-wallace', fA.departsAt, fA.arrivesAt, 'swapA');
     claim('edi-irn', fB.departsAt, fB.arrivesAt, 'swapB');
-    addFlight('swap A (bri>edi)', fA, { conversationId: sConv, messageId: mA.id, fromUser: uid('bri'), toUser: uid('edi'), createdBy: uid('bri') });
-    addFlight('swap B (edi>bri)', fB, { conversationId: sConv, messageId: mB.id, fromUser: uid('edi'), toUser: uid('bri'), createdBy: uid('edi') });
+    addFlight(SWAP_LABELS[0], fA, { conversationId: sConv, messageId: mA.id, fromUser: uid('bri'), toUser: uid('edi'), createdBy: uid('bri') });
+    addFlight(SWAP_LABELS[1], fB, { conversationId: sConv, messageId: mB.id, fromUser: uid('edi'), toUser: uid('bri'), createdBy: uid('edi') });
     // Same call as the app (detectSwap with the rigged seed). The row is stored and never computed again.
     const s = detectSwap(fA, fB, sw.swapSeed, [], TOWNS);
     if (!s) throw new Error('The rigged swap seed does not swap: run npx tsx scripts/rig-seeds.ts');
