@@ -1,4 +1,4 @@
-// PigeonPost interface contract between U1 (flights) and U2 (app).
+// Crossed Wings interface contract between U1 (flights) and U2 (app).
 // Spec: docs/INTERFACE.md. Source of truth for the schema: supabase/migrations/*.sql.
 //
 // Rules for this file:

@@ -10,7 +10,7 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   plugins: [react(), tailwindcss()],
   // Keep the dep cache out of the repo (root lint scans design/) and apart from the app's cache.
-  cacheDir: join(tmpdir(), 'pigeonpost-design-vite'),
+  cacheDir: join(tmpdir(), 'crossed-wings-design-vite'),
   server: { port: 5174 },
   build: { outDir: 'dist-design', emptyOutDir: true },
 });

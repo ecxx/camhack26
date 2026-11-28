@@ -89,8 +89,8 @@ function Logo() {
   return (
     <Link to="/inbox" className="flex items-center gap-1.5">
       <Pigeon size={34} skin="classic" personality="showoff" />
-      <span className="font-display text-xl font-bold tracking-tight">
-        Pigeon<span className="text-coral">Post</span>
+      <span className="font-display text-xl font-bold tracking-tight whitespace-nowrap">
+        Crossed <span className="text-coral">Wings</span>
       </span>
     </Link>
   );
@@ -152,7 +152,7 @@ export default function Shell() {
     <div className="flex h-full flex-col md:flex-row">
       {/* compact side rail (md to 2xl) */}
       <aside className="hidden w-20 shrink-0 flex-col items-center gap-5 border-r-2 border-ink bg-paper-2/60 py-4 md:flex 2xl:hidden">
-        <Link to="/inbox" title="PigeonPost" aria-label="PigeonPost">
+        <Link to="/inbox" title="Crossed Wings" aria-label="Crossed Wings, back to your letters">
           <Pigeon size={44} skin="classic" personality="showoff" />
         </Link>
         <nav className="flex flex-col gap-2">
@@ -235,7 +235,7 @@ export default function Shell() {
             <ErrorBoundary fallback={null}>
               <Seeds pill />
             </ErrorBoundary>
-            <Who className="ml-1" />
+            <Who className="ml-1 min-w-0" />
             <LogoutButton compact />
           </header>
         )}

@@ -11,7 +11,7 @@ export const MAP_COLORS = {
 } as const;
 
 /**
- * Re-colour the loaded OpenFreeMap "liberty" style with the warm PigeonPost look.
+ * Re-colour the loaded OpenFreeMap "liberty" style with the warm Crossed Wings look.
  * MapLibre only allows paint and layout changes after load, so this runs from the load handler.
  * Never throws: an unknown layer id must not break the map.
  */

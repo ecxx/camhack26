@@ -22,7 +22,7 @@ export interface PigeonProps {
   title?: string;
 }
 
-/** The PigeonPost mascot. One SVG, many outfits. */
+/** The Crossed Wings mascot. One SVG, many outfits. */
 export default function Pigeon({ skin = 'classic', personality, size = 64, flying, flip, mood = 'happy', className, title }: PigeonProps) {
   const c = SKINS[skin];
   const gid = useId().replace(/:/g, '');

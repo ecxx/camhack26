@@ -1,5 +1,5 @@
 {
-  "name": "pigeonpost",
+  "name": "crossed-wings",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -49,5 +49,5 @@
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
   },
-  "description": "PigeonPost - messaging at the speed of carrier pigeons"
+  "description": "Crossed Wings - messaging at the speed of carrier pigeons"
 }

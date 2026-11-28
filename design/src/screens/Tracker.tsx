@@ -92,7 +92,7 @@ function TrackerView({ f }: { f: MockFlight }) {
   const h = headline(f, nowMin);
   const list = milestones(f, nowMin);
   const [showMap, setShowMap] = useState(false);
-  const code = `PP-${f.id.toUpperCase()}-${f.fromLabel.slice(0, 3).toUpperCase()}-${f.toLabel.slice(0, 3).toUpperCase()}`;
+  const code = `CW-${f.id.toUpperCase()}-${f.fromLabel.slice(0, 3).toUpperCase()}-${f.toLabel.slice(0, 3).toUpperCase()}`;
 
   return (
     <div className="min-h-full bg-paper">
@@ -101,7 +101,7 @@ function TrackerView({ f }: { f: MockFlight }) {
           <Pigeon size={36} skin="golden" personality="showoff" />
           <div className="leading-tight">
             <p className="font-display text-lg font-bold">
-              PigeonPost <span className="italic text-coral">Express</span>
+              Crossed Wings <span className="italic text-coral">Airmail</span>
             </p>
             <p className="text-[11px] font-bold tracking-widest text-ink/70 uppercase">Parcel tracking · arrives eventually</p>
           </div>
@@ -200,13 +200,13 @@ function TrackerView({ f }: { f: MockFlight }) {
           <Card tone="lilac" className="p-4 text-center">
             <p className="font-display font-semibold">Take it with you</p>
             <div className="mx-auto mt-3 w-fit rounded-2xl border-2 border-ink bg-white p-3">
-              <QRCodeSVG value={typeof location !== 'undefined' ? location.href : 'pigeonpost'} size={150} fgColor="#2d2552" />
+              <QRCodeSVG value={typeof location !== 'undefined' ? location.href : 'crossed-wings'} size={150} fgColor="#2d2552" />
             </div>
             <p className="mt-2 text-xs text-ink-soft">No sign-in. We will not read your scroll.</p>
           </Card>
           <Card tone="sun" className="p-4 text-sm">
             <p className="font-display font-semibold">The small print</p>
-            <p className="text-ink-soft">PigeonPost Express accepts no responsibility for hawks, falconers, wind turbines, sudden drizzle, toddlers with a bag of chips, or the roof of York Minster.</p>
+            <p className="text-ink-soft">Crossed Wings Airmail accepts no responsibility for hawks, falconers, wind turbines, sudden drizzle, toddlers with a bag of chips, or the roof of York Minster.</p>
           </Card>
         </aside>
       </main>

@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
 const BASE = process.env.BASE_URL ?? 'http://localhost:5173';
 const WORLD = process.env.WORLD ?? 'rehearsal';
 if (WORLD === 'main') throw new Error('Do not run the smoke test in the main world.');
-const OUT = process.argv[2] ?? join(tmpdir(), 'pigeonpost-smoke');
+const OUT = process.argv[2] ?? join(tmpdir(), 'crossed-wings-smoke');
 mkdirSync(OUT, { recursive: true });
 
 /** Reads .env.seed.local like dotenv: strips one pair of surrounding quotes. */

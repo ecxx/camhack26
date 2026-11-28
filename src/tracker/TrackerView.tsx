@@ -79,7 +79,7 @@ export default function TrackerView({ data, now }: { data: TrackerPayload; now: 
   const swapShown = data.swap && data.swap.at <= now;
   const recs = useMemo(() => [f, ...children].map(toRec), [f, children]);
   const url = typeof location !== 'undefined' ? location.href.split('#')[0] : '';
-  const code = `PP-${f.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+  const code = `CW-${f.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
   const per = data.pigeon ? PERSONALITY[data.pigeon.personality] : null;
   const list = [...milestones].reverse();
 
@@ -90,7 +90,7 @@ export default function TrackerView({ data, now }: { data: TrackerPayload; now: 
           <Pigeon size={36} skin="golden" personality="showoff" />
           <div className="leading-tight">
             <p className="font-display text-lg font-bold">
-              PigeonPost <span className="italic text-coral">Express</span>
+              Crossed Wings <span className="italic text-coral">Airmail</span>
             </p>
             <p className="text-[11px] font-bold tracking-widest text-ink/70 uppercase">Parcel tracking · arrives eventually</p>
           </div>
@@ -213,7 +213,7 @@ export default function TrackerView({ data, now }: { data: TrackerPayload; now: 
           </Card>
           <Card tone="sun" className="p-4 text-sm" as="section">
             <p className="font-display font-semibold">The small print</p>
-            <p className="text-ink-soft">PigeonPost Express accepts no responsibility for hawks, falconers, wind turbines, sudden drizzle or toddlers with a bag of chips.</p>
+            <p className="text-ink-soft">Crossed Wings Airmail accepts no responsibility for hawks, falconers, wind turbines, sudden drizzle or toddlers with a bag of chips.</p>
           </Card>
         </aside>
       </main>
