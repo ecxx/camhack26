@@ -160,8 +160,8 @@ Notes:
 - The name and the copy of the drone are in the JS bundle. This is acceptable at a hackathon.
 - Before the reveal, the ETA in the compose box uses the real drone speed. The fast ETA is a hint. This is acceptable.
 
-#### 3.5.3 Database: migration `0009_upgrades.sql`
-Task 1b (U2) plans migration `0008`. Use `0009`. If `0008` is not on `main` when you push, tell U2. Their later push then needs `npx supabase db push --include-all`.
+#### 3.5.3 Database: migration `0010_upgrades.sql`
+Migration `0008` is `0008_username_available.sql` (task 1b). Migration `0009` is `0009_more_personalities.sql` (task 25). Use `0010`. Before you add a migration, look at `supabase/migrations/` on `origin/main` and use the next free number.
 
 1. Make the table `pigeon_upgrades`:
    ```sql
