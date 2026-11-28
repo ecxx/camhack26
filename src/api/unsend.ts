@@ -19,6 +19,7 @@ import { notifyConversationsChanged } from './conversations';
 import { createFlights } from './flights';
 import { requireClient, requireUserId, toContractError, unwrap } from './internal';
 import { pigeonStatuses } from './pigeons';
+import { fetchSwapsFor, storeSwaps } from './swaps';
 import { getPlanners } from './planFallback';
 
 /** Exact body of the system message (INTERFACE §9). */
@@ -62,6 +63,11 @@ export async function unsendMessage(input: UnsendInput): Promise<UnsendResult> {
   const pigeonFlights = ((unwrap(pigeonFlightRes, 'load pigeon flights') as FlightRow[] | null) ?? []).map(flightFromRow);
   const profile = unwrap(meRes, 'load profile') as UserRow | null;
   if (!profile) throw new ContractError('not_signed_in', 'finish onboarding first (no profile)');
+
+  // A swapped flight cannot be chased: the scroll in it can be another one (TECH 8.9, INTERFACE §15).
+  if ((await fetchSwapsFor(client, targetIds)).length > 0) {
+    throw new ContractError('invalid', 'a scroll swap happened on this flight: too late to unsend');
+  }
 
   // Step 1: checks.
   const { canIntercept, planInterceptFlight } = getPlanners();
@@ -135,6 +141,8 @@ export async function unsendMessage(input: UnsendInput): Promise<UnsendResult> {
   // Step 4: insert the chasers in one call.
   try {
     const intercepts = await createFlights(items);
+    // A swap error never fails the unsend: storeSwaps logs it and returns.
+    await storeSwaps(intercepts);
     return { systemMessage, intercepts };
   } catch (e) {
     const inner = toContractError(e, 'send interceptors');

@@ -4,6 +4,7 @@ import {
   useMyFlights,
   usePigeons,
   useSession,
+  useSwaps,
   useUsers,
   type FlightRec,
   type PigeonRow,
@@ -57,6 +58,9 @@ export default function Home() {
         myIds.has(r.flight.pigeonId),
     );
   }, [localWorld, liveFlights.data, myIds]);
+
+  const recIds = useMemo(() => recs.map((r) => r.flight.id), [recs]);
+  const swaps = useSwaps(recIds);
 
   const userIds = useMemo(() => {
     const ids = new Set<string>();
@@ -116,6 +120,7 @@ export default function Home() {
           usersById={usersById}
           selectedFlightId={selected}
           onSelectFlight={pick}
+          swaps={swaps.data}
           myUserId={session.userId}
           labelMode="name"
           hideFlightPanel
@@ -167,7 +172,6 @@ export default function Home() {
             <LinkButton to="/loft" tone="paper" size="sm">
               <Icon name="home" size={16} /> Your loft
             </LinkButton>
-            {/* TODO(port): swap icons need flight_swaps rows. The contract has no hook for them yet. Pass `swaps` to the map when one exists. */}
           </div>
         )}
       </aside>

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { ViewerMessage } from '../../api/contract';
-import { inFlightLine, lostCard } from '../../copy/templates';
+import { inFlightLine, lostCard, swapCard } from '../../copy/templates';
 import Icon from '../../ui/Icon';
 import Pigeon from '../../ui/Pigeon';
 import { Avatar, Meter, cx } from '../../ui/kit';
@@ -25,6 +25,9 @@ export function formatSentAt(sentAtMs: number, tz: string, nowMs: number): strin
   }
   return clockText(sentAtMs);
 }
+
+/** Product copy of the swap label (TECH 8.9). The place of the swap is never shown to the recipient. */
+const SWAP_LABEL = '🔀 This pigeon seems to have swapped scrolls with another pigeon';
 
 /** Draws block runs (rain damage) as smudged ink. */
 function Body({ text, smudged }: { text: string; smudged: boolean }) {
@@ -109,6 +112,11 @@ export default function MessageBubble({ item, senderName, names, isGroup, nowMs,
             sent {formatSentAt(message.sent_at, message.sender_tz, nowMs)}
             {arrivedAt != null && ` · landed ${clockText(arrivedAt)}`}
           </p>
+          {item.swap && (
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-sky-deep">
+              {SWAP_LABEL}
+            </p>
+          )}
           {soggy.length > 0 && (
             <p className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-sky-deep">
               <Icon name="drop" size={12} stroke={2.4} /> arrived a bit soggy
@@ -155,6 +163,7 @@ export default function MessageBubble({ item, senderName, names, isGroup, nowMs,
       {mine && (
         <ReceiptTicks receipts={item.receipts} names={names} isGroup={isGroup} inAir={new Set(air.map((a) => a.toUser))} />
       )}
+      {item.swap?.own && <SystemCard card={swapCard()} tone="sun" />}
       {mine &&
         extras?.lost.map((l) => (
           <SystemCard key={l.key} card={lostCard(l.person, l.town, l.pigeon)} to={l.followFlightId ? `/sky?flight=${l.followFlightId}` : '/sky'} />

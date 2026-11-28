@@ -12,6 +12,7 @@ import {
   useConversation,
   useConversationFlights,
   useMessages,
+  useSwaps,
   usePigeonStatuses,
   useSession,
   useTypingIndicator,
@@ -66,6 +67,17 @@ export default function Conversation() {
   const conv = useConversation(conversationId);
   const messages = useMessages(conversationId);
   const flights = useConversationFlights(conversationId);
+  const flightIds = useMemo(() => flights.data.map((r) => r.flight.id), [flights.data]);
+  const swaps = useSwaps(flightIds);
+  // A swapped flight cannot be chased (canIntercept checks the time only).
+  const swappedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const s of swaps.data) {
+      ids.add(s.flight_a);
+      ids.add(s.flight_b);
+    }
+    return ids;
+  }, [swaps.data]);
   const typing = useTypingIndicator(conversationId);
   const pigeons = usePigeonStatuses();
 
@@ -161,7 +173,7 @@ export default function Conversation() {
             etaText: eta ? `~${durText((eta.etaMs - nowMs) / 60_000)}` : "…",
             flying: pos.state === "flying",
           });
-          if (kids.length === 0 && canIntercept(f, nowMs)) canUnsend = true;
+          if (kids.length === 0 && !swappedIds.has(f.id) && canIntercept(f, nowMs)) canUnsend = true;
         }
         // The sender only learns of a loss when the return pigeon lands (receipt state 'lost').
         if (item.receipts[toUser]?.state === "lost") {
@@ -180,12 +192,12 @@ export default function Conversation() {
       map.set(item.message.id, { air, canUnsend, lost });
     }
     return map;
-  }, [messages.data, flights.data, myId, nowMs, pigeonById, names]);
+  }, [messages.data, flights.data, swappedIds, myId, nowMs, pigeonById, names]);
 
   // Targets of the open unsend sheet (canIntercept checks the UNSEND_CUTOFF_MS window).
   const sheet = useMemo(() => {
     if (!sheetFor) return null;
-    const item = messages.data.find((m) => m.message.id === sheetFor);
+    const item = messages.data.find((m) => m.direction === "sent" && m.message.id === sheetFor);
     if (!item) return null;
     const targets: UnsendTarget[] = flights.data
       .filter(
@@ -194,6 +206,7 @@ export default function Conversation() {
           r.flight.kind === "delivery" &&
           r.meta.fromUser === myId &&
           isInAir(r, nowMs) &&
+          !swappedIds.has(r.flight.id) &&
           canIntercept(r.flight, nowMs) &&
           !flights.data.some((c) => c.flight.kind === "intercept" && c.flight.parentFlightId === r.flight.id),
       )
@@ -203,7 +216,7 @@ export default function Conversation() {
         pigeon: r.flight.pigeonId ? pigeonById.get(r.flight.pigeonId) : undefined,
       }));
     return targets.length ? { body: item.body, targets } : null;
-  }, [sheetFor, messages.data, flights.data, myId, nowMs, names, pigeonById]);
+  }, [sheetFor, messages.data, flights.data, swappedIds, myId, nowMs, names, pigeonById]);
 
   const kmByUser = useMemo(() => {
     const out: Record<string, number> = {};

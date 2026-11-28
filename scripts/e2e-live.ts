@@ -59,6 +59,7 @@ const mk = () => createClient(URL, ANON, { auth: { persistSession: false, autoRe
 const anonC = mk();
 const camC = mk();
 const ediC = mk();
+const briC = mk();
 const as = (c: SupabaseClient) => setClientForTests(c);
 
 // ------------------------------------------------------------------ reporting
@@ -122,6 +123,49 @@ async function main() {
     return `username ${ediProfile.username}`;
   });
   if (!camProfile || !ediProfile) return;
+
+  // 1c: the seeded flight_swaps row (bri and edi cross near Liverpool). Read-only. TECH 8.9, task 16.
+  step = '1c swaps';
+  const briDemo = DEMO_USERS.find((u) => u.username === 'bri')!;
+  let briProfile: UserRow | undefined;
+  as(briC);
+  await check('sign in bri, profile row', async () => {
+    briProfile = await signInWithUsername(briDemo.username, briDemo.username);
+    must(briProfile.id, 'no profile');
+  });
+  as(ediC);
+  if (briProfile) {
+    const bri = briProfile;
+    type SwapRow = { flight_a: string; flight_b: string; at: number; near_label: string };
+    let seeded: SwapRow | undefined;
+    await check('edi can read the seeded bri/edi flight_swaps row', async () => {
+      const sw = await ediC.from('flight_swaps').select('*');
+      if (sw.error) throw sw.error;
+      const rows = (sw.data ?? []) as SwapRow[];
+      const fl = await ediC.from('flights').select('id,from_user,to_user').in('id', rows.flatMap((r) => [r.flight_a, r.flight_b]));
+      if (fl.error) throw fl.error;
+      const users = new Map((fl.data ?? []).map((f: { id: string; from_user: string; to_user: string }) => [f.id, new Set([f.from_user, f.to_user])]));
+      seeded = rows.find((r) => {
+        const a = users.get(r.flight_a);
+        const b = users.get(r.flight_b);
+        return !!a && !!b && a.has(bri.id) && a.has(ediProfile.id) && b.has(bri.id) && b.has(ediProfile.id);
+      });
+      must(seeded, `no bri/edi swap among ${rows.length} rows (is the seed loaded?)`);
+      must(typeof seeded.at === 'number' && seeded.near_label.length > 0, 'bad row');
+      return `${seeded.flight_a.slice(0, 8)} x ${seeded.flight_b.slice(0, 8)} near ${seeded.near_label}`;
+    });
+    await check('bri can read the same flight_swaps row', async () => {
+      must(seeded, 'no seeded row');
+      const r = await briC.from('flight_swaps').select('*').eq('flight_a', seeded.flight_a).eq('flight_b', seeded.flight_b);
+      if (r.error) throw r.error;
+      must((r.data ?? []).length === 1, `${(r.data ?? []).length} rows`);
+    });
+    await check('anon cannot read flight_swaps', async () => {
+      const r = await anonC.from('flight_swaps').select('*');
+      must(r.error != null || (r.data ?? []).length === 0, `anon saw ${(r.data ?? []).length} rows`);
+      return r.error ? `error ${r.error.code}` : '0 rows';
+    });
+  }
 
   // 2b: breadcrumbs and eggs (tasks 18, 19). RLS refusals and unique rules only, no new rows.
   step = '2b lures and eggs';
