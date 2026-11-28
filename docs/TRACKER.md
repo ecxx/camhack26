@@ -102,7 +102,7 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 | 15 | Weather damage: rain total, `smudge()`, rain labels | U1 | 2 | ✅ | `smudge()` is done. The rain label is "⛈️ Heavy rain over <town>". The rainy fixture gives damage 0.19. U2 must call `smudge(body, flight.damage, flight.seed)` with the flight that delivers the message. |
 | 16 | Mid-air gossip: swap detection, `flight_swaps`, delivery rules | U1 | 3 | ⬜ | Priority 2 |
 | 17 | Jet lag: time zone at signup, slow multiplier, body-clock timestamps | U2 | 1.5 | 🔄 | Priority 3. U1 part done: `offsetHoursBetween`, `jetlagUntil`, `isPigeonJetLagged`, and `jetLagged?` in `PlanReturnInput` and `PlanInterceptInput`. U2 must pass `jetLagged` in the send, return and unsend flows, and show the body-clock timestamps. |
-| 20 | Scenic routes | U1 | 2 | ⬜ | Priority 4. `buildFlight` already makes one scenic detour, with the odds of each personality. TECH §4 asks for 1–3 waypoints. |
+| 20 | Scenic routes | U1 | 2 | ✅ | `buildFlight` draws 1–3 waypoints from the `scenic` stream. Each waypoint is offset up to 25% of the distance. A quadratic Bézier passes through each waypoint. The path has 150 points or fewer. The rig is re-run: 3 rigged seeds changed. |
 | 18 | Seeds and breadcrumbs (wild pigeon flights) | U2 | 2 | ⬜ | Priority 5 |
 | 19 | Eggs and hatch | U2 | 1.5 | ⬜ | Priority 6 |
 | | **Tier 1 total** | | **≈18** | | |

@@ -34,19 +34,19 @@
   "replyOvertakes": {
     "route": "edi->cam",
     "long": {
-      "seed": "rig-long-0",
+      "seed": "rig-long-48",
       "personality": "showoff",
       "chars": 268,
-      "flightMin": 777
+      "flightMin": 739
     },
     "short": {
-      "seed": "rig-short-0",
+      "seed": "rig-short-48",
       "personality": "loyal",
       "chars": 17,
-      "flightMin": 635
+      "flightMin": 623
     },
     "sentGapMin": 30,
-    "shortLandsBeforeLongMin": 113
+    "shortLandsBeforeLongMin": 86
   },
   "greggsMid": {
     "route": "bri->edi",
@@ -68,9 +68,9 @@
     "seed": "rig-lost-166",
     "personality": "chaotic",
     "chars": 51,
-    "lostAtMin": 240.8,
+    "lostAtMin": 241.3,
     "lostAtKm": 145.8,
-    "routeFraction": 0.69,
+    "routeFraction": 0.66,
     "label": "🦅 Lost to a hawk. Last seen over Stevenage"
   },
   "swap": null,
