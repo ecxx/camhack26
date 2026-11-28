@@ -28,7 +28,7 @@ This document tells the U2 developer (or the U2 agent) the state of the project 
 
 Spec: TECH §8.6. Branch: `u2/breadcrumbs-eggs`. Estimate: 3.5 h. These tasks give the player more pigeons. The U1 support, the tables, the RLS policies and the seed data are done. No migration is necessary.
 
-Do not change these files: `src/api/receipts.ts`, `src/pages/Conversation.tsx`, `src/map/*` and `src/tracker/*`. The browser test agent is fixing bugs in them on the branch `fix/browser-test-bugs`.
+The browser test fixes are on `main` (see [TEST-RESULTS.md](TEST-RESULTS.md)). Merge `main` into your branch before you change `src/api/receipts.ts`, `src/api/typing.ts` or `src/pages/Conversation.tsx`.
 
 ### 3.1 Code that exists
 | Item | Where |

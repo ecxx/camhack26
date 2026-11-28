@@ -299,6 +299,10 @@ describe('typing', () => {
     expect(trackFirstSeen(a, pings, 'me', homes, vis + 2, 900).get(1)).toBe(500);
     expect(trackFirstSeen(new Map(), pings, 'me', homes, vis - 1, 500).size).toBe(0);
   });
+  it('trackFirstSeen ignores a stale ping (page load long after arrival)', () => {
+    expect(trackFirstSeen(new Map(), pings, 'me', homes, vis + 22 * 3_600_000, 500).size).toBe(0);
+    expect(trackFirstSeen(new Map(), pings, 'me', homes, vis + 22 * 3_600_000, 500, 30 * 3_600_000).size).toBe(1);
+  });
 });
 
 describe('estimateEta', () => {

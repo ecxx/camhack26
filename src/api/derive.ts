@@ -240,7 +240,8 @@ export function typingVisibleAt(ping: { at: number }, senderHome: LngLat, viewer
 
 /**
  * Real ms at which each arrived ping was first seen. The hook keeps this map in a ref and replaces
- * it with the result on each tick. Pings that have not arrived have no entry.
+ * it with the result on each tick. Pings that have not arrived, or arrived more than `maxAgeVirtualMs`
+ * ago, have no entry. Set `maxAgeVirtualMs` to the virtual span of the 8 real s window at the clock speed.
  */
 export function trackFirstSeen(
   prev: ReadonlyMap<number, number>,
@@ -249,6 +250,7 @@ export function trackFirstSeen(
   homesByUser: Readonly<Record<string, LngLat>>,
   nowVirtualMs: number,
   nowRealMs: number,
+  maxAgeVirtualMs: number = TYPING_MIN_VIRTUAL_MS,
 ): Map<number, number> {
   const next = new Map(prev);
   const viewerHome = homesByUser[viewerId];
@@ -256,7 +258,9 @@ export function trackFirstSeen(
   for (const p of pings) {
     const home = homesByUser[p.userId];
     if (p.userId === viewerId || !home || next.has(p.id)) continue;
-    if (typingVisibleAt(p, home, viewerHome) <= nowVirtualMs) next.set(p.id, nowRealMs);
+    const visibleAt = typingVisibleAt(p, home, viewerHome);
+    // A ping that arrived long ago is stale: do not show it again on a page load.
+    if (visibleAt <= nowVirtualMs && nowVirtualMs - visibleAt < maxAgeVirtualMs) next.set(p.id, nowRealMs);
   }
   return next;
 }
