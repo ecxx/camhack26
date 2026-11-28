@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "eslint .",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx scripts/seed.ts",
+    "rig-seeds": "tsx scripts/rig-seeds.ts",
+    "record-fixtures": "tsx scripts/record-fixtures.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

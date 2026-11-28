@@ -237,7 +237,7 @@ Compute `bearing` for each path segment, because it changes along a great circle
 | Distracted by a Greggs | 6% | stall 20–90 min | lazy ×2 |
 | Toddler with bread | 4% | stall 10–30 min, -3% speed after | |
 | Wind turbine dodge | 3% | detour: stall worth +5 km of flight | |
-| Hawk / falconer | 2% | **lost** (10%), else scared detour: stall worth +20–60 km | gov_drone halves |
+| Hawk / falconer | 2% | **lost** (4%), else scared detour: stall worth +20–60 km | gov_drone halves |
 | Rival corporate pigeons | 3% | race: lose → delay, win → bonus | showoff ×3 |
 | Rain / storm | weather-driven | speed ×0.6 or grounded 1h | |
 | Power line rest | 4% | +10% speed after | needs battery_pack (stretch) |
@@ -249,7 +249,9 @@ Each event does one of three actions:
 
 More rules:
 - **Detours never change the path.** A detour is a stall with a duration of `extra_km / speed`. This keeps the distance along the path consistent.
-- **There is no global loss cap.** A cap makes a flight depend on other flights. Tune the hawk probability instead: 2% × ~8 buckets × 10% ≈ 1–2% of UK flights are lost.
+- **There is no global loss cap.** A cap makes a flight depend on other flights. Tune the hawk probability instead.
+  - Each bucket is 15 km. A hawk event has a probability of 2% in each bucket, and 4% of hawk events cause a loss (`HAWK_LOSS` in `timeline.ts`).
+  - The measured loss rate is approximately 1% for a 200 km flight and 2.6% for a 470 km flight (`events.test.ts`).
 - **Interceptors and return flights also roll events.** This gives the best drama.
 - **The system does not delete lost pigeons.** The client of the sender gives each lost pigeon a slow return flight (2× duration, label "limping home").
 

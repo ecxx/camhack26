@@ -1,33 +1,10 @@
 import { realNow } from '../clock';
 import type { LngLat, WeatherPoint } from '../engine';
+import { normalizeResponse, samplePoints, toWeatherPoints } from './openMeteoParse';
 
 const BASE = 'https://api.open-meteo.com/v1/forecast';
 
-interface OmLocation {
-  latitude: number;
-  longitude: number;
-  hourly: { time: number[]; wind_speed_10m: number[]; wind_direction_10m: number[]; precipitation: number[] };
-}
-
-/** One location returns an object, several return a list. Normalise to a list. */
-export function normalizeResponse(json: unknown): OmLocation[] {
-  return (Array.isArray(json) ? json : [json]) as OmLocation[];
-}
-
-/** Convert Open-Meteo responses (timeformat=unixtime) into engine WeatherPoints at the REQUESTED coordinates. */
-export function toWeatherPoints(json: unknown, coords: readonly LngLat[], rebaseTo?: number): WeatherPoint[] {
-  return normalizeResponse(json).map((loc, i) => {
-    const h = loc.hourly;
-    return {
-      lng: coords[i]?.[0] ?? loc.longitude,
-      lat: coords[i]?.[1] ?? loc.latitude,
-      startMs: rebaseTo ?? h.time[0] * 1000,
-      windKmh: h.wind_speed_10m,
-      windDirFrom: h.wind_direction_10m,
-      precipMm: h.precipitation,
-    };
-  });
-}
+export { normalizeResponse, samplePoints, toWeatherPoints };
 
 const cache = new Map<string, Promise<WeatherPoint[]>>();
 
@@ -40,10 +17,17 @@ export interface WeatherOptions {
 
 export const isOfflineMode = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('offline') === '1';
 
-const fixtures = import.meta.glob('../../fixtures/open-meteo/*.json', { import: 'default' }) as Record<
-  string,
-  () => Promise<unknown>
->;
+// import.meta.glob exists only under Vite. Scripts (tsx) import this module through contract.ts, so guard it.
+const fixtures: Record<string, () => Promise<unknown>> = (() => {
+  try {
+    return import.meta.glob('../../fixtures/open-meteo/*.json', { import: 'default' }) as Record<
+      string,
+      () => Promise<unknown>
+    >;
+  } catch {
+    return {};
+  }
+})();
 
 /** Recorded fixtures are re-based so hour 0 starts at real "now" (they never go stale). */
 export async function loadFixture(name: string, coords: readonly LngLat[]): Promise<WeatherPoint[]> {
@@ -83,9 +67,4 @@ export function fetchWeather(coords: readonly LngLat[], opts: WeatherOptions = {
     });
   cache.set(key, p);
   return p;
-}
-
-/** `n` evenly spaced sample coordinates along a path (inclusive of both ends). */
-export function samplePoints(path: readonly LngLat[], n = 5): LngLat[] {
-  return Array.from({ length: n }, (_, i) => path[Math.round((i * (path.length - 1)) / (n - 1))]);
 }

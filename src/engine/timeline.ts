@@ -48,7 +48,8 @@ const MIN = 60_000;
 
 // Per-bucket base probabilities (TECH.md section 7).
 const P = { greggs: 0.06, bread: 0.04, turbine: 0.03, hawk: 0.02, rival: 0.03 };
-const HAWK_LOSS = 0.1;
+// Fraction of hawk events that lose the pigeon (TECH 7). Measured loss rates are in events.test.ts.
+const HAWK_LOSS = 0.04;
 
 export function buildFlight(input: BuildInput): Flight {
   const seed = input.seed ?? input.id;

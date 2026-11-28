@@ -2,8 +2,21 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { FlightRec, MultiFlightMapProps } from '../api/contract';
-import { effectiveEnd, feedAt, indexPath, positionAt, slicePath, type Flight, type FlightKind } from '../engine';
-import { now, useNow } from '../clock';
+import towns from '../../fixtures/towns.json';
+import {
+  effectiveEnd,
+  feedWithOutcome,
+  flightEndInfo,
+  indexPath,
+  positionAt,
+  slicePath,
+  type Flight,
+  type FlightEnd,
+  type FlightEndInfo,
+  type FlightKind,
+  type Town,
+} from '../engine';
+import { getClock, now, useNow } from '../clock';
 import { MAP_STYLE } from './FlightMap';
 
 const KIND_COLOR: Record<FlightKind, string> = {
@@ -25,6 +38,27 @@ export function flightEnds(recs: readonly FlightRec[]): Map<string, number> {
   }
   return ends;
 }
+
+/** End time and kind of every flight (children are the flights that name it as parent). */
+export function flightEndInfos(recs: readonly FlightRec[]): Map<string, FlightEndInfo> {
+  const all = recs.map((r) => r.flight);
+  const byParent = new Map<string, Flight[]>();
+  for (const f of all) if (f.parentFlightId) byParent.set(f.parentFlightId, [...(byParent.get(f.parentFlightId) ?? []), f]);
+  return new Map(all.map((f) => [f.id, flightEndInfo(f, byParent.get(f.id) ?? [])]));
+}
+
+/** How long an ended flight stays on the map: max(5 virtual minutes, 8 real seconds), in virtual ms. */
+export function graceMs(mult: number): number {
+  return Math.max(5 * 60_000, 8_000 * Math.max(mult, 0));
+}
+
+const END_BADGE: Record<FlightEnd, string> = {
+  delivered: '\u{1F4EC}',
+  lost: '\u{1FAB6}',
+  intercepted: '\u{1F575}️',
+  caught: '\u{1F3AF}',
+};
+const END_LABEL: Record<FlightEnd, string> = { delivered: 'landed', lost: 'lost', intercepted: 'caught', caught: 'caught it' };
 
 const fmtDur = (ms: number) => {
   const m = Math.max(0, Math.round(ms / 60_000));
@@ -59,7 +93,7 @@ export function MultiFlightMap({
 }: MultiFlightMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const [mapError, setMapError] = useState<string | null>(null);
-  const ends = useMemo(() => flightEnds(flights), [flights]);
+  const ends = useMemo(() => flightEndInfos(flights), [flights]);
 
   const propsRef = useRef({ flights, pigeonsById, usersById, selectedFlightId, onSelectFlight, ends });
   propsRef.current = { flights, pigeonsById, usersById, selectedFlightId, onSelectFlight, ends };
@@ -141,6 +175,7 @@ export function MultiFlightMap({
     const tick = () => {
       const { flights: recs, selectedFlightId: sel, ends: endMap } = propsRef.current;
       const t = now();
+      const grace = graceMs(getClock().mult);
       const real = performance.now();
       const flown: GeoJSON.Feature[] = [];
       const remaining: GeoJSON.Feature[] = [];
@@ -151,10 +186,12 @@ export function MultiFlightMap({
 
       for (const r of recs) {
         const f = r.flight;
-        const end = endMap.get(f.id) ?? f.arrivesAt;
-        if (t < f.departsAt || t >= end) continue;
+        const info = endMap.get(f.id);
+        const end = info?.atMs ?? f.arrivesAt;
+        if (t < f.departsAt || t >= end + grace) continue;
         live.add(f.id);
-        const p = positionAt(f, t, end < f.arrivesAt ? end : null);
+        const over = t >= end;
+        const p = positionAt(f, over ? end : t, end < f.arrivesAt ? end : null);
         positions.set(f.id, p);
         let mk = markers.get(f.id);
         if (!mk) {
@@ -168,7 +205,9 @@ export function MultiFlightMap({
         mk.badge.style.boxShadow = isSel ? `0 0 0 3px ${color}66` : '';
         mk.bird.style.transform = p.bearing > 0 && p.bearing < 180 ? 'scaleX(-1)' : '';
         mk.el.style.zIndex = isSel ? '10' : '1';
-        const text = labelFor(r);
+        const badgeText = over && info ? END_BADGE[info.how] : '\u{1F54A}️';
+        if (mk.bird.textContent !== badgeText) mk.bird.textContent = badgeText;
+        const text = over && info ? `${labelFor(r)} (${END_LABEL[info.how]})` : labelFor(r);
         if (mk.label.textContent !== text) mk.label.textContent = text;
 
         if (doPaths) {
@@ -229,9 +268,10 @@ export function MultiFlightMap({
   const selected = flights.find((r) => r.flight.id === selectedFlightId);
   const feed = useMemo(() => {
     if (!selected) return [];
-    const end = ends.get(selected.flight.id) ?? selected.flight.arrivesAt;
-    return feedAt(selected.flight, Math.min(t, end)).reverse(); // only entries that already started
-  }, [selected, ends, t]);
+    const f = selected.flight;
+    const children = flights.map((r) => r.flight).filter((c) => c.parentFlightId === f.id);
+    return feedWithOutcome(f, t, children, towns as Town[]).reverse(); // only entries that already started
+  }, [selected, flights, t]);
 
   return (
     <div className="relative h-full w-full">
@@ -250,9 +290,9 @@ export function MultiFlightMap({
           </p>
           <ul className="mt-1 space-y-1">
             {feed.length === 0 && <li className="text-slate-500">Nothing yet.</li>}
-            {feed.map((e) => (
-              <li key={e.atMs}>
-                {fmtDur(e.atMs - selected.flight.departsAt)} in: {e.segment.label}
+            {feed.map((e, i) => (
+              <li key={`${e.atMs}-${i}`}>
+                {fmtDur(e.atMs - selected.flight.departsAt)} in: {e.label}
               </li>
             ))}
           </ul>

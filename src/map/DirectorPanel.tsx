@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { resetClock, setClockMult, useClock, useNow } from '../clock';
+import { clockWorld, resetClock, setClockMult, useClock, useNow } from '../clock';
 import { supabase } from '../api/supabase';
 
 const PRESETS = [1, 60, 600, 3600];
@@ -14,6 +14,8 @@ export function DirectorPanel() {
   // Default to a local preview: the server clock is the shared 'main' world (TECH 2.3: keep it at 1x until the pitch).
   const [useServer, setUseServer] = useState(false);
   const sb = useServer ? supabase : null;
+  const world = clockWorld();
+  const dangerous = !!sb && world === 'main';
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -32,8 +34,17 @@ export function DirectorPanel() {
     <section className="space-y-2 text-sm">
       <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Director clock</h2>
       <p>
-        Clock: <b>{sb ? 'shared server clock (main)' : 'local preview (this tab only)'}</b>
+        Clock: <b>{sb ? `shared server clock (${world})` : 'local preview (this tab only)'}</b>
       </p>
+      <p>
+        World: <b className="font-mono">{world}</b>
+        {world === 'main' && <span className="text-slate-500"> (default; use ?world=rehearsal for a throwaway clock)</span>}
+      </p>
+      {dangerous && (
+        <p className="rounded border-2 border-red-600 bg-red-50 p-2 font-semibold text-red-800">
+          Warning: you change the shared main clock. Every client will jump. Add ?world=rehearsal to the URL to practice.
+        </p>
+      )}
       {supabase && (
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={useServer} onChange={(e) => setUseServer(e.target.checked)} />

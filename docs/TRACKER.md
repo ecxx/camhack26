@@ -74,15 +74,15 @@ Each person works on a separate branch and merges to `main` with a pull request.
 |---|---|---|---|---|---|
 | 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | 🔄 | ⛔ Wait: save the profile and the home pin. ✅ Start now: the onboarding UI and the place search (Open-Meteo geocoding). |
 | 2 | Flight engine: distance, wind, headwind, timeline builder, seeded RNG, unit tests | U1 | 9 | ✅ | The scaffold did the engine core. `src/api/plan.ts` has `planFlight`, `planReturnFlight`, `planInterceptFlight`, `canIntercept` and `derivePigeonStatus`, with 18 tests. |
-| 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | 🔄 | Done: `MultiFlightMap`, `DirectorPanel` and the `/director` page with local demo flights. The panel uses a local clock by default. ⛔ Wait: live flights from `useMyFlights()`. |
+| 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | 🔄 | Done: `MultiFlightMap`, `DirectorPanel` and the `/director` page with local demo flights. The panel uses a local clock by default. Add `?world=<id>` to the URL to select a clock world. ⛔ Wait: live flights from `useMyFlights()`. |
 | 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | U2 | 8 | ⬜ | ⛔ Wait: the send flow and the live inbox data. ✅ Start now: the chat components with test data (bubbles, sent-at stamps, arrival order, reply placeholder). |
-| 5 | Event table, event feed, lost outcomes | U1 | 4 | ⬜ | |
+| 5 | Event table, event feed, lost outcomes | U1 | 4 | ✅ | `feedWithOutcome` adds the end entry (delivered, lost, intercepted). The map keeps an ended pigeon visible for a short time. `events.test.ts` measures the event rates. |
 | 6 | Pigeons: starter flock, status, hunger, personalities, pigeon picker | U2 | 3 | ⬜ | ⛔ Wait: read and create pigeons in the database. ✅ Start now: the pigeon picker and the status badges with test data. |
 | 7 | Return flights and read receipts (with the wait timeout) | U2 | 3 | ⬜ | ⛔ Wait: insert `flight_reads` rows and return flights. ✅ Start now: the receipt tick UI. U1 wrote the engine helper (`planReturnFlight`). For a lost or caught parent, the caller must set `fromKm`. |
 | 8 | Stale typing indicator | U2 | 2 | ⬜ | ⛔ Wait: send and receive the pings. ✅ Start now: the visibility function (`at + distance / 80 km/h`) and its tests. |
 | 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | 🔄 | Done: `planInterceptFlight`, `canIntercept`, and the race camera with local flights. `canIntercept` does not check swaps, so the caller must check `flight_swaps`. ⛔ Wait: save the interceptor and the system message. |
 | 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | ⬜ | |
-| 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | ⬜ | ⛔ Wait: insert the seed flights in the database. ✅ Start now: the seed search (`rig-seeds.ts`) and a real rainy fixture. |
+| 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | 🔄 | Done: `rig-seeds.ts`, real fixtures, and `seed.ts` (`--dry-run`, `--world`). The script has not run against the database yet. ⛔ Wait: eggs, lures and swaps (tasks 16, 18, 19). |
 | 12 | Polish: sprites for each flight kind, sounds, toasts | Both | 3 | ⬜ | |
 | 12a | RLS policies, migrations, RPCs, Realtime publication | U2 | 4 | 🔄 | The scaffold writes the first migrations. ⛔ Wait: the contract can show rules that are missing. |
 | 12b | Integration and bug fixes | Both | 6 | ⬜ | |
@@ -120,8 +120,8 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 
 | # | Task | Status | Notes |
 |---|---|---|---|
-| D1 | Record the Open-Meteo fixtures for the demo routes (with one rainy route) | ⬜ | |
-| D2 | Find the seeds for the interception at the Greggs and for the scroll swap | ⬜ | |
+| D1 | Record the Open-Meteo fixtures for the demo routes (with one rainy route) | ✅ | Run `npm run record-fixtures`. Record again the day before the demo. See `fixtures/open-meteo/README.md`. |
+| D2 | Find the seeds for the interception at the Greggs and for the scroll swap | 🔄 | Done: `npm run rig-seeds` finds the interception, the reply, the Greggs and the lost flight. ⛔ Wait: the swap seed needs task 16. |
 | D3 | Send the pre-sent messages on the night before the demo | ⬜ | Use the `main` clock world at 1×. |
 | D4 | Make a local `supabase start` stack with the seed data, as a backup | ⬜ | |
 | D5 | Record a 60-second screen capture, as a backup | ⬜ | |

@@ -1,14 +1,47 @@
 // Demo seed. Run with `npm run seed` (tsx). Uses the SERVICE ROLE key, so it
 // reads .env.seed.local and must never be imported by the app.
 //
+//   npm run seed -- --dry-run                    build and validate everything, write nothing
+//   npm run seed                                 seed the throwaway world "rehearsal"
+//   npm run seed -- --world demo2                seed another throwaway world
+//   npm run seed -- --world main --yes-main      seed the main world (the night before the demo)
+//   npm run seed -- --target-departs-in 5        the interception target departs 5 virtual min after now
+//
 //   .env.seed.local:
 //     SUPABASE_URL=https://xxxx.supabase.co
 //     SUPABASE_SERVICE_ROLE_KEY=...
 //     DEMO_PASSWORD=...            (shared password for the 4 demo accounts)
+//
+// What it makes (TECH.md section 10): 4 demo users, 17 pigeons, 4 conversations (two 1:1 chats,
+// a chat with New York, a 3-person group), their messages, and the delivery and return flights.
+// The flights are built with the engine and the recorded fixtures, relative to the virtual "now"
+// of the chosen clock world. The rigged seeds come from scripts/rigged-seeds.json (rig-seeds.ts).
+//
+// Re-running is safe. The script first deletes the previous seed data of the 4 demo accounts
+// (and only theirs), then inserts the same rows again. All ids come from (world, label).
+// Not built yet, so not seeded: eggs, lures, wild pigeons, scroll swaps.
 import { readFileSync } from 'node:fs';
-import { createClient } from '@supabase/supabase-js';
-// The engine is pure TS, so scripts can reuse it directly:
-// import { buildFlight, solveCatch } from '../src/engine';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { DEMO_USERS } from './lib/demo';
+import { MIN } from './lib/flights';
+import { buildScenario, detId, round, type Scenario } from './lib/scenario';
+import { loadRigged } from './lib/script';
+
+// ---------------------------------------------------------------- CLI
+const args = process.argv.slice(2);
+const flag = (name: string) => args.includes(name);
+const opt = (name: string, def: string) => {
+  const i = args.indexOf(name);
+  return i >= 0 && args[i + 1] ? args[i + 1] : def;
+};
+const DRY = flag('--dry-run');
+const WORLD = opt('--world', 'rehearsal');
+const TARGET_IN_MIN = Number(opt('--target-departs-in', '0'));
+
+if (WORLD === 'main' && !flag('--yes-main')) {
+  console.error('Refusing to seed the "main" world. Rehearse in a throwaway world, or pass --yes-main.');
+  process.exit(1);
+}
 
 function loadEnv(file: string) {
   try {
@@ -20,34 +53,63 @@ function loadEnv(file: string) {
     /* no file: rely on the real environment */
   }
 }
-loadEnv('.env.seed.local');
 
-const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!url || !key) {
-  console.error('Missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY (put them in .env.seed.local).');
-  process.exit(1);
+// ---------------------------------------------------------------- summary
+const rel = (ms: number, now: number) => {
+  const d = Math.round((ms - now) / MIN);
+  const sign = d < 0 ? '-' : '+';
+  const a = Math.abs(d);
+  return `${sign}${Math.floor(a / 60)}h${String(a % 60).padStart(2, '0')}m`;
+};
+
+function printSummary(sc: Scenario) {
+  const n = sc.now;
+  console.log(`\nworld "${sc.world}", virtual now ${n} (${new Date(n).toISOString()})${DRY ? ' [DRY RUN: nothing is written]' : ''}\n`);
+  const rows = sc.flights.map((f) => {
+    const events = [...new Set(f.flight.timeline.filter((s) => s.event).map((s) => s.event))].join(',');
+    return {
+      flight: f.label,
+      kind: f.flight.kind,
+      departs: rel(f.flight.departsAt, n),
+      arrives: rel(f.flight.arrivesAt, n),
+      outcome: f.flight.outcome,
+      km: Math.round(f.flight.distanceKm),
+      dmg: +f.flight.damage.toFixed(2),
+      events,
+    };
+  });
+  console.table(rows);
+  const byKind = (k: string) => sc.flights.filter((f) => f.flight.kind === k).length;
+  console.table([
+    {
+      users: DEMO_USERS.length,
+      pigeons: sc.pigeons.length,
+      conversations: sc.conversations.length,
+      members: sc.members.length,
+      messages: sc.messages.length,
+      deliveries: byKind('delivery'),
+      returns: byKind('return'),
+      intercepts: byKind('intercept'),
+      reads: sc.reads.length,
+    },
+  ]);
+  for (const f of sc.facts) console.log('  -', f);
+  console.log('\nNot seeded (not built yet):', sc.skipped.join('; '));
 }
-const sb = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 
-// No default: the repo is on GitHub, so a committed password would open the demo accounts to anyone.
-const DEMO_PASSWORD = process.env.DEMO_PASSWORD;
-if (!DEMO_PASSWORD || DEMO_PASSWORD.length < 8) {
-  console.error('Set DEMO_PASSWORD (8+ chars) in .env.seed.local.');
-  process.exit(1);
+// ---------------------------------------------------------------- database
+const chunk = <T>(xs: T[], n: number): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
+
+async function must<T>(label: string, p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<NonNullable<T>> {
+  const { data, error } = await p;
+  if (error) throw new Error(`${label}: ${error.message}`);
+  return (data ?? []) as NonNullable<T>;
 }
 
-const DEMO_USERS = [
-  { username: 'cam', email: 'cam@pigeonpost.test', lat: 52.2053, lng: 0.1218, label: 'Cambridge', tz: 'Europe/London' },
-  { username: 'edi', email: 'edi@pigeonpost.test', lat: 55.9533, lng: -3.1883, label: 'Edinburgh', tz: 'Europe/London' },
-  { username: 'bri', email: 'bri@pigeonpost.test', lat: 51.4545, lng: -2.5879, label: 'Bristol', tz: 'Europe/London' },
-  { username: 'nyc', email: 'nyc@pigeonpost.test', lat: 40.7128, lng: -74.006, label: 'New York', tz: 'America/New_York' },
-];
-
-async function ensureUser(u: (typeof DEMO_USERS)[number]): Promise<string> {
+async function ensureUser(sb: SupabaseClient, password: string, u: (typeof DEMO_USERS)[number]): Promise<string> {
   const { data, error } = await sb.auth.admin.createUser({
     email: u.email,
-    password: DEMO_PASSWORD,
+    password,
     email_confirm: true,
     user_metadata: { username: u.username },
   });
@@ -71,34 +133,141 @@ async function ensureUser(u: (typeof DEMO_USERS)[number]): Promise<string> {
   return id!;
 }
 
-async function main() {
-  // Virtual "now" comes from the clock row (never Date.now()) so flights are laid out relative to it.
-  const { data: clock, error: cErr } = await sb.rpc('now_virtual');
-  if (cErr) throw cErr;
-  console.log('virtual now:', clock);
+/** Virtual now of a world. A missing throwaway world is created at real time, 1x (same as reset_clock). */
+async function worldNow(sb: SupabaseClient, world: string): Promise<number> {
+  const rows = await must('read clock', sb.from('clock').select('world_id').eq('world_id', world));
+  if (!rows.length) {
+    if (world === 'main') throw new Error('The main clock row is missing. Run the migrations.');
+    const sn = Number(await must('server_now', sb.rpc('server_now')));
+    await must('create clock world', sb.from('clock').insert({ world_id: world, anchor_real: sn, anchor_virtual: sn, mult: 1 }).select());
+    console.log(`created clock world "${world}" at real time, 1x`);
+  }
+  return Number(await must('now_virtual', sb.rpc('now_virtual', { p_world: world })));
+}
 
-  const ids: Record<string, string> = {};
-  for (const u of DEMO_USERS) {
-    ids[u.username] = await ensureUser(u);
-    console.log(`user ${u.username} -> ${ids[u.username]}`);
+/**
+ * Reset: delete the previous seed data of the DEMO accounts only. The app never deletes rows (INTERFACE rule 5),
+ * because Realtime does not filter DELETE events by RLS. A seed reset is different: it is an explicit
+ * admin action, limited to the 4 demo accounts, and logged. Open browser tabs must be reloaded afterwards.
+ * Not handled yet: eggs and lures (not built). If such rows exist, an FK error stops the reset before any insert.
+ */
+async function resetDemoData(sb: SupabaseClient, userIds: string[]) {
+  const demo = new Set(userIds);
+  const inDemo = (v: string | null) => v == null || demo.has(v);
+  const log = (what: string, n: number) => console.log(`  reset: deleted ${n} ${what}`);
+
+  // Flights that the demo accounts made between themselves. Children first (unique parent FK).
+  const flights = await must(
+    'select flights',
+    sb.from('flights').select('id, kind, from_user, to_user, created_by').in('created_by', userIds),
+  );
+  const mine = flights.filter((f) => inDemo(f.from_user) && inDemo(f.to_user));
+
+  // Preflight: stop BEFORE any delete if a row that the reset keeps still points at a row that it deletes.
+  // flights.pigeon_id, eggs and lures have no ON DELETE rule, so a late FK error would leave a half-reset database.
+  const mineIds = new Set(mine.map((f) => f.id));
+  const demoPigeons = (await must('select pigeons', sb.from('pigeons').select('id').in('owner_id', userIds))).map((p) => p.id);
+  const pigeonUse = demoPigeons.length
+    ? await must('select pigeon flights', sb.from('flights').select('id, pigeon_id').in('pigeon_id', demoPigeons))
+    : [];
+  const blocking = pigeonUse.filter((f) => !mineIds.has(f.id));
+  const eggs = await must('select eggs', sb.from('eggs').select('id').in('owner_id', userIds));
+  const lures = await must('select lures', sb.from('lures').select('id').in('user_id', userIds));
+  if (blocking.length || eggs.length || lures.length) {
+    throw new Error(
+      `Reset stopped before any delete: ${blocking.length} flights outside the demo set use demo pigeons ` +
+        `(${blocking.slice(0, 5).map((f) => f.id).join(', ')}), ${eggs.length} eggs, ${lures.length} lures. ` +
+        'Remove these rows by hand, then run the seed again.',
+    );
   }
 
-  // TODO: starter pigeons (3-4 each, varied personalities)
-  // TODO: conversations: 1:1 cam<->edi, 3-person group cam/edi/bri
-  // TODO: flights laid out relative to virtual now (see TECH.md section 10):
-  //   - long message overtaken by a short reply
-  //   - rainy-fixture group copy that arrives smudged
-  //   - crossing flights with a seed known to swap (scripts/rig-seeds.ts)
-  //   - jet-lagged pigeon returning from New York
-  //   - freshly launched target for the on-stage interception (rigged to be caught at the Greggs)
-  //   - return flight carrying "Seen" landing at the scripted moment
-  //   - one lost pigeon, one wild pigeon incoming, one egg about to hatch
-  // TODO: re-lay the pre-sent flights relative to virtual now after any clock reset
+  for (const kind of ['return', 'intercept', 'delivery'] as const) {
+    const ids = mine.filter((f) => f.kind === kind).map((f) => f.id);
+    for (const c of chunk(ids, 100)) await must(`delete ${kind} flights`, sb.from('flights').delete().in('id', c).select('id'));
+    log(`${kind} flights`, ids.length);
+  }
+  const pg = await must('delete pigeons', sb.from('pigeons').delete().in('owner_id', userIds).select('id'));
+  log('pigeons', pg.length);
+  const wild = mine.filter((f) => f.kind === 'wild').map((f) => f.id);
+  if (wild.length) await must('delete wild flights', sb.from('flights').delete().in('id', wild).select('id'));
+  log('wild flights', wild.length);
+  log('seed_spend rows', (await must('delete seed_spend', sb.from('seed_spend').delete().in('user_id', userIds).select('id'))).length);
+  log('typing_pings rows', (await must('delete typing_pings', sb.from('typing_pings').delete().in('user_id', userIds).select('id'))).length);
+
+  // Conversations (members, messages and flight_reads go with them by cascade). Only if ALL members are demo accounts.
+  const convs = await must('select conversations', sb.from('conversations').select('id').in('created_by', userIds));
+  const members = convs.length
+    ? await must('select members', sb.from('conversation_members').select('conversation_id, user_id').in('conversation_id', convs.map((c) => c.id)))
+    : [];
+  const safe = convs.filter((c) => members.filter((m) => m.conversation_id === c.id).every((m) => demo.has(m.user_id))).map((c) => c.id);
+  if (safe.length < convs.length) console.warn(`  reset: kept ${convs.length - safe.length} conversations that have a non-demo member`);
+  for (const c of chunk(safe, 50)) await must('delete conversations', sb.from('conversations').delete().in('id', c).select('id'));
+  log('conversations (with their messages)', safe.length);
+}
+
+async function insertAll(sb: SupabaseClient, sc: Scenario) {
+  const ins = async (table: string, rows: object[], size = 200) => {
+    for (const c of chunk(rows, size)) await must(`insert ${table}`, sb.from(table).insert(c).select());
+    console.log(`  inserted ${rows.length} ${table}`);
+  };
+  await ins('pigeons', sc.pigeons);
+  await ins('conversations', sc.conversations);
+  await ins('conversation_members', sc.members);
+  await ins('messages', sc.messages);
+  // Parents before children (deliveries, then returns): the parent FK is checked per statement.
+  const order = { delivery: 0, intercept: 1, return: 2, wild: 3 } as const;
+  const flights = [...sc.flights].sort((a, b) => order[a.flight.kind] - order[b.flight.kind]);
+  await ins('flights', flights.map((f) => f.row), 8);
+  await ins('flight_reads', sc.reads);
+}
+
+// ---------------------------------------------------------------- main
+async function main() {
+  const rigged = loadRigged();
+
+  if (DRY) {
+    // No env, no database. Real time stands in for the world clock. User ids are placeholders.
+    const now = round(Date.now());
+    const userIds = Object.fromEntries(DEMO_USERS.map((u) => [u.username, detId(`dry:user:${u.username}`)]));
+    const sc = buildScenario({ world: WORLD, now, userIds, rigged, targetDepartsInMin: TARGET_IN_MIN });
+    printSummary(sc);
+    console.log('\nAll rows validated with flightToInsert. Nothing was written.');
+    return;
+  }
+
+  loadEnv('.env.seed.local');
+  const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    console.error('Missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY (put them in .env.seed.local).');
+    process.exit(1);
+  }
+  // No default: the repo is on GitHub, so a committed password would open the demo accounts to anyone.
+  const password = process.env.DEMO_PASSWORD;
+  if (!password || password.length < 8) {
+    console.error('Set DEMO_PASSWORD (8+ chars) in .env.seed.local.');
+    process.exit(1);
+  }
+  const sb = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
+
+  const userIds: Record<string, string> = {};
+  for (const u of DEMO_USERS) {
+    userIds[u.username] = await ensureUser(sb, password, u);
+    console.log(`user ${u.username} -> ${userIds[u.username]}`);
+  }
+
+  const now = round(await worldNow(sb, WORLD));
+  const sc = buildScenario({ world: WORLD, now, userIds, rigged, targetDepartsInMin: TARGET_IN_MIN });
+  printSummary(sc);
+
+  console.log(`\nResetting the seed data of the demo accounts, then inserting (world "${WORLD}")...`);
+  await resetDemoData(sb, Object.values(userIds));
+  await insertAll(sb, sc);
+
   // The 'cam' demo account drives the clock (set_clock / reset_clock check this table).
-  const { error: dErr } = await sb.from('directors').upsert({ user_id: ids.cam });
-  if (dErr) throw dErr;
-  console.log(`director -> cam (${ids.cam})`);
-  console.log('Seed skeleton done. Demo users share the password in DEMO_PASSWORD.');
+  await must('directors', sb.from('directors').upsert({ user_id: userIds.cam }).select());
+  console.log(`director -> cam (${userIds.cam})`);
+  console.log(`Done. Demo users share the password in DEMO_PASSWORD. Virtual now was ${now}.`);
 }
 
 main().catch((e) => {

@@ -81,5 +81,9 @@ describe('geo', () => {
     expect(placeLabel(towns, [-0.2, 52.6])).toBe('over Peterborough');
     expect(placeLabel(towns, [-30, 50])).toBe('over the Atlantic');
     expect(nearestTown(towns, [-30, 50])).toBeNull();
+    expect(placeLabel(towns, [3, 53])).toBe('over the North Sea');
+    expect(placeLabel(towns, [-1, 57.5])).toBe('over the North Sea');
+    expect(placeLabel(towns, [-8, 52])).toBe('over the Atlantic');
+    expect(placeLabel([], [-30, 50])).toBe('in the middle of nowhere');
   });
 });

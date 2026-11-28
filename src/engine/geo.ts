@@ -153,9 +153,16 @@ export function nearestTown(towns: readonly Town[], p: LngLat, maxKm = 80): { to
   return best && bestKm <= maxKm ? { town: best, km: bestKm } : null;
 }
 
+/** Open water near the UK, by a rough box: east of the mainland is the North Sea, the rest the Atlantic. */
+export function seaName(p: LngLat): 'the North Sea' | 'the Atlantic' {
+  const [lng, lat] = p;
+  if (lng >= 0.5 || (lat >= 55 && lng >= -2)) return 'the North Sea';
+  return 'the Atlantic';
+}
+
 export function placeLabel(towns: readonly Town[], p: LngLat, maxKm = 80): string {
   const near = nearestTown(towns, p, maxKm);
   if (near) return `over ${near.town.name}`;
-  // Only claim "the Atlantic" if we know towns exist elsewhere; otherwise stay vague.
-  return towns.length ? 'over the Atlantic' : 'in the middle of nowhere';
+  // Only claim a sea if we know towns exist; otherwise stay vague.
+  return towns.length ? `over ${seaName(p)}` : 'in the middle of nowhere';
 }

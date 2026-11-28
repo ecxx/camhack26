@@ -43,7 +43,9 @@ You do these steps one time. Use your own Supabase project.
 | `npm test` | Run the Vitest tests. |
 | `npm run lint` | Run ESLint. |
 | `npm run typecheck` | Run the TypeScript check. |
-| `npm run seed` | Create the demo users and data. |
+| `npm run seed` | Create the demo users and data. Use `-- --dry-run` to write nothing. Use `-- --world <id>` to pick the clock world. |
+| `npm run rig-seeds` | Find the rigged seeds for the demo. Write `scripts/rigged-seeds.json`. |
+| `npm run record-fixtures` | Record the Open-Meteo fixtures again. |
 
 ## Rules
 
