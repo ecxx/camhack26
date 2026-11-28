@@ -1,0 +1,846 @@
+// PigeonPost interface contract between U1 (flights) and U2 (app).
+// Spec: docs/INTERFACE.md. Source of truth for the schema: supabase/migrations/*.sql.
+//
+// Rules for this file:
+// - Row types match the migrations exactly (snake_case). Engine types are re-used, never copied.
+// - flightFromRow / flightToInsert and the small helpers are implemented here. Both sides use them.
+// - Every other body throws 'not implemented: <name> (owner Ux)'. The owner replaces the body.
+//   The owner can move the code to an own file and re-export it here. The signature must not change
+//   without a change of docs/INTERFACE.md.
+// - Time: only src/clock now() / realNow(). Never Date.now() here (lint-enforced).
+
+import type {
+  Flight,
+  FlightKind,
+  FlightOutcome,
+  LngLat,
+  Personality,
+  PigeonSpec,
+  Segment,
+} from '../engine';
+import type { ClockRow } from '../clock';
+
+export type { ClockRow };
+
+// ---------------------------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------------------------
+
+export type ContractErrorCode =
+  | 'offline' // no Supabase client (missing env vars)
+  | 'not_signed_in'
+  | 'forbidden' // RLS or a director check refused the call (Postgres 42501, or an empty RLS result)
+  | 'invalid' // the input breaks a rule that the client can check
+  | 'conflict' // unique violation that the function could not resolve
+  | 'username_taken'
+  | 'not_enough_pigeons'
+  | 'network'; // any other Supabase or fetch error; the original error is in `cause`
+
+export class ContractError extends Error {
+  readonly code: ContractErrorCode;
+  constructor(code: ContractErrorCode, message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'ContractError';
+    this.code = code;
+  }
+}
+
+function notImplemented(name: string, owner: 'U1' | 'U2'): never {
+  throw new Error(`not implemented: ${name} (owner ${owner})`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Row types (one per table in 0001_schema.sql). snake_case, exactly as PostgREST returns them.
+// bigint columns arrive as JSON numbers (virtual ms are far below 2^53). real columns are float4.
+// ---------------------------------------------------------------------------------------------
+
+export interface UserRow {
+  id: string;
+  username: string;
+  home_lat: number;
+  home_lng: number;
+  home_label: string;
+  /** IANA name, for example 'Europe/London'. */
+  tz: string;
+  created_at: string;
+}
+
+export type PigeonSource = 'starter' | 'wild' | 'egg' | 'stray';
+
+export interface PigeonRow {
+  id: string;
+  owner_id: string;
+  name: string;
+  personality: Personality;
+  base_speed_kmh: number;
+  /** Virtual ms. */
+  fed_at: number;
+  source: PigeonSource;
+  parent_id: string | null;
+  skin: string | null;
+  egg_id: string | null;
+  lure_id: string | null;
+  created_at: string;
+}
+
+export interface ConversationRow {
+  id: string;
+  title: string | null;
+  is_group: boolean;
+  created_by: string;
+  created_at: string;
+}
+
+export interface ConversationMemberRow {
+  conversation_id: string;
+  user_id: string;
+}
+
+export interface MessageRow {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  body: string;
+  reply_to: string | null;
+  /** Virtual ms. */
+  sent_at: number;
+  sender_tz: string;
+  is_system: boolean;
+}
+
+/** One row of public.flights. */
+export interface FlightRow {
+  id: string;
+  kind: FlightKind;
+  conversation_id: string | null;
+  message_id: string | null;
+  parent_flight_id: string | null;
+  pigeon_id: string | null;
+  from_user: string | null;
+  to_user: string | null;
+  created_by: string;
+  origin_lat: number;
+  origin_lng: number;
+  dest_lat: number;
+  dest_lng: number;
+  /** jsonb: [[lng, lat], ...], at most about 150 points. */
+  path: LngLat[];
+  /** jsonb: engine Segment[] (camelCase keys inside the JSON). */
+  timeline: Segment[];
+  /** Virtual ms. */
+  departs_at: number;
+  /** Virtual ms. */
+  arrives_at: number;
+  outcome: FlightOutcome;
+  payload_mult: number;
+  rain_mm: number;
+  damage: number;
+  seed: string;
+  distance_km: number;
+  /** Intercept flights only. null = the target escaped. */
+  caught_at: number | null;
+  catch_km: number | null;
+  created_at: string;
+}
+
+/**
+ * The part of a flight row that the public tracker (get_tracker) also returns.
+ * get_tracker removes message_id, created_by and conversation_id. It keeps created_at.
+ */
+export type FlightCoreRow = Omit<FlightRow, 'message_id' | 'created_by' | 'conversation_id' | 'created_at'> &
+  Partial<Pick<FlightRow, 'created_at'>>;
+
+/** Insert shape for public.flights. created_by and created_at have DB defaults. */
+export type FlightInsert = Omit<FlightRow, 'created_by' | 'created_at'> & { created_by?: string };
+
+export interface FlightReadRow {
+  flight_id: string;
+  reader_id: string;
+  /** Virtual ms. */
+  read_at: number;
+}
+
+export interface FlightSwapRow {
+  flight_a: string;
+  flight_b: string;
+  /** Virtual ms. */
+  at: number;
+  near_label: string;
+}
+
+export interface TypingPingRow {
+  id: number;
+  conversation_id: string;
+  user_id: string;
+  /** Virtual ms. */
+  at: number;
+}
+
+export type SeedSpendKind = 'feed' | 'breadcrumbs' | 'upgrade';
+
+export interface SeedSpendRow {
+  id: number;
+  user_id: string;
+  kind: SeedSpendKind;
+  amount: number;
+  /** Virtual ms. */
+  at: number;
+  created_at: string;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Flight mapping: DB row <-> engine Flight
+// ---------------------------------------------------------------------------------------------
+
+/** Columns of a flight that the engine Flight type does not hold. */
+export interface FlightMeta {
+  conversationId: string | null;
+  messageId: string | null;
+  fromUser: string | null;
+  toUser: string | null;
+  createdBy: string;
+  /** origin_lat / origin_lng as [lng, lat]. */
+  origin: LngLat;
+  /** dest_lat / dest_lng as [lng, lat]. */
+  dest: LngLat;
+}
+
+/** A flight with its meta columns. This is the unit that the data hooks return. */
+export interface FlightRec {
+  flight: Flight;
+  meta: FlightMeta;
+}
+
+/** Extra input of flightToInsert: the columns that the engine Flight type does not hold. */
+export interface FlightInsertExtra {
+  conversationId?: string | null;
+  messageId?: string | null;
+  fromUser?: string | null;
+  toUser?: string | null;
+  /** Omit in the browser (the DB uses auth.uid()). Required for the seed script (service role). */
+  createdBy?: string;
+  /** Default: first point of flight.path. */
+  origin?: LngLat;
+  /** Default: last point of flight.path. */
+  dest?: LngLat;
+}
+
+/** Virtual ms in bigint columns must be integers. now() is fractional at mult != 1. */
+export const toVirtualMs = (ms: number): number => Math.round(ms);
+
+/** Row -> engine Flight. Optional engine fields are omitted when the column is null. */
+export function flightFromRow(row: FlightCoreRow): Flight {
+  const f: Flight = {
+    id: row.id,
+    kind: row.kind,
+    pigeonId: row.pigeon_id,
+    seed: row.seed,
+    path: row.path,
+    timeline: row.timeline,
+    departsAt: Number(row.departs_at),
+    arrivesAt: Number(row.arrives_at),
+    outcome: row.outcome,
+    distanceKm: row.distance_km,
+    payloadMult: row.payload_mult,
+    rainMm: row.rain_mm,
+    damage: row.damage,
+  };
+  if (row.caught_at != null) f.caughtAt = Number(row.caught_at);
+  if (row.catch_km != null) f.catchKm = row.catch_km;
+  if (row.parent_flight_id != null) f.parentFlightId = row.parent_flight_id;
+  return f;
+}
+
+/** Row -> the columns that the engine Flight does not hold. Needs a full row (not a tracker row). */
+export function flightMetaFromRow(row: FlightRow): FlightMeta {
+  return {
+    conversationId: row.conversation_id,
+    messageId: row.message_id,
+    fromUser: row.from_user,
+    toUser: row.to_user,
+    createdBy: row.created_by,
+    origin: [row.origin_lng, row.origin_lat],
+    dest: [row.dest_lng, row.dest_lat],
+  };
+}
+
+export function flightRecFromRow(row: FlightRow): FlightRec {
+  return { flight: flightFromRow(row), meta: flightMetaFromRow(row) };
+}
+
+/** Meta -> extra, so a row that was read can be inserted again (tests, seed script). */
+export function insertExtraFromMeta(meta: FlightMeta): FlightInsertExtra {
+  return { ...meta };
+}
+
+/**
+ * Engine Flight (+ extra) -> insert row. Checks the rules of the DB check constraints first.
+ * Rounds the bigint columns. Does not set created_by unless extra.createdBy is given.
+ */
+export function flightToInsert(flight: Flight, extra: FlightInsertExtra = {}): FlightInsert {
+  const origin = extra.origin ?? flight.path[0];
+  const dest = extra.dest ?? flight.path[flight.path.length - 1];
+  if (!origin || !dest) throw new ContractError('invalid', 'flight.path is empty');
+  if ((flight.kind === 'wild') !== (flight.pigeonId == null)) {
+    throw new ContractError('invalid', 'pigeonId must be null for wild flights and set for all other kinds');
+  }
+  if (flight.kind !== 'intercept' && (flight.caughtAt != null || flight.catchKm != null)) {
+    throw new ContractError('invalid', 'caughtAt and catchKm are for intercept flights only');
+  }
+  const departsAt = toVirtualMs(flight.departsAt);
+  const arrivesAt = toVirtualMs(flight.arrivesAt);
+  if (arrivesAt < departsAt) throw new ContractError('invalid', 'arrivesAt is before departsAt');
+
+  const row: FlightInsert = {
+    id: flight.id,
+    kind: flight.kind,
+    conversation_id: extra.conversationId ?? null,
+    message_id: extra.messageId ?? null,
+    parent_flight_id: flight.parentFlightId ?? null,
+    pigeon_id: flight.pigeonId,
+    from_user: extra.fromUser ?? null,
+    to_user: extra.toUser ?? null,
+    origin_lat: origin[1],
+    origin_lng: origin[0],
+    dest_lat: dest[1],
+    dest_lng: dest[0],
+    path: flight.path,
+    timeline: flight.timeline,
+    departs_at: departsAt,
+    arrives_at: arrivesAt,
+    outcome: flight.outcome,
+    payload_mult: flight.payloadMult,
+    rain_mm: flight.rainMm,
+    damage: flight.damage,
+    seed: flight.seed,
+    distance_km: flight.distanceKm,
+    caught_at: flight.caughtAt == null ? null : toVirtualMs(flight.caughtAt),
+    catch_km: flight.catchKm ?? null,
+  };
+  if (extra.createdBy) row.created_by = extra.createdBy;
+  return row;
+}
+
+/** Row -> engine PigeonSpec (input of buildFlight). */
+export function pigeonSpecFromRow(row: PigeonRow): PigeonSpec {
+  return {
+    id: row.id,
+    personality: row.personality,
+    baseSpeedKmh: row.base_speed_kmh,
+    fedAt: Number(row.fed_at),
+  };
+}
+
+/** New uuid for a flight, message or pigeon id that the client creates. */
+export const newId = (): string => crypto.randomUUID();
+
+// ---------------------------------------------------------------------------------------------
+// Shared constants
+// ---------------------------------------------------------------------------------------------
+
+/** A group has at most 4 members including the creator (TECH 8.4). */
+export const MAX_GROUP_MEMBERS = 4;
+/** Seed cost of one feed (TECH.md §8.6). */
+export const FEED_COST_SEEDS = 2;
+/** Seed cost of one breadcrumb lure (TECH.md §8.6). */
+export const BREADCRUMB_COST_SEEDS = 10;
+/** The recipient has this long (virtual ms) to read a message before the pigeon flies home (TECH 8.1). */
+export const RETURN_WAIT_MS = 2 * 3_600_000;
+/** An unsend is not possible in the last 60 virtual seconds before arrival (TECH 8.3). */
+export const UNSEND_CUTOFF_MS = 60_000;
+/** A typing ping is sent at most once in this many REAL ms (TECH 8.2). */
+export const TYPING_PING_THROTTLE_MS = 20_000;
+/** Typing pings travel at this speed (TECH 8.2). */
+export const TYPING_PING_SPEED_KMH = 80;
+
+// ---------------------------------------------------------------------------------------------
+// Hook result shape (no React import: a hook is a plain function that returns this object)
+// ---------------------------------------------------------------------------------------------
+
+export interface Live<T> {
+  data: T;
+  /** true until the first fetch ends. */
+  loading: boolean;
+  error: ContractError | null;
+  /** Fetch again now. Hooks also fetch again on every Realtime (re)subscribe. */
+  refetch: () => Promise<void>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Auth and profiles (owner U2) - TECH 9, 3
+// ---------------------------------------------------------------------------------------------
+
+export interface SessionState {
+  /** auth.uid(), or null when signed out. */
+  userId: string | null;
+  /** The users row. null when signed out or when onboarding is not done. */
+  profile: UserRow | null;
+  loading: boolean;
+  error: ContractError | null;
+}
+
+export interface OnboardingInput {
+  /** 2 to 24 characters, unique. */
+  username: string;
+  homeLat: number;
+  homeLng: number;
+  homeLabel: string;
+  /** IANA name. Default in the UI: Intl.DateTimeFormat().resolvedOptions().timeZone. */
+  tz: string;
+}
+
+export interface GeoPlace {
+  label: string;
+  lat: number;
+  lng: number;
+}
+
+/** Current session and profile. Re-renders on sign-in and sign-out. */
+export function useSession(): SessionState {
+  return notImplemented('useSession', 'U2');
+}
+
+/** Demo accounts (seed script) only. Resolves with the profile. */
+export function signInWithPassword(_email: string, _password: string): Promise<UserRow> {
+  return notImplemented('signInWithPassword', 'U2');
+}
+
+/**
+ * Anonymous sign-up. Steps: signInAnonymously, insert users row, createStarterFlock.
+ * Throws ContractError 'username_taken' on a unique violation of users.username.
+ */
+export function signUpAnonymous(_input: OnboardingInput): Promise<{ profile: UserRow; pigeons: PigeonRow[] }> {
+  return notImplemented('signUpAnonymous', 'U2');
+}
+
+export function signOut(): Promise<void> {
+  return notImplemented('signOut', 'U2');
+}
+
+/** Geocode a place name for the home pin. Up to 5 results. Never throws on an empty result. */
+export function geocodePlace(_query: string): Promise<GeoPlace[]> {
+  return notImplemented('geocodePlace', 'U2');
+}
+
+/** Users by id. Unknown ids are absent from the result. */
+export function getUsers(_ids: readonly string[]): Promise<UserRow[]> {
+  return notImplemented('getUsers', 'U2');
+}
+
+export function useUsers(_ids: readonly string[]): Live<UserRow[]> {
+  return notImplemented('useUsers', 'U2');
+}
+
+/** Find users whose username starts with the prefix (to start a chat). Up to 10 results. */
+export function searchUsers(_usernamePrefix: string): Promise<UserRow[]> {
+  return notImplemented('searchUsers', 'U2');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pigeons (owner U2; derivePigeonStatus is owner U1) - TECH 2.4, 3, 8.6
+// ---------------------------------------------------------------------------------------------
+
+export type PigeonStatus = 'home' | 'outbound' | 'waiting' | 'returning' | 'incoming';
+
+export interface PigeonWithStatus {
+  pigeon: PigeonRow;
+  status: PigeonStatus;
+  /** The flight that decides the status. null when status is 'home'. */
+  flightId: string | null;
+}
+
+/** Pigeons of an owner (default: me). Includes a pigeon of another owner only when ownerId is set. */
+export function usePigeons(_ownerId?: string): Live<PigeonRow[]> {
+  return notImplemented('usePigeons', 'U2');
+}
+
+/**
+ * Insert the 2 starter pigeons of the signed-in user. Does nothing when the user has pigeons.
+ * RLS allows at most 4 pigeons per owner. Returns the pigeons of the user.
+ */
+export function createStarterFlock(): Promise<PigeonRow[]> {
+  return notImplemented('createStarterFlock', 'U2');
+}
+
+/** My pigeons with derived status. Uses usePigeons, useMyFlights and useNow. Re-renders when a flight ends. */
+export function usePigeonStatuses(): Live<PigeonWithStatus[]> {
+  return notImplemented('usePigeonStatuses', 'U2');
+}
+
+/**
+ * Pure. Status of one pigeon at nowMs from ALL flights that use this pigeon (any state).
+ * Rules: TECH 2.4. A pigeon that delivered, or was lost, and has no return flight is 'waiting'.
+ */
+export function derivePigeonStatus(_pigeonId: string, _flights: readonly Flight[], _nowMs: number): PigeonStatus {
+  return notImplemented('derivePigeonStatus', 'U1');
+}
+
+/** Set fed_at to now() on a pigeon that I own. Also inserts a seed_spend row of kind 'feed'. */
+export function feedPigeon(_pigeonId: string): Promise<PigeonRow> {
+  return notImplemented('feedPigeon', 'U2');
+}
+
+export function renamePigeon(_pigeonId: string, _name: string): Promise<PigeonRow> {
+  return notImplemented('renamePigeon', 'U2');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Conversations (owner U2) - TECH 3, 8.4
+// ---------------------------------------------------------------------------------------------
+
+export interface ConversationSummary {
+  conversation: ConversationRow;
+  /** All members including me. */
+  members: UserRow[];
+  /** sent_at of the newest message that I can see, or null. */
+  lastMessageAt: number | null;
+}
+
+export function useConversations(): Live<ConversationSummary[]> {
+  return notImplemented('useConversations', 'U2');
+}
+
+export function useConversation(_conversationId: string): Live<ConversationSummary | null> {
+  return notImplemented('useConversation', 'U2');
+}
+
+/**
+ * Return the 1:1 conversation with the other user, or create it. Creating = insert conversation,
+ * then insert both member rows (only the creator can insert members).
+ */
+export function findOrCreateDirect(_otherUserId: string): Promise<ConversationRow> {
+  return notImplemented('findOrCreateDirect', 'U2');
+}
+
+/** Create a group. memberIds excludes me. 2 or 3 ids (MAX_GROUP_MEMBERS = 4 including me). */
+export function createGroup(_input: { title: string; memberIds: readonly string[] }): Promise<ConversationRow> {
+  return notImplemented('createGroup', 'U2');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Messages and receipts (owner U2) - TECH 2.2, 8.1, 8.4, 8.7
+// ---------------------------------------------------------------------------------------------
+
+export interface SendMessageInput {
+  conversationId: string;
+  /** 1 to 280 characters. */
+  body: string;
+  replyTo?: string | null;
+  /** recipient user id -> id of one of MY pigeons with status 'home'. One entry for each other member. */
+  pigeonByRecipient: Record<string, string>;
+}
+
+export interface SendMessageResult {
+  message: MessageRow;
+  /** One delivery flight for each other member, as read back from the DB. */
+  flights: FlightRec[];
+}
+
+/**
+ * Send = (1) insert the message (sent_at = round(now()), sender_tz = my tz),
+ * (2) for each other member call planFlight (U1), (3) insert all flights in ONE call (createFlights).
+ * Throws 'not_enough_pigeons' when pigeonByRecipient lacks a member. Throws 'invalid' for a body
+ * outside 1..280 characters. If step 3 fails, the message row stays; the error carries the message id
+ * in `cause` so the UI can retry with retryDeliveries.
+ */
+export function sendMessage(_input: SendMessageInput): Promise<SendMessageResult> {
+  return notImplemented('sendMessage', 'U2');
+}
+
+/** Retry step 2 and 3 of sendMessage for a message of mine that has no flights. */
+export function retryDeliveries(_messageId: string, _pigeonByRecipient: Record<string, string>): Promise<FlightRec[]> {
+  return notImplemented('retryDeliveries', 'U2');
+}
+
+export type ReceiptState =
+  | 'in_flight' // the return flight has not landed: the sender must show nothing yet
+  | 'seen' // the return landed and carries a receipt (read_at <= return.departsAt)
+  | 'delivered' // the return landed without a receipt
+  | 'lost' // the delivery was lost; the pigeon limped home
+  | 'intercepted'; // the delivery was caught by an interceptor
+
+export interface Receipt {
+  state: ReceiptState;
+  /** From flight_reads. null when not read. */
+  readAt: number | null;
+  /** arrivesAt of the return flight, when known. */
+  landedAt: number | null;
+}
+
+export interface ViewerMessage {
+  message: MessageRow;
+  direction: 'sent' | 'received';
+  /** received: my delivery flight for this message. sent: null. */
+  flight: FlightRec | null;
+  /** received: flight.arrivesAt. sent: message.sent_at. The list is sorted by this key. */
+  sortKey: number;
+  /** true when message.reply_to is set and that message did not arrive for me yet (TECH 8.4). */
+  replyPlaceholder: boolean;
+  /** sent only: one receipt for each other member, keyed by user id. */
+  receipts: Record<string, Receipt>;
+}
+
+/**
+ * Messages of one conversation as the signed-in user sees them (TECH 2.2, 8.4):
+ * - sent messages: always shown;
+ * - received messages: only when their delivery flight landed (outcome 'delivered', now() >= arrivesAt)
+ *   and no interceptor caught it (effectiveEnd);
+ * - sorted by sortKey.
+ * Fetches again when a flights INSERT arrives (the message row is not visible to the recipient
+ * until the flight row exists, so a messages event alone is not enough).
+ */
+export function useMessages(_conversationId: string): Live<ViewerMessage[]> {
+  return notImplemented('useMessages', 'U2');
+}
+
+/** Pure. Receipt of one delivery (TECH 8.1). returnFlight null = not created yet. */
+export function deriveReceipt(_input: {
+  delivery: Flight;
+  returnFlight: Flight | null;
+  readAt: number | null;
+  nowMs: number;
+}): Receipt {
+  return notImplemented('deriveReceipt', 'U2');
+}
+
+/**
+ * Recipient opened a delivery: insert flight_reads (read_at = round(now())).
+ * On 23505 select the existing row and return it. Never keeps the local copy.
+ */
+export function markRead(_flightId: string): Promise<FlightReadRow> {
+  return notImplemented('markRead', 'U2');
+}
+
+/**
+ * Create the return flight of a parent flight, when it is due (TECH 8.1, 8.3). Returns null when it
+ * is not due yet. Steps: read parent + flight_reads, plan with planReturnFlight (U1), insert, and on
+ * 23505 select the winner by (parent_flight_id, 'return'). Always returns the DB row, never the local copy.
+ */
+export function ensureReturnFlight(_parentFlightId: string): Promise<FlightRec | null> {
+  return notImplemented('ensureReturnFlight', 'U2');
+}
+
+/**
+ * Mount once at the app root. On load and on each timer (re-armed when the clock row changes) call
+ * ensureReturnFlight for every visible delivery and intercept flight that is due and has no return.
+ */
+export function useReturnSweeper(): void {
+  return notImplemented('useReturnSweeper', 'U2');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Flights: data (owner U2) - TECH 2.1, 3.1, 9
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Insert one flight. On 23505 (unique (parent_flight_id, kind), or the same id) select the winner
+ * by (parent_flight_id, kind) or by id and return it. Throws 'forbidden' on an RLS refusal.
+ */
+export function createFlight(_flight: Flight, _extra: FlightInsertExtra): Promise<FlightRec> {
+  return notImplemented('createFlight', 'U2');
+}
+
+/** Insert several flights in one request (all or none). Same 23505 rule as createFlight. */
+export function createFlights(_items: readonly { flight: Flight; extra: FlightInsertExtra }[]): Promise<FlightRec[]> {
+  return notImplemented('createFlights', 'U2');
+}
+
+/**
+ * Every flight that RLS lets me read: my flights as sender or recipient, and all flights of my
+ * conversations (TECH 3.1). Live: Realtime INSERT on public.flights, plus refetch on every SUBSCRIBED.
+ * The map and the pigeon status use this hook. Sorted by departsAt ascending.
+ */
+export function useMyFlights(): Live<FlightRec[]> {
+  return notImplemented('useMyFlights', 'U2');
+}
+
+/** Flights of one conversation (a filter over the same store as useMyFlights). */
+export function useConversationFlights(_conversationId: string): Live<FlightRec[]> {
+  return notImplemented('useConversationFlights', 'U2');
+}
+
+export function useFlight(_flightId: string): Live<FlightRec | null> {
+  return notImplemented('useFlight', 'U2');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Flights: planning (owner U1). Pure engine + weather. They never touch the DB. - TECH 1, 7, 8.1, 8.3
+// ---------------------------------------------------------------------------------------------
+
+export interface PlanDeliveryInput {
+  /** New uuid (newId()). Also the default RNG seed. */
+  id: string;
+  pigeon: PigeonSpec;
+  origin: LngLat;
+  dest: LngLat;
+  /** Virtual ms, integer. Normally round(now()). */
+  departsAt: number;
+  /** Message length in characters (payload weight). */
+  chars: number;
+  /** Sender is jet lagged (TECH 8.10). Optional in milestone 1 and 2. */
+  jetLagged?: boolean;
+}
+
+/** Build a delivery flight: fetch weather (fixture fallback), call buildFlight. Never rejects on a weather error. */
+export function planFlight(_input: PlanDeliveryInput): Promise<Flight> {
+  return notImplemented('planFlight', 'U1');
+}
+
+export interface PlanReturnInput {
+  id: string;
+  /** The flight that the pigeon flew (delivery) or chased (intercept). */
+  parent: Flight;
+  /** Same pigeon as the parent. fedAt is the current value. */
+  pigeon: PigeonSpec;
+  /** Virtual ms, integer. For a normal return: min(read_at, parent.arrivesAt + RETURN_WAIT_MS). */
+  departsAt: number;
+  /**
+   * Where the return starts, in km along parent.path. Default: end of the parent path.
+   * Use catchKm for a caught target, and the loss point for a lost delivery.
+   */
+  fromKm?: number;
+  /** Limping home (lost or caught pigeon): speed x 0.5. */
+  limping?: boolean;
+}
+
+/** Build a return flight: reverse the sliced parent path, parentFlightId = parent.id, seed from parent.id + 'return'. */
+export function planReturnFlight(_input: PlanReturnInput): Promise<Flight> {
+  return notImplemented('planReturnFlight', 'U1');
+}
+
+export interface PlanInterceptInput {
+  id: string;
+  target: Flight;
+  /** A home pigeon of the sender. */
+  pigeon: PigeonSpec;
+  /** Virtual ms, integer. Normally round(now()). */
+  departsAt: number;
+}
+
+/**
+ * Build an intercept flight on the path of the target (speedMult 1.25). Run solveCatch once and set
+ * caughtAt and catchKm on the result (undefined = the target escaped). parentFlightId = target.id.
+ */
+export function planInterceptFlight(_input: PlanInterceptInput): Promise<Flight> {
+  return notImplemented('planInterceptFlight', 'U1');
+}
+
+/** Pure. true when an unsend is allowed for the flight at nowMs (TECH 8.3): not landed, not lost, no swap yet. */
+export function canIntercept(_target: Flight, _nowMs: number): boolean {
+  return notImplemented('canIntercept', 'U1');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Interception (owner U2 for the DB steps; planning is U1) - TECH 8.3
+// ---------------------------------------------------------------------------------------------
+
+export interface UnsendInput {
+  /** The message to unsend (sent by me). */
+  messageId: string;
+  /** One entry for each recipient to chase: the delivery flight and one of my home pigeons. */
+  targets: readonly { deliveryFlightId: string; pigeonId: string }[];
+}
+
+export interface UnsendResult {
+  /** The system message "please ignore my last message". reply_to = messageId. */
+  systemMessage: MessageRow;
+  /** One intercept flight for each target. caughtAt is set when the chase worked. */
+  intercepts: FlightRec[];
+}
+
+/**
+ * Steps: check canIntercept for each target, insert ONE system message (is_system = true,
+ * reply_to = messageId), call planInterceptFlight for each target, insert the intercept flights with
+ * createFlights (message_id = system message, to_user = recipient, parent = target).
+ * Throws 'invalid' when canIntercept is false, 'forbidden' on an RLS refusal.
+ * A caught target gets its return flight later through ensureReturnFlight (the sweeper).
+ */
+export function unsendMessage(_input: UnsendInput): Promise<UnsendResult> {
+  return notImplemented('unsendMessage', 'U2');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Typing pings (owner U2) - TECH 8.2
+// ---------------------------------------------------------------------------------------------
+
+export interface TypingIndicator {
+  userId: string;
+  username: string;
+  /** Virtual ms the ping was sent. */
+  pingAt: number;
+  /** pingAt + distance / TYPING_PING_SPEED_KMH. The ping is visible from this time. */
+  visibleAt: number;
+  /** now() - pingAt, for the text "was typing (Xh ago)". */
+  agoMs: number;
+}
+
+/** Insert a typing_pings row (at = round(now())). Throttled to TYPING_PING_THROTTLE_MS real ms. A throttled call resolves and sends nothing. */
+export function sendTypingPing(_conversationId: string): Promise<void> {
+  return notImplemented('sendTypingPing', 'U2');
+}
+
+/**
+ * The newest ping of another member that already "arrived" (TECH 8.2). data is null when there is none.
+ * Visible until the next ping arrives, or for max(5 virtual minutes, 8 real seconds).
+ */
+export function useTypingIndicator(_conversationId: string): Live<TypingIndicator | null> {
+  return notImplemented('useTypingIndicator', 'U2');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Seeds (owner U2) - TECH 8.6
+// ---------------------------------------------------------------------------------------------
+
+/** RPC seed_balance(): derived, never a counter. */
+export function getSeedBalance(): Promise<number> {
+  return notImplemented('getSeedBalance', 'U2');
+}
+
+/** Live balance. Fetches again when a flights INSERT arrives and when a return flight lands. */
+export function useSeedBalance(): Live<number> {
+  return notImplemented('useSeedBalance', 'U2');
+}
+
+/** Insert a seed_spend row (at = round(now())). Throws 'invalid' when the balance is too low. */
+export function spendSeeds(_kind: SeedSpendKind, _amount: number): Promise<void> {
+  return notImplemented('spendSeeds', 'U2');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Public tracker (owner U1) - TECH 8.5
+// ---------------------------------------------------------------------------------------------
+
+export interface TrackerPayload {
+  flight: Flight;
+  children: Flight[];
+  swap: { at: number; nearLabel: string } | null;
+  fromLabel: string | null;
+  toLabel: string | null;
+  pigeon: { name: string; personality: Personality } | null;
+  /** Clock row of world 'main', or null. */
+  clock: ClockRow | null;
+  /** Server real ms. */
+  serverNow: number;
+}
+
+/** RPC get_tracker(p_flight_id). Works without sign-in. Returns null when the flight id is unknown. */
+export function getTracker(_flightId: string): Promise<TrackerPayload | null> {
+  return notImplemented('getTracker', 'U1');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Map and director (owner U1) - TECH 4, 2.3
+// ---------------------------------------------------------------------------------------------
+
+export interface MultiFlightMapProps {
+  /** From useMyFlights(). */
+  flights: readonly FlightRec[];
+  /** From usePigeons / useUsers, for the labels. Missing entries are allowed. */
+  pigeonsById?: ReadonlyMap<string, PigeonRow>;
+  usersById?: ReadonlyMap<string, UserRow>;
+  /** Highlight and follow this flight. */
+  selectedFlightId?: string | null;
+  onSelectFlight?: (flightId: string | null) => void;
+}
+// The components themselves live in src/map (U1): MultiFlightMap and DirectorPanel.
+// The clock API is in src/clock: now, realNow, useNow, useClock, startClockSync, setClockMult, resetClock.

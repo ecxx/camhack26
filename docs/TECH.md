@@ -42,7 +42,7 @@ flight = {                 // INSERT-ONLY: never updated after creation
   from_user?, to_user?,
   origin, dest,            // lat/lng
   path: [[lng,lat],…],     // fixed polyline incl. scenic waypoints (≤150 points)
-  timeline: [{ dur_ms, kmPerMs, state, label }],  // wind + events flattened; detours are stalls
+  timeline: [{ durMs, kmPerMs, state, label }],  // wind + events flattened; detours are stalls
   departs_at, arrives_at,  // virtual ms (see 2.3); for lost flights arrives_at = loss time
   outcome,                 // 'delivered' | 'lost' (decided at build time)
   caught_at?, catch_km?,   // intercept flights only; null = target escaped
@@ -61,8 +61,8 @@ function positionAt(f: Flight, now: number, endedAt = Infinity) {
   let t = Math.min(now, endedAt) - f.departs_at, km = 0;
   if (t < 0) return { km: 0, state: 'waiting' };
   for (const s of f.timeline) {            // kmPerMs = 0 for stalls
-    if (t <= s.dur_ms) { km += s.kmPerMs * t; return { km, state: s.state }; }
-    t -= s.dur_ms; km += s.kmPerMs * s.dur_ms;
+    if (t <= s.durMs) { km += s.kmPerMs * t; return { km, state: s.state }; }
+    t -= s.durMs; km += s.kmPerMs * s.durMs;
   }
   return { km, state: f.outcome === 'lost' ? 'lost' : 'arrived' };
 }
@@ -137,7 +137,7 @@ The send buttons offer only pigeons that are `home`. This makes the number of pi
 | `flight_swaps` | flight_a < flight_b (each **unique**, maximum one swap for each flight), at, near_label (§8.9) |
 | `lures` | id, user_id, placed_at, flight_id (the flight of the wild pigeon) |
 | `eggs` | id, owner_id, parent_pigeon_id, milestone, laid_at, hatch_at. **Unique** `(parent_pigeon_id, milestone)` |
-| `seed_spend` | id, user_id, kind (`food`/`breadcrumbs`/…), amount, at. The spend ledger (§8.6) |
+| `seed_spend` | id, user_id, kind (`feed`/`breadcrumbs`/`upgrade`), amount, at. The spend ledger (§8.6) |
 | `clock` | world_id (pk, default `main`), anchor_real, anchor_virtual, mult. Only an RPC writes to it |
 | `directors` | user_id. The users who can call `set_clock` / `reset_clock` |
 | *stretch:* `upgrades`, `pigeon_upgrades`, `windowsill_visits`, `leagues` | |

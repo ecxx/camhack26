@@ -33,4 +33,5 @@ Do not change these to STE:
 - `docs/TECH.md`: the technical plan (the source of truth for the architecture).
 - `docs/TECH-REVIEW.md`: the review of the technical plan.
 - `docs/BACKLOG.md`: ideas that are not in the scope.
+- `docs/INTERFACE.md`: the contract between U1 and U2 (`src/api/contract.ts` is the code version). Change both together.
 - `docs/TRACKER.md`: all of the tasks and the status of each task. Update it when the status of a task changes.

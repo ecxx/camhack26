@@ -8,6 +8,7 @@ Read the design documents before you change the code:
 - [Technical plan](docs/TECH.md)
 - [Technical review](docs/TECH-REVIEW.md)
 - [Backlog](docs/BACKLOG.md)
+- [Interface spec](docs/INTERFACE.md)
 - [Task tracker](docs/TRACKER.md)
 
 ## Setup

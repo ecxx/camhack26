@@ -56,7 +56,7 @@ Do these tasks before the build starts. Most of them are manual tasks in the Sup
 | S15 | Import the repo into Vercel. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` | 👤 | Add the variables for Production and for Preview. |
 | S16 | Set the Supabase Site URL to the Vercel URL (Authentication → URL Configuration) | 👤 | Do this after S15. |
 | S17 | Install Docker Desktop or OrbStack | 👤 | Optional. It is necessary for the local backup stack (D4). |
-| S18 | Write the interface contract (`docs/INTERFACE.md`, `src/api/contract.ts`) | 🔄 | All of the "⛔ Wait" parts in section 3 start after this task. |
+| S18 | Write the interface contract (`docs/INTERFACE.md`, `src/api/contract.ts`) | ✅ | The "⛔ Wait" parts in section 3 can start now. Each owner fills in the stubs in `src/api/contract.ts`. |
 
 ---
 
