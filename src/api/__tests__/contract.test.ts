@@ -8,7 +8,7 @@ import {
   insertExtraFromMeta,
   pigeonSpecFromRow,
   toVirtualMs,
-  useSession,
+  markRead,
   type FlightRow,
   type PigeonRow,
 } from '../contract';
@@ -223,6 +223,6 @@ describe('pigeonSpecFromRow', () => {
 
 describe('stubs', () => {
   it('throw a not implemented error that names the owner', () => {
-    expect(() => useSession()).toThrow('not implemented: useSession (owner U2)');
+    expect(() => markRead('x')).toThrow('not implemented: markRead (owner U2)');
   });
 });

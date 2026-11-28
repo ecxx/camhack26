@@ -403,45 +403,29 @@ export interface GeoPlace {
 }
 
 /** Current session and profile. Re-renders on sign-in and sign-out. */
-export function useSession(): SessionState {
-  return notImplemented('useSession', 'U2');
-}
+export { useSession } from './auth';
 
 /** Demo accounts (seed script) only. Resolves with the profile. */
-export function signInWithPassword(_email: string, _password: string): Promise<UserRow> {
-  return notImplemented('signInWithPassword', 'U2');
-}
+export { signInWithPassword } from './auth';
 
 /**
  * Anonymous sign-up. Steps: signInAnonymously, insert users row, createStarterFlock.
  * Throws ContractError 'username_taken' on a unique violation of users.username.
  */
-export function signUpAnonymous(_input: OnboardingInput): Promise<{ profile: UserRow; pigeons: PigeonRow[] }> {
-  return notImplemented('signUpAnonymous', 'U2');
-}
+export { signUpAnonymous } from './auth';
 
-export function signOut(): Promise<void> {
-  return notImplemented('signOut', 'U2');
-}
+export { signOut } from './auth';
 
 /** Geocode a place name for the home pin. Up to 5 results. Never throws on an empty result. */
-export function geocodePlace(_query: string): Promise<GeoPlace[]> {
-  return notImplemented('geocodePlace', 'U2');
-}
+export { geocodePlace } from './auth';
 
 /** Users by id. Unknown ids are absent from the result. */
-export function getUsers(_ids: readonly string[]): Promise<UserRow[]> {
-  return notImplemented('getUsers', 'U2');
-}
+export { getUsers } from './auth';
 
-export function useUsers(_ids: readonly string[]): Live<UserRow[]> {
-  return notImplemented('useUsers', 'U2');
-}
+export { useUsers } from './auth';
 
 /** Find users whose username starts with the prefix (to start a chat). Up to 10 results. */
-export function searchUsers(_usernamePrefix: string): Promise<UserRow[]> {
-  return notImplemented('searchUsers', 'U2');
-}
+export { searchUsers } from './auth';
 
 // ---------------------------------------------------------------------------------------------
 // Pigeons (owner U2; derivePigeonStatus is owner U1) - TECH 2.4, 3, 8.6
@@ -457,22 +441,16 @@ export interface PigeonWithStatus {
 }
 
 /** Pigeons of an owner (default: me). Includes a pigeon of another owner only when ownerId is set. */
-export function usePigeons(_ownerId?: string): Live<PigeonRow[]> {
-  return notImplemented('usePigeons', 'U2');
-}
+export { usePigeons } from './pigeons';
 
 /**
  * Insert the 2 starter pigeons of the signed-in user. Does nothing when the user has pigeons.
  * RLS allows at most 4 pigeons per owner. Returns the pigeons of the user.
  */
-export function createStarterFlock(): Promise<PigeonRow[]> {
-  return notImplemented('createStarterFlock', 'U2');
-}
+export { createStarterFlock } from './pigeons';
 
 /** My pigeons with derived status. Uses usePigeons, useMyFlights and useNow. Re-renders when a flight ends. */
-export function usePigeonStatuses(): Live<PigeonWithStatus[]> {
-  return notImplemented('usePigeonStatuses', 'U2');
-}
+export { usePigeonStatuses } from './pigeons';
 
 /**
  * Pure. Status of one pigeon at nowMs from ALL flights that use this pigeon (any state).
@@ -487,9 +465,7 @@ export function feedPigeon(_pigeonId: string): Promise<PigeonRow> {
   return notImplemented('feedPigeon', 'U2');
 }
 
-export function renamePigeon(_pigeonId: string, _name: string): Promise<PigeonRow> {
-  return notImplemented('renamePigeon', 'U2');
-}
+export { renamePigeon } from './pigeons';
 
 // ---------------------------------------------------------------------------------------------
 // Conversations (owner U2) - TECH 3, 8.4
@@ -601,14 +577,7 @@ export function useMessages(_conversationId: string): Live<ViewerMessage[]> {
 }
 
 /** Pure. Receipt of one delivery (TECH 8.1). returnFlight null = not created yet. */
-export function deriveReceipt(_input: {
-  delivery: Flight;
-  returnFlight: Flight | null;
-  readAt: number | null;
-  nowMs: number;
-}): Receipt {
-  return notImplemented('deriveReceipt', 'U2');
-}
+export { deriveReceipt } from './derive';
 
 /**
  * Recipient opened a delivery: insert flight_reads (read_at = round(now())).
@@ -643,32 +612,22 @@ export function useReturnSweeper(): void {
  * Insert one flight. On 23505 (unique (parent_flight_id, kind), or the same id) select the winner
  * by (parent_flight_id, kind) or by id and return it. Throws 'forbidden' on an RLS refusal.
  */
-export function createFlight(_flight: Flight, _extra: FlightInsertExtra): Promise<FlightRec> {
-  return notImplemented('createFlight', 'U2');
-}
+export { createFlight } from './flights';
 
 /** Insert several flights in one request (all or none). Same 23505 rule as createFlight. */
-export function createFlights(_items: readonly { flight: Flight; extra: FlightInsertExtra }[]): Promise<FlightRec[]> {
-  return notImplemented('createFlights', 'U2');
-}
+export { createFlights } from './flights';
 
 /**
  * Every flight that RLS lets me read: my flights as sender or recipient, and all flights of my
  * conversations (TECH 3.1). Live: Realtime INSERT on public.flights, plus refetch on every SUBSCRIBED.
  * The map and the pigeon status use this hook. Sorted by departsAt ascending.
  */
-export function useMyFlights(): Live<FlightRec[]> {
-  return notImplemented('useMyFlights', 'U2');
-}
+export { useMyFlights } from './flights';
 
 /** Flights of one conversation (a filter over the same store as useMyFlights). */
-export function useConversationFlights(_conversationId: string): Live<FlightRec[]> {
-  return notImplemented('useConversationFlights', 'U2');
-}
+export { useConversationFlights } from './flights';
 
-export function useFlight(_flightId: string): Live<FlightRec | null> {
-  return notImplemented('useFlight', 'U2');
-}
+export { useFlight } from './flights';
 
 // ---------------------------------------------------------------------------------------------
 // Flights: planning (owner U1). Pure engine + weather. They never touch the DB. - TECH 1, 7, 8.1, 8.3

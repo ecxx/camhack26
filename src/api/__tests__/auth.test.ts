@@ -1,0 +1,200 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { escapeLike, parseGeocoding, searchUsers, signInWithPassword, signUpAnonymous } from '../auth';
+import type { OnboardingInput, PigeonRow, UserRow } from '../contract';
+import { getSessionState, resetSessionStoreForTests, setClientForTests } from '../internal';
+import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from './fakeSupabase';
+
+const input: OnboardingInput = {
+  username: 'cam',
+  homeLat: 52.2,
+  homeLng: 0.12,
+  homeLabel: 'Cambridge',
+  tz: 'Europe/London',
+};
+
+const profile = (id: string): UserRow => ({
+  id,
+  username: 'cam',
+  home_lat: 52.2,
+  home_lng: 0.12,
+  home_label: 'Cambridge',
+  tz: 'Europe/London',
+  created_at: '2026-11-28T10:00:00Z',
+});
+
+const starter = (owner: string): PigeonRow[] =>
+  ['a', 'b'].map((id) => ({
+    id,
+    owner_id: owner,
+    name: id,
+    personality: 'lazy',
+    base_speed_kmh: 80,
+    fed_at: 1,
+    source: 'starter',
+    parent_id: null,
+    skin: null,
+    egg_id: null,
+    lure_id: null,
+    created_at: '',
+  }));
+
+/** Handler for the sign-up path. `usersInsert` decides the result of the users insert. */
+function signUpHandler(opts: { existingProfile?: UserRow | null; usersInsert?: (call: FakeCall) => FakeResult }) {
+  let profileRow = opts.existingProfile ?? null;
+  return (call: FakeCall): FakeResult => {
+    if (call.table === 'users' && call.op === 'select') return { data: profileRow, error: null };
+    if (call.table === 'users' && call.op === 'insert') {
+      const res = opts.usersInsert?.(call) ?? { data: { ...profile('x'), ...(call.payload as object) }, error: null };
+      if (!res.error) profileRow = res.data as UserRow;
+      return res;
+    }
+    if (call.table === 'pigeons' && call.op === 'select') return { data: [], error: null };
+    if (call.table === 'pigeons' && call.op === 'insert') return { data: starter(String(filterValue(call, 'owner_id') ?? 'x')), error: null };
+    return { data: null, error: null };
+  };
+}
+
+afterEach(() => {
+  setClientForTests(undefined);
+  resetSessionStoreForTests();
+});
+
+describe('signUpAnonymous', () => {
+  it('signs in anonymously, inserts the profile and the starter flock', async () => {
+    const fake = fakeClient(signUpHandler({}), null);
+    setClientForTests(fake.client);
+    const out = await signUpAnonymous(input);
+    expect(fake.auth.signInAnonymously).toHaveBeenCalledTimes(1);
+    const usersInsert = fake.calls.find((c) => c.table === 'users' && c.op === 'insert')!;
+    expect(usersInsert.payload).toMatchObject({ id: 'anon-1', username: 'cam', home_lat: 52.2, tz: 'Europe/London' });
+    expect(fake.calls.some((c) => c.table === 'pigeons' && c.op === 'insert')).toBe(true);
+    expect(out.profile.id).toBe('anon-1');
+    expect(out.pigeons).toHaveLength(2);
+    expect(getSessionState()).toMatchObject({ userId: 'anon-1', profile: out.profile, loading: false });
+  });
+
+  it('maps a username unique violation to username_taken and keeps the session', async () => {
+    const fake = fakeClient(
+      signUpHandler({
+        usersInsert: () => ({
+          data: null,
+          error: pgError('23505', 'duplicate key value violates unique constraint "users_username_key"', 'Key (username)=(cam) already exists.'),
+        }),
+      }),
+      null,
+    );
+    setClientForTests(fake.client);
+    await expect(signUpAnonymous(input)).rejects.toMatchObject({ code: 'username_taken' });
+    expect(fake.auth.signOut).not.toHaveBeenCalled();
+    expect(fake.calls.some((c) => c.table === 'pigeons')).toBe(false);
+  });
+
+  it('reuses the session after a failed attempt and does not sign in again', async () => {
+    let attempt = 0;
+    const fake = fakeClient(
+      signUpHandler({
+        usersInsert: (call) => {
+          attempt++;
+          if (attempt === 1) return { data: null, error: pgError('23505', 'users_username_key') };
+          return { data: { ...profile('anon-1'), ...(call.payload as object) }, error: null };
+        },
+      }),
+      null,
+    );
+    setClientForTests(fake.client);
+    await expect(signUpAnonymous(input)).rejects.toMatchObject({ code: 'username_taken' });
+    const out = await signUpAnonymous({ ...input, username: 'cam2' });
+    expect(fake.auth.signInAnonymously).toHaveBeenCalledTimes(1);
+    expect(out.profile).toMatchObject({ id: 'anon-1', username: 'cam2' });
+  });
+
+  it('skips the users insert when the profile exists (the flock step failed before)', async () => {
+    const fake = fakeClient(signUpHandler({ existingProfile: profile('user-1') }), 'user-1');
+    setClientForTests(fake.client);
+    const out = await signUpAnonymous(input);
+    expect(fake.auth.signInAnonymously).not.toHaveBeenCalled();
+    expect(fake.calls.some((c) => c.table === 'users' && c.op === 'insert')).toBe(false);
+    expect(out.profile.id).toBe('user-1');
+    expect(out.pigeons).toHaveLength(2);
+  });
+
+  it('treats a primary key conflict as a race on the same session', async () => {
+    let selects = 0;
+    const fake = fakeClient((call) => {
+      if (call.table === 'users' && call.op === 'select') {
+        selects++;
+        return { data: selects === 1 ? null : profile('user-1'), error: null };
+      }
+      if (call.table === 'users') return { data: null, error: pgError('23505', 'duplicate key value violates unique constraint "users_pkey"') };
+      if (call.table === 'pigeons' && call.op === 'select') return { data: starter('user-1'), error: null };
+      return { data: null, error: null };
+    }, 'user-1');
+    setClientForTests(fake.client);
+    await expect(signUpAnonymous(input)).resolves.toMatchObject({ profile: { id: 'user-1' } });
+  });
+
+  it('rejects a bad username before any request', async () => {
+    const fake = fakeClient(signUpHandler({}), null);
+    setClientForTests(fake.client);
+    await expect(signUpAnonymous({ ...input, username: 'x' })).rejects.toMatchObject({ code: 'invalid' });
+    await expect(signUpAnonymous({ ...input, username: 'x'.repeat(25) })).rejects.toMatchObject({ code: 'invalid' });
+    expect(fake.auth.getSession).not.toHaveBeenCalled();
+  });
+
+  it('maps an anonymous sign-in error to network', async () => {
+    const fake = fakeClient(signUpHandler({}), null);
+    fake.auth.signInAnonymously.mockResolvedValueOnce({ data: { user: null, session: null }, error: { message: 'disabled', status: 422 } });
+    setClientForTests(fake.client);
+    await expect(signUpAnonymous(input)).rejects.toMatchObject({ code: 'network' });
+  });
+});
+
+describe('signInWithPassword', () => {
+  it('returns the profile', async () => {
+    const fake = fakeClient((call) => ({ data: call.table === 'users' ? profile('demo-1') : null, error: null }), null);
+    setClientForTests(fake.client);
+    await expect(signInWithPassword('cam@pigeonpost.test', 'pw')).resolves.toMatchObject({ id: 'demo-1' });
+  });
+
+  it('maps wrong credentials to forbidden', async () => {
+    const fake = fakeClient(() => ({ data: null, error: null }), null);
+    fake.auth.signInWithPassword.mockResolvedValueOnce({
+      data: { user: null, session: null },
+      error: { message: 'Invalid login credentials', status: 400, code: 'invalid_credentials' },
+    });
+    setClientForTests(fake.client);
+    await expect(signInWithPassword('cam@pigeonpost.test', 'bad')).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('geocoding and search helpers', () => {
+  it('parseGeocoding maps Open-Meteo results', () => {
+    const out = parseGeocoding({
+      results: [
+        { name: 'Cambridge', latitude: 52.2, longitude: 0.12, admin1: 'England', country: 'United Kingdom', timezone: 'Europe/London' },
+        { name: 'Cambridge', latitude: 42.37, longitude: -71.1, admin1: 'Massachusetts', country: 'United States', timezone: 'America/New_York' },
+        { name: 'Broken' },
+      ],
+    });
+    expect(out).toEqual([
+      { label: 'Cambridge, England, United Kingdom', lat: 52.2, lng: 0.12, tz: 'Europe/London' },
+      { label: 'Cambridge, Massachusetts, United States', lat: 42.37, lng: -71.1, tz: 'America/New_York' },
+    ]);
+    expect(parseGeocoding({})).toEqual([]);
+    expect(parseGeocoding(null)).toEqual([]);
+  });
+
+  it('escapeLike escapes the wildcards', () => {
+    expect(escapeLike('a_b%c\\d')).toBe('a\\_b\\%c\\\\d');
+  });
+
+  it('searchUsers sends a prefix ilike with a limit of 10', async () => {
+    const fake = fakeClient(() => ({ data: [profile('u')], error: null }));
+    setClientForTests(fake.client);
+    await searchUsers(' ca ');
+    expect(filterValue(fake.calls[0], 'username', 'ilike')).toBe('ca%');
+    expect(fake.calls[0].limit).toBe(10);
+    await expect(searchUsers('  ')).resolves.toEqual([]);
+    expect(fake.calls).toHaveLength(1);
+  });
+});
