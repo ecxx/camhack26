@@ -162,10 +162,14 @@ export function sweepPlan(
 
 const readListeners = new Set<() => void>();
 
-/** Insert the flight_reads row of this flight (read_at = now). On 23505 return the existing row. */
+/** Return the flight_reads row of this flight, or insert it (read_at = now). On a 23505 race return the existing row. */
 export async function markRead(flightId: string): Promise<FlightReadRow> {
   const client = requireClient();
   await requireUserId(client);
+  // Select first: a plain insert on an existing row logs a 409 in the browser console.
+  const existing = await client.from('flight_reads').select('*').eq('flight_id', flightId).maybeSingle();
+  const existingRow = unwrap(existing, 'select read') as FlightReadRow | null;
+  if (existingRow) return existingRow;
   const res = await client
     .from('flight_reads')
     .insert({ flight_id: flightId, read_at: toVirtualMs(now()) })
@@ -219,7 +223,18 @@ async function loadContext(client: SupabaseClient, parentId: string): Promise<Re
  * holds it (also when it exists already), or null when it is not due or I am not a party of the parent.
  * Either party can create it (RLS); the unique key (parent_flight_id, kind) keeps one.
  */
-export async function ensureReturnFlight(parentFlightId: string): Promise<FlightRec | null> {
+export function ensureReturnFlight(parentFlightId: string): Promise<FlightRec | null> {
+  // Concurrent callers in this tab (chat open and the sweeper) share one run: no duplicate insert.
+  const running = returnsInFlight.get(parentFlightId);
+  if (running) return running;
+  const run = ensureReturnFlightOnce(parentFlightId).finally(() => returnsInFlight.delete(parentFlightId));
+  returnsInFlight.set(parentFlightId, run);
+  return run;
+}
+
+const returnsInFlight = new Map<string, Promise<FlightRec | null>>();
+
+async function ensureReturnFlightOnce(parentFlightId: string): Promise<FlightRec | null> {
   const client = requireClient();
   const userId = await requireUserId(client);
   const ctx = await loadContext(client, parentFlightId);
@@ -246,6 +261,11 @@ export async function ensureReturnFlight(parentFlightId: string): Promise<Flight
     limping: decision.limping,
   });
   const flight: Flight = { ...planned, kind: 'return', parentFlightId: parent.flight.id };
+  // The other party may have created the return while we planned (a cross-user race). Look again: a
+  // plain insert on an existing (parent_flight_id, kind) logs a 409 in the browser console.
+  const again = await client.from('flights').select('*').eq('parent_flight_id', parent.flight.id);
+  const againRow = ((unwrap(again, 'recheck return') as FlightRow[] | null) ?? []).find((r) => r.kind === 'return');
+  if (againRow) return flightRecFromRow(againRow);
   return createFlight(flight, {
     conversationId: parent.meta.conversationId,
     messageId: null,

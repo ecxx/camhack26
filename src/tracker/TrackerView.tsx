@@ -171,7 +171,7 @@ export default function TrackerView({ data, now }: { data: TrackerPayload; now: 
               <div className="h-80">
                 <MapBoundary>
                   <Suspense fallback={<p className="p-3 text-sm text-ink-soft">Loading map...</p>}>
-                    <MultiFlightMap flights={recs} selectedFlightId={f.id} />
+                    <MultiFlightMap flights={recs} selectedFlightId={f.id} hideFlightPanel />
                   </Suspense>
                 </MapBoundary>
               </div>

@@ -196,7 +196,7 @@ describe('sweepPlan / realDelayUntil', () => {
 
 describe('markRead', () => {
   it('inserts a flight_reads row with an integer read_at', async () => {
-    const fake = fakeClient((c) => ({ data: { flight_id: 'f1', reader_id: RECIPIENT, read_at: (c.payload as FlightReadRow).read_at }, error: null }), RECIPIENT);
+    const fake = fakeClient((c) => (c.op === 'select' ? { data: null, error: null } : { data: { flight_id: 'f1', reader_id: RECIPIENT, read_at: (c.payload as FlightReadRow).read_at }, error: null }), RECIPIENT);
     setClientForTests(fake.client);
     const row = await markRead('f1');
     expect(row.flight_id).toBe('f1');
@@ -205,16 +205,28 @@ describe('markRead', () => {
     expect(Number.isInteger((ins.payload as FlightReadRow).read_at)).toBe(true);
   });
 
-  it('on 23505 selects and returns the existing row', async () => {
+  it('returns the existing row without an insert', async () => {
     const existing: FlightReadRow = { flight_id: 'f1', reader_id: RECIPIENT, read_at: 123 };
-    const fake = fakeClient((c) => (c.op === 'insert' ? { data: null, error: pgError('23505') } : { data: existing, error: null }), RECIPIENT);
+    const fake = fakeClient(() => ({ data: existing, error: null }), RECIPIENT);
+    setClientForTests(fake.client);
+    expect(await markRead('f1')).toEqual(existing);
+    expect(fake.calls.some((c) => c.op === 'insert')).toBe(false);
+  });
+
+  it('on a 23505 race selects and returns the existing row', async () => {
+    const existing: FlightReadRow = { flight_id: 'f1', reader_id: RECIPIENT, read_at: 123 };
+    let selects = 0;
+    const fake = fakeClient((c) => {
+      if (c.op === 'insert') return { data: null, error: pgError('23505') };
+      return { data: selects++ === 0 ? null : existing, error: null };
+    }, RECIPIENT);
     setClientForTests(fake.client);
     expect(await markRead('f1')).toEqual(existing);
     expect(filterValue(fake.calls[fake.calls.length - 1], 'flight_id')).toBe('f1');
   });
 
   it('maps an RLS refusal to forbidden', async () => {
-    setClientForTests(fakeClient(() => ({ data: null, error: pgError('42501') }), RECIPIENT).client);
+    setClientForTests(fakeClient((c) => (c.op === 'select' ? { data: null, error: null } : { data: null, error: pgError('42501') }), RECIPIENT).client);
     await expect(markRead('f1')).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
@@ -269,6 +281,14 @@ describe('ensureReturnFlight', () => {
     expect(inserts[0].dest_lng).toBeCloseTo(CAMBRIDGE[0], 3);
     // Limping: slower than a plain return over the same distance.
     expect(inserts[0].distance_km).toBeLessThan(full.distanceKm);
+  });
+
+  it('concurrent calls for one parent insert one return', async () => {
+    const parent = landed('d-conc', 60_000);
+    const readAt = Math.round(parent.arrivesAt + 1_000);
+    const { inserts } = setup({ parent: toRow(parent), read: { flight_id: parent.id, reader_id: RECIPIENT, read_at: readAt } });
+    await Promise.all([ensureReturnFlight(parent.id), ensureReturnFlight(parent.id)]);
+    expect(inserts).toHaveLength(1);
   });
 
   it('caught target: return departs at caughtAt from the catch point', async () => {

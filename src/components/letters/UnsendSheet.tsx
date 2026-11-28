@@ -7,7 +7,7 @@ import Icon from '../../ui/Icon';
 import Pigeon from '../../ui/Pigeon';
 import { Button, Card, Chip, cx } from '../../ui/kit';
 import { skinOf } from '../../ui/meta';
-import { stallOf } from './helpers';
+import { chaseOutlook, stallOf } from './helpers';
 
 export interface UnsendTarget {
   rec: FlightRec;
@@ -43,6 +43,10 @@ export default function UnsendSheet({ body, targets, chasers, nowMs, onClose, on
   const pos = lead ? positionAt(lead.rec.flight, nowMs) : null;
   const stall = lead && pos ? stallOf(lead.rec.flight, pos) : null;
   const targetSpeed = lead?.pigeon?.base_speed_kmh ?? 80;
+  // The speed that the target showed so far (stalls and weight included). Falls back to the base speed.
+  const elapsedH = lead ? (nowMs - lead.rec.flight.departsAt) / 3_600_000 : 0;
+  const shownSpeed = pos && elapsedH > 1e-6 && pos.km > 1 ? pos.km / elapsedH : targetSpeed;
+  const remainingKm = lead && pos ? lead.rec.flight.distanceKm - pos.km : 0;
 
   const go = async () => {
     if (!lead || !leadChaser || !enough) return;
@@ -125,6 +129,7 @@ export default function UnsendSheet({ body, targets, chasers, nowMs, onClose, on
         <div className="space-y-2">
           {sorted.map(({ pigeon: p }) => {
             const urgent = Math.round(p.base_speed_kmh * 1.25);
+            const outlook = pos ? chaseOutlook(pos.km, remainingKm, shownSpeed, urgent) : 'catch';
             const on = leadChaser?.pigeon.id === p.id;
             return (
               <label
@@ -137,7 +142,9 @@ export default function UnsendSheet({ body, targets, chasers, nowMs, onClose, on
                   <p className="font-display font-semibold">{p.name}</p>
                   <p className="text-xs text-ink-soft">{urgent} km/h when rushed</p>
                 </div>
-                <Chip tone={urgent > targetSpeed ? 'mint' : 'sun'}>{urgent > targetSpeed ? 'can catch up' : 'only if it stops'}</Chip>
+                <Chip tone={outlook === 'catch' ? 'mint' : outlook === 'far' ? 'coral' : 'sun'}>
+                  {outlook === 'catch' ? 'can catch up' : outlook === 'far' ? 'too far ahead' : 'only if it stops'}
+                </Chip>
               </label>
             );
           })}

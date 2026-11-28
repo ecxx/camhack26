@@ -1,0 +1,201 @@
+# PigeonPost: Browser test results (2026-11-28)
+
+This document gives the results of the browser tests in [HANDOFF-TESTS.md](HANDOFF-TESTS.md). The tests ran on `b00d0fb` against the live database, in the `rehearsal` clock world.
+
+## 1. Summary
+
+| Test | Result | Bugs | Screenshot |
+|---|---|---|---|
+| T1 Director view | Pass | B1, B2, B3 | `t1-live-selected.png`, `t1-demo-1.png` |
+| T2 Tracker page | Pass | M1 | `t2-tracker-390.png`, `t2-tracker-390-map.png` |
+| T3 Send a 1:1 message | Pass | B6 | `t3-a-after-send.png`, `t4c-b-chat.png` |
+| T4 Read receipt | Pass | B4, B5 | `t4c-a-state-2.png`, `t4c-a-seen.png` |
+| T5 Stale typing indicator | Pass | – | `t5-a-indicator.png` |
+| T6 Group chat order | Pass | – | `t6-edi-2.png`, `t6-bri-2.png` |
+| T7 Unsend race | Pass (outcome "Caught" only) | O1 | `t7-a-sky-race.png`, `t7-b-end.png` |
+| T8 Shared clock | Pass | – | `t8-b-600.png`, `t8-b-reset.png` |
+| T9 Rain damage | Pass (part) | – | `t9-lake-edi.png`, `t9-lake-cam.png` |
+
+No `pageerror` occurred in any test. The screenshots are in the session scratchpad. They are not in the repo.
+
+The fixes for B1 to B7, M1 and O5 are on `main`. Sections 4 and 5a give the checks of the fixes.
+
+## 2. Results of each test
+
+### T1. Director view
+- The map renders in the "Live flights" mode and in the "Demo flights" mode. It shows the routes, the pigeons and the event labels.
+- A selection in the list selects the same flight on the map. A selection on the map selects the same row in the list.
+- At `3600×` (local preview), `demo-target` and its chaser show on the map. The "Caught!" label shows.
+- The `404` resource is `/favicon.ico` (B3).
+- The blank label near Newcastle is the name label of a pigeon (B1).
+
+### T2. Tracker page
+- `/track/<flight id>` works with no sign-in in a 390 × 844 viewport.
+- The page shows the milestones, the progress bar, the ETA "(unless hawks)", the map and the QR code.
+- No element goes past the right edge at 390 px.
+- The page polls every 7 s. The progress changed in 15 s.
+- The end states are correct: "Delivered!", "Lost on the way" and "Intercepted. Sorry about that".
+
+### T3. Send a 1:1 message
+- The compose ETA increases with the length of the body. A body of 2 characters gave 10h 26m. A body of 250 characters gave 17h 38m.
+- The compose box stops at 280 characters.
+- The picker disables a busy pigeon. After the send, the pigeon is "On the way" on `/loft`.
+- The flight shows on `/sky` and on the director map.
+- The message arrived for `cam` only after the flight landed.
+
+### T4. Read receipt
+- When `cam` opened the chat, a return flight started.
+- `edi` saw "no news yet" while the return flight was in the air. `edi` saw "Seen" only after the return flight landed.
+- The pigeon was `home` again after the return flight.
+- The optional test for the wait timeout was not done.
+
+### T5. Stale typing indicator
+- `cam` typed and did not send. The app sent one typing ping.
+- `edi` saw no indicator at once. After the ping arrived, `edi` saw "cam was typing… (5h 56m ago)".
+- The indicator stayed for approximately 8 s.
+
+### T6. Group chat order
+- Each member got a separate flight for each message.
+- `edi` got the messages in the order 1, 2, 3. `bri` got them in the order 2, 1, 3. These orders agree with the arrival times.
+- `bri` read the messages after the wait timeout. Thus `cam` saw "delivered" for `bri`, not "Seen". This is the correct result.
+
+### T7. Unsend race
+- The Unsend sheet opened, and the chaser flight showed on `/sky` and on the director map.
+- The chaser caught the target. `cam` did not get the message. The bubble of `edi` shows "intercepted".
+- After the flight landed, the app did not show "Unsend".
+- These items were not tested: the outcome "Not caught", the message "please ignore my last message", and the last 60 s before the arrival.
+
+### T8. Shared clock
+- The clock of `edi` followed the `600×` speed of `cam` in approximately 1 s, with no page reload.
+- The clock of `edi` followed `Reset` in approximately 1 s.
+
+### T9. Rain damage
+- The recipient sees a smudged body. The sender sees "arrived a bit soggy".
+- The return flights were already in the past. Thus the test did not show that "soggy" is hidden before the return pigeon lands.
+- The UI text is a drop icon and "arrived a bit soggy". The text in HANDOFF-TESTS.md is different. This is not a bug.
+
+## 3. Bugs
+
+### B1. The pigeon labels on the director map are blank
+- **Steps:** Open `/secrets/director?world=rehearsal`. Select "Live flights". Zoom in on a pigeon.
+- **Expected:** The label shows the name of the pigeon in dark text.
+- **Actual:** The label is a blank white shape. The label has no text colour. Thus it uses the light text colour of the director page.
+- **Console errors:** None.
+- **Task:** 3 and 9 (the map).
+- **Fix:** `text-ink` on the label in `src/map/BirdPin.tsx`.
+
+### B2. The flight panel on the director map is blank
+- **Steps:** On the director page, select a flight.
+- **Expected:** The panel at the bottom left shows the events of the flight.
+- **Actual:** The panel is a blank cream box. The cause is the same as B1.
+- **Console errors:** None.
+- **Task:** 3.
+- **Fix:** `text-ink` on the panel in `src/map/MultiFlightMap.tsx`.
+
+### B3. `/favicon.ico` gives a 404 on all pages
+- **Steps:** Open any page. Look at the console.
+- **Expected:** No errors.
+- **Actual:** `Failed to load resource: the server responded with a status of 404 (Not Found)`.
+- **Task:** 12.
+- **Fix:** `public/favicon.svg` and a `<link rel="icon">` in `index.html`.
+
+### B4. A chat open gives a 409 on `flight_reads`
+- **Steps:** Sign in as `edi`. Open a chat that has messages that `edi` read before.
+- **Expected:** No errors.
+- **Actual:** `POST /rest/v1/flight_reads` gives `409` for each message that has a read row. The function `markRead` used the duplicate error to find the row.
+- **Task:** 7.
+- **Fix:** `markRead` in `src/api/receipts.ts` reads the row first. It inserts a row only if no row exists.
+
+### B5. A return flight insert gives a 409 on `flights`
+- **Steps:** Send a message. Make the flight land. Open the chat as the recipient.
+- **Expected:** No errors.
+- **Actual:** `POST /rest/v1/flights` gives `409`. Two callers in the same tab try to make the same return flight.
+- **Task:** 7.
+- **Fix:** On the branch. See the note of the fix.
+
+### B6. The ETA in the chat bubble is too short
+- **Steps:** Send a message with a hungry pigeon into a headwind. Compare the ETA in the bubble with the compose ETA.
+- **Expected:** The bubble ETA agrees with the planned arrival.
+- **Actual:** The bubble showed "~5h 52m". The compose ETA was 10h 26m. The flight took 13h 20m. The bubble uses the base speed only (`src/pages/Conversation.tsx`).
+- **Task:** 10.
+- **Fix:** On the branch. See the note of the fix.
+
+### M1. The tracker map panel covers the map at 390 px
+- **Steps:** Open a tracker page at 390 px. Select "Where is it now?".
+- **Expected:** The map shows the pigeon.
+- **Actual:** The flight panel covers most of the map.
+- **Task:** 14.
+- **Fix:** `hideFlightPanel` on the map in `src/tracker/TrackerView.tsx`.
+
+## 4. Check of the fixes
+
+A short browser test checked the fixes (2026-11-28).
+
+| Bug | Result | Evidence |
+|---|---|---|
+| B1 | Pass | The labels show dark text, for example "Gordon · cam → edi". |
+| B2 | Pass | The panel shows the events of the flight. |
+| B3 | Pass | `/favicon.svg` gives 200. No `404` occurred. |
+| B4 | Pass | A chat open gave no `409`. |
+| B5 | Pass | The recipient opened the chat after the flight landed. The return flight started, and no `409` occurred. |
+| B6 | Pass | The bubble showed "ETA ~2d 8h". The tracker showed "About 2d 8h to go". |
+| M1 | Pass | At 390 px, the map shows the pigeon, and no panel covers it. |
+
+No console errors and no responses with a status of 400 or more occurred. The test sent `test: verify eta` from `nyc` to `bri`.
+
+These items were not checked again: the "Seen" receipt after the return flight, unsend, group chat, rain and the typing indicator.
+
+## 5. Second test of the unsend race and of hunger
+
+A second browser test checked O1, O3 and the outcome "Not caught" (2026-11-28). It did not use the fixes for these items, because no fixes were necessary for O1 and O3.
+
+| Item | Result | Evidence |
+|---|---|---|
+| Race with a lead | Pass | The target flew 42 virtual minutes before the unsend. The gap was 34 km. The gap closed on `/sky`, and the chaser caught the target after 94 virtual minutes. |
+| Outcome "Not caught" | Pass | The unsend was at 73% of the route, with a gap of 375 km. The target landed first. `cam` got the message and then "please ignore my last message". `edi` saw the same order. |
+| Hunger | Pass | The labels agree with `fed_at`. A feed costs 2 seeds, and the label changed to "well fed". |
+
+### B7. The Unsend sheet says "can catch up" when the chaser cannot catch up
+- **Steps:** Send a message. Let the flight do approximately 80% of the route. Select "Unsend".
+- **Expected:** The sheet shows that the chaser cannot catch up, or it blocks the chase.
+- **Actual:** The sheet showed "375 km ahead" and "can catch up". The target had 1h 11m left. The chaser needed approximately 3h 45m to close the gap.
+- **Console errors:** None.
+- **Cause:** The chip compares the speeds only. It does not use the gap or the remaining distance (`src/components/letters/UnsendSheet.tsx:140`).
+- **Task:** 9.
+- **Fix:** `chaseOutlook` in `src/components/letters/helpers.ts`. The chip uses the gap, the remaining distance and the average speed of the target. It shows "can catch up", "too far ahead" or "only if it stops". The sheet does not block the chase.
+
+### B5 (again). One `409` on `flights`
+- The second test logged one `409` on `POST /rest/v1/flights` for `edi`. The clock ran at `600×` while `/chat` was open. The cause is not known. The fix for B5 removes the duplicate insert in one tab only. The `409` can come from a different action, for example the return flight of an interceptor.
+- Fix: `ensureReturnFlight` reads the children of the parent flight again before the insert. This decreases the risk of a race between the sender and the recipient.
+
+### O5 fix
+- `trackFirstSeen` in `src/api/derive.ts` ignores a ping that arrived more than 5 virtual minutes before the page load. At a fast clock, the window is 8 real seconds at the clock speed.
+
+## 5a. Check of the second fixes
+
+A short browser test checked the second fixes (2026-11-28).
+
+| Item | Result | Evidence |
+|---|---|---|
+| B7, early unsend | Pass | The target was 22 km ahead. The chip showed "can catch up". |
+| B7, late unsend | Pass | The target was 308 km ahead, with 3h 05m to the arrival. The chip showed "too far ahead". |
+| O5, chat open | Pass | `cam` opened the chat and loaded it again. No old typing indicator showed. |
+| O5, live ping | Pass | The indicator showed "edi was typing… (5h 54m ago)" for approximately 8 s. |
+| `409` on `flights` | Not known | One `409` occurred in one run, probably during a send. Three later runs gave no `409`. The cause is not known. |
+
+The test sent `test: chip check`, `test: chip check 2` and `test: chip check 3` from `edi` to `cam`. The `rehearsal` clock is at 2026-12-11, at `1×`.
+
+These items were not checked: the chip "only if it stops", the chip for a target that stopped, and a chase after the fix.
+
+## 6. Observations
+
+- **O1. The unsend race ended at once.** The target pigeon stopped at 0 km in Edinburgh. Thus the chaser caught it at the start, and the map showed no race. This is the correct result for an unsend at once. With a lead of 42 virtual minutes, the race shows on the map (section 5). For the demo, let the target fly before the unsend.
+- **O2. `Reset` moves the virtual time back to the real time.** After `Reset`, the test flights were in the future or in the air again, and the pigeons were busy. Select `1×` between the tests. Select `Reset` only at the end of all tests.
+- **O3. Most pigeons were "starving".** The labels are correct. The seed sets `fed_at` to one hour before the real time of the seed (`scripts/lib/scenario.ts:185`). A pigeon is "starving" 34 hours or more after it was fed. A starving pigeon is 25% slower. For the demo, run the seed less than 12 hours before the demo, and keep the demo clock near the real time.
+- **O5. An old typing indicator showed again.** In the chat of `cam`, the text "edi was typing… (22h 42m ago)" showed. Nobody checked the cause.
+- **O6. The `rehearsal` clock is approximately 11 virtual days ahead** (2026-12-09, at `1×`).
+- **O4. The test rows stay in the database.** The flights table has no clock world column. The test messages also show in the `main` world. All of their bodies start with `test:`.
+
+## 7. Messages that the tests sent
+
+`test: chip check`, `test: chip check 2`, `test: chip check 3`, `test: race with a lead`, `test: not caught please ignore`, `test: verify eta`, `test: hello cam`, `test: second hello cam`, `test: third hello cam`, `test: group 1`, `test: group 2`, `test: group 3`, `test: please do not read this` and `test: too late to unsend`. The group chat has the name `test: group order`.

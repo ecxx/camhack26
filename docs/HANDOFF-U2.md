@@ -9,13 +9,13 @@ This document tells the U2 developer (or the U2 agent) the state of the project 
 | Check | Result |
 |---|---|
 | `npm run typecheck`, `npm run lint`, `npm run build` | Pass |
-| `npm test` | 326 tests pass (on `b5ce43c`) |
+| `npm test` | 354 tests pass |
 | `npm run seed -- --dry-run` | Pass |
-| `npm run e2e` (live database) | 22 checks pass |
+| `npm run e2e` (live database) | 27 checks pass |
 
 - All of the functions in `src/api/contract.ts` have a body. No stub is left.
 - Migrations `0001` to `0007` are on the live database. The demo accounts are `cam`, `edi`, `bri` and `nyc`.
-- A browser test run against the live database is in progress. See [HANDOFF-TESTS.md](HANDOFF-TESTS.md).
+- The browser test run is complete. The fixes are on `main`. See [TEST-RESULTS.md](TEST-RESULTS.md).
 
 ## 2. Rules
 
@@ -26,12 +26,12 @@ This document tells the U2 developer (or the U2 agent) the state of the project 
 
 ## 3. Done: breadcrumbs and eggs (tasks 18 and 19)
 
-The branch `u2/breadcrumbs-eggs` contains tasks 18 and 19. Merge it to `main` after a review. The rules are in INTERFACE §11.1.1.
+Tasks 18 and 19 are on `main` (from the branch `u2/breadcrumbs-eggs`). The rules are in INTERFACE §11.1.1.
 
 | Check | Result |
 |---|---|
 | `npm run typecheck`, `npm run lint`, `npm run build` | Pass |
-| `npm test` | 348 tests pass (22 new tests for lures and eggs) |
+| `npm test` | 354 tests pass after the merge of `main` (22 new tests for lures and eggs) |
 | `npm run e2e` (live database) | 27 checks pass (5 new checks for lures and eggs) |
 | Headless browser, `cam`, world `rehearsal` | Scatter, wild flight hidden on `/sky`, landing and wild pigeon pass. Chicks pass. |
 
@@ -61,7 +61,7 @@ The branch `u2/breadcrumbs-eggs` contains tasks 18 and 19. Merge it to `main` af
 
 `docs/TRACKER.md` lists the other open U2 tasks: 16 (swaps), 17 (jet lag in the flows), 12 (polish) and the removal of the two fallback files.
 
-Do not start the tasks that change the send, unsend or receipt code (16, 17 and the fallback files) until the browser test run is complete. A change to that code during the test run makes the test results unclear.
+The browser test run is complete, so tasks 16, 17 and the fallback files can start. The fixes changed `src/api/receipts.ts`, `src/api/typing.ts` and `src/pages/Conversation.tsx`. Make new branches from the current `main`.
 
 ## 5. Known points
 - The flights table has no clock world column. All clock worlds share the same flights.
