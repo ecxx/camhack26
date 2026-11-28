@@ -30,6 +30,8 @@ export const PERSONALITY: Record<Personality, { icon: IconName; label: string; b
   showoff: { icon: 'sunglasses', label: 'Show-off', blurb: 'Takes the scenic route so people see. Never says no to a race.', tone: 'sun' },
   loyal: { icon: 'heart', label: 'Loyal', blurb: 'Hardly ever stops. Flies home 15% faster.', tone: 'mint' },
   chaotic: { icon: 'spiral', label: 'Chaotic', blurb: 'Things happen around this bird. Mostly bad ones.', tone: 'bubblegum' },
+  fussy: { icon: 'rain', label: 'Fussy', blurb: 'Hates rain. Too busy complaining to notice hawks.', tone: 'sky' },
+  disorganised: { icon: 'question', label: 'Disorganised', blurb: 'A bit faster. Takes a lot of wrong turns.', tone: 'coral' },
 };
 
 /** 'limping' is a display-only extra: a pigeon that flies home after a lost delivery. */

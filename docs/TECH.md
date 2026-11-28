@@ -127,7 +127,7 @@ The send buttons offer only pigeons that are `home`. This makes the number of pi
 | Table | Key fields |
 |---|---|
 | `users` | id, username, home_lat, home_lng, home_label, tz (IANA name, §8.10) |
-| `pigeons` | id, owner_id, name, personality (`lazy`/`showoff`/`loyal`/`chaotic`), base_speed_kmh, fed_at, source (`starter`/`wild`/`egg`/`stray`), parent_id?, egg_id? (**unique**), lure_id? (**unique**), skin |
+| `pigeons` | id, owner_id, name, personality (`lazy`/`showoff`/`loyal`/`chaotic`/`fussy`/`disorganised`), base_speed_kmh, fed_at, source (`starter`/`wild`/`egg`/`stray`), parent_id?, egg_id? (**unique**), lure_id? (**unique**), skin |
 | `conversations` | id, title, is_group, created_at |
 | `conversation_members` | conversation_id, user_id |
 | `messages` | id, conversation_id, sender_id, sender_tz, body, reply_to?, sent_at, is_system (for "please ignore my last message") |
@@ -237,9 +237,10 @@ Compute `bearing` for each path segment, because it changes along a great circle
 | Distracted by a Greggs | 6% | stall 20–90 min | lazy ×2 |
 | Toddler with bread | 4% | stall 10–30 min, -3% speed after | |
 | Wind turbine dodge | 3% | detour: stall worth +5 km of flight | |
-| Hawk / falconer | 2% | **lost** (4%), else scared detour: stall worth +20–60 km | gov_drone halves |
+| Hawk / falconer | 2% | **lost** (4%), else scared detour: stall worth +20–60 km | gov_drone halves, fussy ×0.3 |
 | Rival corporate pigeons | 3% | race: lose → delay, win → bonus | showoff ×3 |
-| Rain / storm | weather-driven | speed ×0.6 or grounded 1h | |
+| Rain / storm | weather-driven | speed ×0.6 or grounded 1h | fussy: speed ×0.4, grounded from 4 mm/h |
+| Wrong turn | 0% | detour: stall worth +10–30 km | disorganised 5% |
 | Power line rest | 4% | +10% speed after | needs battery_pack (stretch) |
 
 Each event does one of three actions:
@@ -260,9 +261,13 @@ Personality is a modifier object:
 - `showoff {rivalMult: 3, scenicProb: 0.6}`
 - `loyal {stallMult: 0.5, returnSpeed: 1.15}`
 - `chaotic {eventMult: 1.8}`
+- `fussy {rainSpeed: 0.4, stormMm: 4, hawkMult: 0.3}`
+- `disorganised {speed: 1.05, wrongTurnP: 0.05}`
+
+The default values are `rainSpeed: 0.6`, `stormMm: 8`, `hawkMult: 1` and `wrongTurnP: 0`. A fussy pigeon stops for 1 h when the rain is 4 mm/h or more. Below 8 mm/h, the label is "☔ Refused to fly in this rain". A wrong turn uses the RNG stream `wrongturn`, so it does not move the other events of a seed.
 
 **Determinism:**
-- Use separate RNG sub-streams (`events`, `scenic`, `smudge`; a cyrb128 hash that feeds mulberry32). Then a fallback code path cannot shift later draws.
+- Use separate RNG sub-streams (`events`, `scenic`, `smudge`, `wrongturn`; a cyrb128 hash that feeds mulberry32). Then a fallback code path cannot shift later draws.
 - Store each discrete outcome on the flight. Never derive it again on another client, because `Math.sin`/`cos` are not bit-identical across browsers.
 
 ---

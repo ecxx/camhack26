@@ -12,15 +12,36 @@ export interface PersonalityMods {
   returnSpeed: number;
   /** Multiplies probability of all random events. */
   eventMult: number;
+  /** Airspeed multiplier in rain (precipitation >= 2 mm/h). */
+  rainSpeed: number;
+  /** Precipitation (mm/h) at which the pigeon stops for an hour. 8 = only a storm grounds it. */
+  stormMm: number;
+  /** Multiplies probability of hawk events (scares and losses). */
+  hawkMult: number;
+  /** Per-bucket probability of a wrong turn (own RNG stream 'wrongturn'). 0 = never. */
+  wrongTurnP: number;
 }
 
-const BASE: PersonalityMods = { speed: 1, stallMult: 1, rivalMult: 1, scenicProb: 0.3, returnSpeed: 1, eventMult: 1 };
+const BASE: PersonalityMods = {
+  speed: 1,
+  stallMult: 1,
+  rivalMult: 1,
+  scenicProb: 0.3,
+  returnSpeed: 1,
+  eventMult: 1,
+  rainSpeed: 0.6,
+  stormMm: 8,
+  hawkMult: 1,
+  wrongTurnP: 0,
+};
 
 export const PERSONALITIES: Record<Personality, PersonalityMods> = {
   lazy: { ...BASE, speed: 0.9, stallMult: 2 },
   showoff: { ...BASE, rivalMult: 3, scenicProb: 0.6 },
   loyal: { ...BASE, stallMult: 0.5, returnSpeed: 1.15 },
   chaotic: { ...BASE, eventMult: 1.8 },
+  fussy: { ...BASE, rainSpeed: 0.4, stormMm: 4, hawkMult: 0.3 },
+  disorganised: { ...BASE, speed: 1.05, wrongTurnP: 0.05 },
 };
 
 export const HOUR_MS = 3_600_000;
@@ -34,7 +55,7 @@ export function hungerSpeedMult(nowMs: number, fedAtMs: number): number {
   return 1 - 0.25 * hungry(nowMs, fedAtMs);
 }
 
-const ALL_PERSONALITIES: readonly Personality[] = ['lazy', 'showoff', 'loyal', 'chaotic'];
+export const ALL_PERSONALITIES: readonly Personality[] = ['lazy', 'showoff', 'loyal', 'chaotic', 'fussy', 'disorganised'];
 
 /** Chance that a hatched chick has the personality of its parent (TECH 8.6). */
 export const EGG_INHERIT_PROB = 0.8;
