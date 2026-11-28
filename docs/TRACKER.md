@@ -57,6 +57,7 @@ Do these tasks before the build starts. Most of them are manual tasks in the Sup
 | S16 | Set the Supabase Site URL to the Vercel URL (Authentication → URL Configuration) | 👤 | Do this after S15. |
 | S17 | Install Docker Desktop or OrbStack | 👤 | Optional. It is necessary for the local backup stack (D4). |
 | S18 | Write the interface contract (`docs/INTERFACE.md`, `src/api/contract.ts`) | ✅ | The "⛔ Wait" parts in section 3 can start now. Each owner fills in the stubs in `src/api/contract.ts`. |
+| S19 | Apply migration `0007_demo_passwords.sql` (`npx supabase db push`). Then run `npm run seed -- --users-only` | 👤 | The login of `edi`, `bri` and `nyc` (password = username) needs this. The command changes only the 4 demo accounts. It does not reset the seed data. |
 
 ---
 
@@ -74,7 +75,7 @@ Each person works on a separate branch and merges to `main` with a pull request.
 
 | # | Task | Owner | Hrs | Status | Notes |
 |---|---|---|---|---|---|
-| 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | 🔄 | The code is complete: sign-in, onboarding, place search, session gate and the demo user switch. The Vercel deploy waits for S15 and S16. |
+| 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | 🔄 | The code is complete: sign-in, onboarding, place search, session gate, the login form, the logout button and the demo user switch. Login: `cam` uses `DEMO_PASSWORD`, the other demo accounts use their username as the password (S19). The Vercel deploy waits for S15 and S16. |
 | 2 | Flight engine: distance, wind, headwind, timeline builder, seeded RNG, unit tests | U1 | 9 | ✅ | The scaffold did the engine core. `src/api/plan.ts` has `planFlight`, `planReturnFlight`, `planInterceptFlight`, `canIntercept` and `derivePigeonStatus`, with 18 tests. |
 | 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | ✅ | `/secrets/director` shows live flights from `useMyFlights()`, with a Live / Demo switch. It uses `usePigeonsByIds(ids)` for the pigeon names. The demo sign-in is at `/secrets/users`. Not yet tested with live data in a browser. |
 | 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | U2 | 8 | 🔄 | The code and the unit tests are complete. The pages are `/inbox`, `/new` and `/chat/:id`. The old `/c/:id` route redirects to `/chat/:id`. A test against the live database is not done. |

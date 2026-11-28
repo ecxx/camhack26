@@ -6,11 +6,16 @@
 //   npm run seed -- --world demo2                seed another throwaway world
 //   npm run seed -- --world main --yes-main      seed the main world (the night before the demo)
 //   npm run seed -- --target-departs-in 5        the interception target departs 5 virtual min after now
+//   npm run seed -- --users-only                 create the demo accounts and set their passwords, touch no other data
 //
 //   .env.seed.local:
 //     SUPABASE_URL=https://xxxx.supabase.co
 //     SUPABASE_SERVICE_ROLE_KEY=...
-//     DEMO_PASSWORD=...            (shared password for the 4 demo accounts)
+//     DEMO_PASSWORD=...            (the password of `cam`, the director)
+//
+// Passwords: `cam` uses DEMO_PASSWORD. Every other demo account uses its username (`edi` / `edi`).
+// The Auth API rejects a password under 6 characters, so the script sets those with the
+// service-role RPC `set_demo_password` (migration 0007).
 //
 // What it makes (TECH.md section 10): 4 demo users, 17 pigeons, 5 conversations (three 1:1 chats,
 // a chat with New York, a 3-person group), their messages, and the delivery and return flights.
@@ -22,7 +27,7 @@
 // Not seeded: seed_spend rows (the balance is derived from landed returns).
 import { readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { DEMO_USERS } from './lib/demo';
+import { DEMO_USERS, usesSharedPassword } from './lib/demo';
 import { MIN } from './lib/flights';
 import { buildScenario, detId, round, type Scenario } from './lib/scenario';
 import { loadRigged } from './lib/script';
@@ -35,6 +40,7 @@ const opt = (name: string, def: string) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : def;
 };
 const DRY = flag('--dry-run');
+const USERS_ONLY = flag('--users-only');
 const WORLD = opt('--world', 'rehearsal');
 const TARGET_IN_MIN = Number(opt('--target-departs-in', '0'));
 
@@ -110,7 +116,10 @@ async function must<T>(label: string, p: PromiseLike<{ data: T; error: { message
   return (data ?? []) as NonNullable<T>;
 }
 
-async function ensureUser(sb: SupabaseClient, password: string, u: (typeof DEMO_USERS)[number]): Promise<string> {
+async function ensureUser(sb: SupabaseClient, sharedPassword: string, u: (typeof DEMO_USERS)[number]): Promise<string> {
+  const shared = usesSharedPassword(u.username);
+  // A new account without the shared password gets a random strong password first. set_demo_password replaces it below.
+  const password = shared ? sharedPassword : `${crypto.randomUUID()}A1!`;
   const { data, error } = await sb.auth.admin.createUser({
     email: u.email,
     password,
@@ -119,11 +128,19 @@ async function ensureUser(sb: SupabaseClient, password: string, u: (typeof DEMO_
   });
   let id = data?.user?.id;
   if (error) {
-    // Already exists: look it up.
+    // Already exists: look it up. Then set the shared password again (DEMO_PASSWORD can change).
     const { data: list, error: e2 } = await sb.auth.admin.listUsers({ perPage: 1000 });
     if (e2) throw e2;
     id = list.users.find((x) => x.email === u.email)?.id;
     if (!id) throw error;
+    if (shared) {
+      const { error: e3 } = await sb.auth.admin.updateUserById(id, { password: sharedPassword });
+      if (e3) throw new Error(`set password of ${u.username}: ${e3.message}`);
+    }
+  }
+  if (!shared) {
+    const { error: e4 } = await sb.rpc('set_demo_password', { p_user: id, p_password: u.username });
+    if (e4) throw new Error(`set password of ${u.username}: ${e4.message} (is migration 0007_demo_passwords.sql on the database?)`);
   }
   const { error: pErr } = await sb.from('users').upsert({
     id,
@@ -272,7 +289,7 @@ async function main() {
     console.error('Missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY (put them in .env.seed.local).');
     process.exit(1);
   }
-  // No default: the repo is on GitHub, so a committed password would open the demo accounts to anyone.
+  // No default: the repo is on GitHub, so a committed password would open the director account to anyone.
   const password = process.env.DEMO_PASSWORD;
   if (!password || password.length < 8) {
     console.error('Set DEMO_PASSWORD (8+ chars) in .env.seed.local.');
@@ -283,7 +300,13 @@ async function main() {
   const userIds: Record<string, string> = {};
   for (const u of DEMO_USERS) {
     userIds[u.username] = await ensureUser(sb, password, u);
-    console.log(`user ${u.username} -> ${userIds[u.username]}`);
+    console.log(`user ${u.username} -> ${userIds[u.username]} (password: ${usesSharedPassword(u.username) ? 'DEMO_PASSWORD' : 'the username'})`);
+  }
+
+  if (USERS_ONLY) {
+    await must('directors', sb.from('directors').upsert({ user_id: userIds.cam }).select());
+    console.log(`director -> cam (${userIds.cam})\nDone (--users-only): no seed data was changed.`);
+    return;
   }
 
   const now = round(await worldNow(sb, WORLD));
@@ -297,7 +320,7 @@ async function main() {
   // The 'cam' demo account drives the clock (set_clock / reset_clock check this table).
   await must('directors', sb.from('directors').upsert({ user_id: userIds.cam }).select());
   console.log(`director -> cam (${userIds.cam})`);
-  console.log(`Done. Demo users share the password in DEMO_PASSWORD. Virtual now was ${now}.`);
+  console.log(`Done. cam uses DEMO_PASSWORD. The other demo users use their username as the password. Virtual now was ${now}.`);
 }
 
 main().catch((e) => {

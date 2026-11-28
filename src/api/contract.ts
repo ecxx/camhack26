@@ -419,6 +419,12 @@ export { useSession } from './auth';
 export { signInWithPassword } from './auth';
 
 /**
+ * Login form: username and password. The email is `<username>@pigeonpost.test`.
+ * Throws ContractError 'invalid' for an empty field and 'forbidden' for a wrong username or password.
+ */
+export { signInWithUsername } from './auth';
+
+/**
  * Anonymous sign-up. Steps: signInAnonymously, insert users row, createStarterFlock.
  * Throws ContractError 'username_taken' on a unique violation of users.username.
  */

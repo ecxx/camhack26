@@ -2,7 +2,8 @@
 // Drives the real src/api functions against the LIVE Supabase project, as the demo users cam and edi
 // and as anon. Anon key only: no service role, no deletes, no clock changes. It writes a few rows
 // (a message, a delivery flight, a second message, a system message, an interceptor) for the demo accounts.
-// Env: .env.local (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) and .env.seed.local (DEMO_PASSWORD only).
+// Env: .env.local (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) and .env.seed.local (DEMO_PASSWORD only, for cam).
+// edi signs in with its username as the password (the seed rule).
 import { readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_USERS } from './lib/demo';
@@ -19,7 +20,7 @@ import {
   type UserRow,
 } from '../src/api/contract';
 import { setClientForTests } from '../src/api/internal';
-import { signInWithPassword } from '../src/api/auth';
+import { signInWithPassword, signInWithUsername } from '../src/api/auth';
 import { findOrCreateDirect } from '../src/api/conversations';
 import { sendMessage, fetchMessages } from '../src/api/messages';
 import { markRead, ensureReturnFlight, returnTiming } from '../src/api/receipts';
@@ -110,7 +111,7 @@ async function main() {
   });
   as(ediC);
   await check('sign in edi, profile row', async () => {
-    ediProfile = await signInWithPassword(ediDemo.email, PASSWORD!);
+    ediProfile = await signInWithUsername(ediDemo.username, ediDemo.username);
     must(ediProfile.id, 'no profile');
     return `username ${ediProfile.username}`;
   });

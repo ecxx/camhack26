@@ -27,6 +27,12 @@ export const DEMO_USERS: DemoUser[] = [
   { username: 'nyc', email: 'nyc@pigeonpost.test', lat: 40.7128, lng: -74.006, label: 'New York', tz: 'America/New_York' },
 ];
 
+/**
+ * Sign-in password rule. `cam` (the director: it drives the clock) uses the secret DEMO_PASSWORD.
+ * All other demo accounts use their username as the password (for example `edi` / `edi`).
+ */
+export const usesSharedPassword = (username: string): boolean => username === 'cam';
+
 export const homeOf = (username: string): LngLat => {
   const u = DEMO_USERS.find((x) => x.username === username);
   if (!u) throw new Error(`Unknown demo user ${username}`);

@@ -138,13 +138,17 @@ Serves TECH.md section 9 (auth) and section 3 (`users`).
 |---|---|---|---|
 | `useSession()` | Returns `{ userId, profile, loading, error }`. `profile` is `null` until onboarding is done. | all pages, the map | none |
 | `signInWithPassword(email, password)` | Signs in a demo account. Returns the profile. For the user switch menu. | the debug menu | `forbidden` for a wrong password |
+| `signInWithUsername(username, password)` | Signs in with a username and a password. The email is `<username>@pigeonpost.test` (trimmed, lower case). Returns the profile. Only the demo accounts have a password. | the login form (onboarding page), the debug menu | `invalid` for an empty field. `forbidden` for a wrong username or password. |
 | `signUpAnonymous(input)` | Calls `signInAnonymously`. Inserts the `users` row. Then calls `createStarterFlock`. Returns the profile and the pigeons. | onboarding page | `username_taken` on `23505`. `network` on a sign-in error. |
-| `signOut()` | Ends the session. | the debug menu | none |
+| `signOut()` | Ends the session. | the debug menu, the logout button | none |
+| `isAnonymousSession()` | Returns `true` if the current session is an anonymous account. An anonymous account has no password, so a sign-out loses it. | the logout button | none |
 | `geocodePlace(query)` | Returns up to 5 places for the home pin. Returns `[]` for no result. | onboarding page | `network` |
 | `getUsers(ids)` and `useUsers(ids)` | Return the `users` rows for the ids. Unknown ids are not in the result. | pages, the map | `network` |
 | `searchUsers(prefix)` | Returns up to 10 users with a username that starts with the prefix. | new chat page | `network` |
 
 `OnboardingInput` is `{ username, homeLat, homeLng, homeLabel, tz }`. The username has 2 to 24 characters. The UI sets `tz` from `Intl.DateTimeFormat().resolvedOptions().timeZone`.
+
+Demo passwords: `cam` (the director) uses the secret `DEMO_PASSWORD`. The other demo accounts use their username as the password (for example `edi` / `edi`).
 
 If the `users` insert fails after the sign-in, the session stays. The next call of `signUpAnonymous` must reuse the session. It must not sign in again.
 
@@ -460,7 +464,7 @@ Rules:
 
 | Function | Owner | Why |
 |---|---|---|
-| `useSession`, `signInWithPassword`, `signUpAnonymous`, `signOut`, `geocodePlace` | U2 | Sign-in and onboarding |
+| `useSession`, `signInWithPassword`, `signInWithUsername`, `signUpAnonymous`, `signOut`, `geocodePlace` | U2 | Sign-in and onboarding |
 | `getUsers`, `useUsers`, `searchUsers` | U2 | Show names. Start a chat. |
 | `usePigeons`, `createStarterFlock` | U2 | Starter pigeons |
 | `useConversations`, `useConversation`, `findOrCreateDirect` | U2 | The 1:1 chat shell |

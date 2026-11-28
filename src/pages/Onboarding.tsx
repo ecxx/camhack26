@@ -3,7 +3,7 @@ import { ContractError } from '../api/contract';
 import Icon from '../ui/Icon';
 import Pigeon from '../ui/Pigeon';
 import { Button, Card, Cloud, cx } from '../ui/kit';
-import { geocodePlaceWithTz, signUpAnonymous, USERNAME_MAX, USERNAME_MIN, type GeoPlaceWithTz } from '../api/auth';
+import { geocodePlaceWithTz, signInWithUsername, signUpAnonymous, USERNAME_MAX, USERNAME_MIN, type GeoPlaceWithTz } from '../api/auth';
 
 const browserTz = (): string => {
   try {
@@ -31,8 +31,21 @@ const errorText = (e: unknown): string => {
   return 'Something went wrong. Try again.';
 };
 
-/** Sign-up: a username and a home loft. Calls signUpAnonymous (which also hatches 2 starter pigeons). */
+const signInErrorText = (e: unknown): string => {
+  if (e instanceof ContractError) {
+    if (e.code === 'forbidden') return 'Coo? No loft answers to that name and password. Check them and try again.';
+    if (e.code === 'offline') return 'The pigeons cannot find the server. They are not good with wifi.';
+  }
+  return 'A gust of wind blew your sign-in off course. Try again.';
+};
+
+/**
+ * Sign-up: a username and a home loft. Calls signUpAnonymous (which also hatches 2 starter pigeons).
+ * Sign-in: a username and a password. Calls signInWithUsername (accounts with a password only).
+ */
 export default function Onboarding() {
+  const [mode, setMode] = useState<'signup' | 'signin'>('signup');
+  const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<GeoPlaceWithTz[]>([]);
@@ -82,8 +95,30 @@ export default function Onboarding() {
     setResults([]);
   };
 
+  const canSignIn = name.length > 0 && password.length > 0 && !submitting;
+
+  const switchMode = (next: 'signup' | 'signin') => {
+    setMode(next);
+    setStep(0);
+    setError(null);
+    setPassword('');
+  };
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (mode === 'signin') {
+      if (!canSignIn) return;
+      setSubmitting(true);
+      setError(null);
+      try {
+        await signInWithUsername(name, password);
+        // The session store now has the profile: the gate shows the app.
+      } catch (err) {
+        setError(signInErrorText(err));
+        setSubmitting(false);
+      }
+      return;
+    }
     if (step === 0) {
       if (nameOk) setStep(1);
       return;
@@ -134,7 +169,7 @@ export default function Onboarding() {
           <p className="font-display text-xl font-bold lg:invisible">
             Pigeon<span className="text-coral">Post</span>
           </p>
-          <ol className="flex items-center gap-2" aria-label="Progress">
+          <ol className={cx('flex items-center gap-2', mode === 'signin' && 'invisible')} aria-label="Progress">
             {STEPS.map((s, i) => (
               <li key={s} className={cx('h-3 rounded-full border-2 border-ink transition-all', i === step ? 'w-10 bg-coral' : i < step ? 'w-3 bg-ink' : 'w-3 bg-white')} aria-current={i === step ? 'step' : undefined}>
                 <span className="sr-only">{s}</span>
@@ -143,7 +178,41 @@ export default function Onboarding() {
           </ol>
         </div>
 
-        {step === 0 && (
+        {mode === 'signin' && (
+          <section className="animate-float-up flex flex-1 flex-col gap-6 lg:flex-none">
+            <div className="mx-auto animate-bob">
+              <Pigeon size={150} skin="classic" personality="showoff" />
+            </div>
+            <div className="text-center">
+              <h1 className="text-4xl font-bold">Welcome back!</h1>
+              <p className="mt-2 text-ink-soft">Sign in to your loft. Your pigeons missed you.</p>
+            </div>
+            <div className="space-y-3">
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                maxLength={USERNAME_MAX}
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="Your name"
+                aria-label="Username"
+                className="w-full rounded-full border-2 border-ink bg-white px-5 py-3 text-center font-display text-2xl shadow-sticker outline-none focus:bg-sun-soft"
+              />
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                placeholder="Password"
+                aria-label="Password"
+                className="w-full rounded-full border-2 border-ink bg-white px-5 py-3 text-center font-display text-2xl shadow-sticker outline-none focus:bg-sun-soft"
+              />
+            </div>
+          </section>
+        )}
+
+        {mode === 'signup' && step === 0 && (
           <section className="animate-float-up flex flex-1 flex-col gap-6 lg:flex-none">
             <div className="mx-auto animate-bob">
               <Pigeon size={150} skin="classic" personality="showoff" />
@@ -171,7 +240,7 @@ export default function Onboarding() {
           </section>
         )}
 
-        {step === 1 && (
+        {mode === 'signup' && step === 1 && (
           <section className="animate-float-up flex flex-1 flex-col gap-4 lg:flex-none">
             <div>
               <h1 className="text-4xl font-bold">Where is your loft?</h1>
@@ -227,27 +296,49 @@ export default function Onboarding() {
         )}
 
         <div className="mt-8 flex gap-3 lg:mt-10">
-          {step > 0 && (
-            <Button tone="paper" size="lg" aria-label="Back" onClick={() => setStep(0)} disabled={submitting}>
-              <Icon name="return" size={20} />
-            </Button>
-          )}
-          {step === 0 ? (
-            <Button tone="coral" size="lg" className="flex-1" disabled={!nameOk} onClick={() => setStep(1)}>
-              Next
+          {mode === 'signin' ? (
+            <Button type="submit" tone="coral" size="lg" className="flex-1" disabled={!canSignIn}>
+              {submitting ? 'Opening your loft...' : 'Sign in'}
             </Button>
           ) : (
-            <Button type="submit" tone="coral" size="lg" className="flex-1" disabled={!canSubmit}>
-              {submitting ? (
-                'Hatching your pigeons...'
-              ) : (
-                <>
-                  Let us fly <Icon name="send" size={20} />
-                </>
-              )}
-            </Button>
+            <>
+            {step > 0 && (
+              <Button tone="paper" size="lg" aria-label="Back" onClick={() => setStep(0)} disabled={submitting}>
+                <Icon name="return" size={20} />
+              </Button>
+            )}
+            {step === 0 ? (
+              <Button tone="coral" size="lg" className="flex-1" disabled={!nameOk} onClick={() => setStep(1)}>
+                Next
+              </Button>
+            ) : (
+              <Button type="submit" tone="coral" size="lg" className="flex-1" disabled={!canSubmit}>
+                {submitting ? (
+                  'Hatching your pigeons...'
+                ) : (
+                  <>
+                    Let us fly <Icon name="send" size={20} />
+                  </>
+                )}
+              </Button>
+            )}
+            </>
           )}
         </div>
+
+        {step === 0 && (
+          <p className="mt-4 text-center text-sm text-ink-soft">
+            {mode === 'signup' ? 'Already have a loft? ' : 'New here? '}
+            <button
+              type="button"
+              onClick={() => switchMode(mode === 'signup' ? 'signin' : 'signup')}
+              disabled={submitting}
+              className="font-bold text-ink underline"
+            >
+              {mode === 'signup' ? 'Sign in' : 'Make a loft'}
+            </button>
+          </p>
+        )}
       </form>
     </div>
   );

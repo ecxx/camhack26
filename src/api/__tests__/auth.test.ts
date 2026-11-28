@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { escapeLike, parseGeocoding, searchUsers, signInWithPassword, signUpAnonymous } from '../auth';
+import { emailForUsername, escapeLike, isAnonymousSession, parseGeocoding, searchUsers, signInWithPassword, signInWithUsername, signUpAnonymous } from '../auth';
 import type { OnboardingInput, PigeonRow, UserRow } from '../contract';
 import { getSessionState, resetSessionStoreForTests, setClientForTests } from '../internal';
 import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from './fakeSupabase';
@@ -164,6 +164,44 @@ describe('signInWithPassword', () => {
     });
     setClientForTests(fake.client);
     await expect(signInWithPassword('cam@pigeonpost.test', 'bad')).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('signInWithUsername', () => {
+  it('maps the username to the demo email', async () => {
+    const fake = fakeClient((call) => ({ data: call.table === 'users' ? profile('demo-2') : null, error: null }), null);
+    setClientForTests(fake.client);
+    await expect(signInWithUsername('  Edi ', 'edi')).resolves.toMatchObject({ id: 'demo-2' });
+    expect(fake.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'edi@pigeonpost.test', password: 'edi' });
+    expect(emailForUsername('NYC')).toBe('nyc@pigeonpost.test');
+  });
+
+  it('rejects an empty field without a request', async () => {
+    const fake = fakeClient(() => ({ data: null, error: null }), null);
+    setClientForTests(fake.client);
+    await expect(signInWithUsername(' ', 'pw')).rejects.toMatchObject({ code: 'invalid' });
+    await expect(signInWithUsername('edi', '')).rejects.toMatchObject({ code: 'invalid' });
+    expect(fake.auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('maps wrong credentials to forbidden', async () => {
+    const fake = fakeClient(() => ({ data: null, error: null }), null);
+    fake.auth.signInWithPassword.mockResolvedValueOnce({
+      data: { user: null, session: null },
+      error: { message: 'Invalid login credentials', status: 400, code: 'invalid_credentials' },
+    });
+    setClientForTests(fake.client);
+    await expect(signInWithUsername('bri', 'nope')).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('isAnonymousSession', () => {
+  it('reads is_anonymous from the session user', async () => {
+    const fake = fakeClient(() => ({ data: null, error: null }), 'u1');
+    setClientForTests(fake.client);
+    await expect(isAnonymousSession()).resolves.toBe(false);
+    fake.auth.getSession.mockResolvedValueOnce({ data: { session: { user: { id: 'u1', is_anonymous: true } } }, error: null });
+    await expect(isAnonymousSession()).resolves.toBe(true);
   });
 });
 

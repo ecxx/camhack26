@@ -66,6 +66,7 @@ const PATHS = {
   spiral: 'M12 12a1 1 0 0 1 2 0 3 3 0 0 1-5 1.5 4.5 4.5 0 0 1 3-6.5 6 6 0 0 1 6.5 6.5A8 8 0 0 1 9 20',
   // director
   lock: 'M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4',
+  logout: 'M10 4H5v16h5 M15 8l4 4-4 4 M19 12H9',
   flask: 'M9 3h6 M10 3v6l-6 11h16l-6-11V3 M7 15h10',
   sparkle: 'M12 3v4 M12 17v4 M3 12h4 M17 12h4 M6 6l2.5 2.5 M15.5 15.5 18 18 M18 6l-2.5 2.5 M8.5 15.5 6 18',
 } as const;

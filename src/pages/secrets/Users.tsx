@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { ContractError } from '../../api/contract';
-import { signInWithPassword, signOut, useSession } from '../../api/auth';
+import { signInWithUsername, signOut, useSession } from '../../api/auth';
 import { Link } from 'react-router-dom';
 import StaffFrame from '../../components/secrets/StaffFrame';
 import { Button, Card, LinkButton, cx } from '../../ui/kit';
 
-/** Demo accounts from scripts/seed.ts. They share the password in DEMO_PASSWORD (not in the repo). */
+/**
+ * Demo accounts from scripts/seed.ts. `cam` (the director) uses DEMO_PASSWORD (not in the repo).
+ * The other accounts use their username as the password.
+ */
 const DEMO_ACCOUNTS = [
-  { username: 'cam', email: 'cam@pigeonpost.test' },
-  { username: 'edi', email: 'edi@pigeonpost.test' },
-  { username: 'bri', email: 'bri@pigeonpost.test' },
-  { username: 'nyc', email: 'nyc@pigeonpost.test' },
+  { username: 'cam', needsDemoPassword: true },
+  { username: 'edi', needsDemoPassword: false },
+  { username: 'bri', needsDemoPassword: false },
+  { username: 'nyc', needsDemoPassword: false },
 ] as const;
 
 const PW_KEY = 'pigeonpost.demoPassword';
@@ -37,16 +40,16 @@ export default function SecretsUsers() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const switchTo = async (email: string) => {
-    if (!password) {
-      setError('Enter the demo password first.');
+  const switchTo = async (account: (typeof DEMO_ACCOUNTS)[number]) => {
+    if (account.needsDemoPassword && !password) {
+      setError(`Enter the demo password for @${account.username} first.`);
       return;
     }
-    setBusy(email);
+    setBusy(account.username);
     setError(null);
     try {
-      writePw(password);
-      await signInWithPassword(email, password);
+      if (account.needsDemoPassword) writePw(password);
+      await signInWithUsername(account.username, account.needsDemoPassword ? password : account.username);
     } catch (e) {
       setError(e instanceof ContractError && e.code === 'forbidden' ? 'Wrong password.' : 'Sign-in failed.');
     } finally {
@@ -67,7 +70,7 @@ export default function SecretsUsers() {
   };
 
   return (
-    <StaffFrame title="Demo users" note="Sign in as a demo account on this laptop.">
+    <StaffFrame title="Demo users" note="Sign in as a demo account on this laptop. Only @cam needs the demo password.">
       <Card className="space-y-3 p-4">
         <p className="text-sm text-ink-soft">
           Now: {session.profile ? `@${session.profile.username}` : session.userId ? 'no profile yet' : 'signed out'}
@@ -76,19 +79,19 @@ export default function SecretsUsers() {
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Demo password"
+          placeholder="Demo password (for @cam)"
           autoComplete="off"
           className="w-full rounded-2xl border-2 border-ink bg-white px-3 py-2"
         />
         <div className="grid grid-cols-2 gap-2">
           {DEMO_ACCOUNTS.map((a) => (
             <Button
-              key={a.email}
+              key={a.username}
               tone="sky"
               disabled={busy !== null || session.profile?.username === a.username}
-              onClick={() => void switchTo(a.email)}
+              onClick={() => void switchTo(a)}
             >
-              {busy === a.email ? '...' : `@${a.username}`}
+              {busy === a.username ? '...' : `@${a.username}`}
             </Button>
           ))}
         </div>
