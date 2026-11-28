@@ -1,43 +1,74 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { now, useNow } from '../clock';
+import { clockWorld, now, useClock, useNow } from '../clock';
 import { hasBackend, useSession, useUsers } from '../api/auth';
 import { useMyFlights } from '../api/flights';
-import { usePigeons } from '../api/pigeons';
+import { usePigeonsByIds } from '../api/pigeons';
 import type { FlightRec, PigeonRow, UserRow } from '../api/contract';
-import DevUserSwitch from '../app/DevUserSwitch';
 import { DirectorPanel, MultiFlightMap } from '../map';
 import { buildDemoWorld } from '../map/demoFlights';
-import { flightEndInfos } from '../map/MultiFlightMap';
+import DemoScript from '../components/secrets/DemoScript';
+import FlightList from '../components/secrets/FlightList';
+import StaffFrame from '../components/secrets/StaffFrame';
+import Icon from '../ui/Icon';
+import { cx } from '../ui/kit';
+import { clockText, dayText } from '../ui/time';
+import { supabase } from '../api/supabase';
 
 type Source = 'live' | 'demo';
-type Status = 'waiting' | 'in the air' | 'landed' | 'lost' | 'caught';
 
 const toMap = <T extends { id: string }>(rows: readonly T[]): Map<string, T> => new Map(rows.map((r) => [r.id, r]));
 
-/** Status at virtual time t. Reveals an outcome only after its time has passed. */
-function statusAt(rec: FlightRec, endAt: number | undefined, how: string | undefined, t: number): Status {
-  if (t < rec.flight.departsAt) return 'waiting';
-  const end = endAt ?? rec.flight.arrivesAt;
-  if (t < end) return 'in the air';
-  if (how === 'lost') return 'lost';
-  if (how === 'intercepted' || how === 'caught') return 'caught';
-  return 'landed';
+const WORLDS = [
+  { id: 'main', note: 'DANGER: the shared world. The pre-sent flights live here. Leave it at 1x until the pitch.', locked: true },
+  { id: 'rehearsal', note: 'A throwaway world. Warp it as much as you like.', locked: false },
+] as const;
+
+/** Who is signed in. The client cannot read the directors table, so director status shows after the first attempt. */
+function WhoAmI() {
+  const session = useSession();
+  const [demoAccount, setDemoAccount] = useState(false);
+  useEffect(() => {
+    if (!supabase || !session.userId) return;
+    void supabase.auth.getUser().then(({ data }) => setDemoAccount(/@pigeonpost\.test$/.test(data.user?.email ?? '')));
+  }, [session.userId]);
+  let who = 'Not signed in';
+  if (session.loading) who = 'Checking the session...';
+  else if (session.userId) who = demoAccount && session.profile ? `@${session.profile.username}` : 'anonymous player';
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm">
+      <Icon name="users" size={18} />
+      <span>
+        Signed in as <b>{who}</b>
+      </span>
+      <Link to="/secrets/users" className="font-display font-semibold text-sun underline">
+        Switch demo user
+      </Link>
+      <span className="text-paper/60">Only directors (for example cam) can change the shared clock.</span>
+    </p>
+  );
 }
 
 export default function Director() {
   const session = useSession();
   const online = hasBackend();
+  const t = useNow(200);
+  const { mult } = useClock();
+  const world = clockWorld();
+  // The world is read once per tab from the URL: a missing ?world= needs a full reload into the rehearsal world.
+  const needsWorld = !new URLSearchParams(location.search).has('world');
+  useEffect(() => {
+    if (needsWorld) location.replace('/secrets/director?world=rehearsal');
+  }, [needsWorld]);
   const [choice, setChoice] = useState<Source | null>(null);
   const source: Source = !online ? 'demo' : (choice ?? (session.profile ? 'live' : 'demo'));
   const [selected, setSelected] = useState<string | null>(null);
 
   // Built once so demo departures stay fixed.
-  const [world] = useState(() => buildDemoWorld(now()));
+  const [demo] = useState(() => buildDemoWorld(now()));
 
   const liveFlights = useMyFlights();
-  const myPigeons = usePigeons();
-  const liveIds = useMemo(() => {
+  const liveUserIds = useMemo(() => {
     const ids = new Set<string>();
     for (const r of liveFlights.data) {
       if (r.meta.fromUser) ids.add(r.meta.fromUser);
@@ -45,128 +76,109 @@ export default function Director() {
     }
     return [...ids].sort();
   }, [liveFlights.data]);
-  const liveUsers = useUsers(liveIds);
+  const livePigeonIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const r of liveFlights.data) if (r.flight.pigeonId) ids.add(r.flight.pigeonId);
+    return [...ids].sort();
+  }, [liveFlights.data]);
+  const liveUsers = useUsers(liveUserIds);
+  const livePigeons = usePigeonsByIds(livePigeonIds);
 
   const live = source === 'live';
-  const flights: readonly FlightRec[] = live ? liveFlights.data : world.flights;
+  const flights: readonly FlightRec[] = live ? liveFlights.data : demo.flights;
   const liveUsersById = useMemo(() => toMap<UserRow>(liveUsers.data), [liveUsers.data]);
-  const livePigeonsById = useMemo(() => toMap<PigeonRow>(myPigeons.data), [myPigeons.data]);
-  const usersById = live ? liveUsersById : world.usersById;
-  const pigeonsById = live ? livePigeonsById : world.pigeonsById;
+  const livePigeonsById = useMemo(() => toMap<PigeonRow>(livePigeons.data), [livePigeons.data]);
+  const usersById = live ? liveUsersById : demo.usersById;
+  const pigeonsById = live ? livePigeonsById : demo.pigeonsById;
 
   const pickSource = (s: Source) => {
     setChoice(s);
     setSelected(null);
   };
 
-  const loading = live && (liveFlights.loading || (liveIds.length > 0 && liveUsers.loading));
-  const error = live ? (liveFlights.error ?? liveUsers.error) : null;
+  const loading = live && (liveFlights.loading || (liveUserIds.length > 0 && liveUsers.loading));
+  const error = live ? (liveFlights.error ?? liveUsers.error ?? livePigeons.error) : null;
+  const w = WORLDS.find((x) => x.id === world) ?? { id: world, note: 'A custom world.', locked: false };
 
+  if (needsWorld) return null;
   return (
-    <div className="flex h-full flex-col md:flex-row">
-      <div className="relative h-[60%] md:h-full md:flex-1">
-        <MultiFlightMap
-          flights={flights}
-          pigeonsById={pigeonsById}
-          usersById={usersById}
-          selectedFlightId={selected}
-          onSelectFlight={setSelected}
-        />
-      </div>
-      <aside className="flex h-[40%] flex-col gap-3 overflow-y-auto p-4 md:h-full md:w-96">
-        <h1 className="text-xl font-semibold">Director</h1>
-        <section className="space-y-1 text-sm">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Source</h2>
-          <div className="flex gap-2">
-            {(['live', 'demo'] as const).map((s) => (
-              <button
-                key={s}
-                disabled={s === 'live' && !online}
-                onClick={() => pickSource(s)}
-                className={`rounded border px-3 py-1 disabled:opacity-40 ${source === s ? 'bg-slate-900 text-white' : 'bg-white'}`}
-              >
-                {s === 'live' ? 'Live' : 'Demo'}
-              </button>
-            ))}
-          </div>
-          {live && !session.profile && !session.loading && (
-            <p className="text-slate-500">Not signed in. Use the switch at the bottom left to sign in.</p>
-          )}
-          {!online && <p className="text-slate-500">Offline: no Supabase client. Demo flights only.</p>}
-        </section>
-        <DirectorPanel />
-        <FlightList
-          flights={flights}
-          usersById={usersById}
-          selected={selected}
-          onSelect={setSelected}
-          title={live ? 'Live flights' : 'Demo flights'}
-          loading={loading}
-          error={error ? `${error.code}: ${error.message}` : null}
-          emptyText={live ? 'No flights visible to this account.' : 'No demo flights.'}
-          onRetry={live ? () => void liveFlights.refetch() : undefined}
-        />
-        {!live && <p className="text-xs text-slate-500">Try 3600x. Select demo-target to watch the race.</p>}
-        <Link className="mt-auto text-sm text-sky-700 underline" to="/">
-          Home
-        </Link>
-      </aside>
-      {online && <DevUserSwitch />}
-    </div>
-  );
-}
-
-interface FlightListProps {
-  flights: readonly FlightRec[];
-  usersById: ReadonlyMap<string, UserRow>;
-  selected: string | null;
-  onSelect: (id: string | null) => void;
-  title: string;
-  loading: boolean;
-  error: string | null;
-  emptyText: string;
-  onRetry?: () => void;
-}
-
-function FlightList({ flights, usersById, selected, onSelect, title, loading, error, emptyText, onRetry }: FlightListProps) {
-  const t = useNow(1000);
-  const infos = useMemo(() => flightEndInfos(flights), [flights]);
-  const name = (id: string | null) => (id ? (usersById.get(id)?.username ?? id.slice(0, 6)) : '?');
-  return (
-    <section>
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-        {title} ({flights.length})
-      </h2>
-      {loading && <p className="mt-1 text-sm text-slate-500">Loading...</p>}
-      {error && (
-        <p className="mt-1 rounded bg-red-50 p-2 text-sm text-red-700">
-          {error}{' '}
-          {onRetry && (
-            <button className="underline" onClick={onRetry}>
-              Retry
+    <StaffFrame dark wide title="Director's booth" note="Whatever you do here moves the clock on every screen in this world.">
+      <WhoAmI />
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-sun bg-sun px-4 py-1.5 font-display font-semibold text-ink">
+          <Icon name={w.locked ? 'warning' : 'flask'} size={16} /> {world}
+        </span>
+        {WORLDS.filter((x) => x.id !== world).map((x) => (
+          // A plain link: the world is read from the URL when the page loads.
+          <a key={x.id} href={`/secrets/director?world=${x.id}`} className={cx('inline-flex items-center gap-1.5 rounded-full border-2 px-4 py-1.5 font-display font-semibold hover:border-paper', x.locked ? 'border-coral text-coral' : 'border-paper/30')}>
+            <Icon name={x.locked ? 'warning' : 'flask'} size={16} /> {x.id}
+            {x.locked && ' (dangerous)'}
+          </a>
+        ))}
+        <span className="ml-auto flex gap-1 text-sm font-bold">
+          {(['live', 'demo'] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              disabled={s === 'live' && !online}
+              onClick={() => pickSource(s)}
+              className={cx('rounded-full border-2 px-3 py-1 disabled:opacity-40', source === s ? 'border-sun bg-sun text-ink' : 'border-paper/30 hover:border-paper')}
+            >
+              {s === 'live' ? 'Live flights' : 'Demo flights'}
             </button>
+          ))}
+        </span>
+      </div>
+      <p className={cx('flex items-center gap-2 rounded-2xl border-2 px-4 py-2 text-sm font-semibold', w.locked ? 'border-coral bg-coral/20' : 'border-mint bg-mint/15')}>
+        {w.locked && <Icon name="warning" size={18} className="text-coral" />}
+        {w.note}
+      </p>
+      {live && !session.profile && !session.loading && <p className="text-sm text-paper/70">Not signed in. Sign in on the demo users page to see live flights.</p>}
+      {!online && <p className="text-sm text-paper/70">Offline: no Supabase client. Demo flights only.</p>}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+        <div className="space-y-6">
+          <div className="rounded-[2rem] border-2 border-paper/30 bg-white/5 p-6 text-center">
+            <p className="text-sm font-bold tracking-widest text-paper/60 uppercase">Pigeon time · {world}</p>
+            <p className="font-display text-6xl font-bold tabular-nums md:text-8xl">{clockText(t)}</p>
+            <p className="font-display text-xl text-paper/70">
+              {dayText(t)} · {mult}x speed
+            </p>
+            <div className="mt-5">
+              <DirectorPanel big />
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-[2rem] border-2 border-paper/30">
+            <p className="bg-paper/10 px-4 py-2 text-sm font-bold tracking-wide text-paper/80 uppercase">Director view: every pigeon in this world (players never see this)</p>
+            <div className="relative h-[420px] xl:h-[480px]">
+              <MultiFlightMap flights={flights} pigeonsById={pigeonsById} usersById={usersById} selectedFlightId={selected} onSelectFlight={setSelected} />
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          <FlightList
+            flights={flights}
+            usersById={usersById}
+            pigeonsById={pigeonsById}
+            selected={selected}
+            onSelect={setSelected}
+            title={live ? 'Live flights' : 'Demo flights'}
+            loading={loading}
+            error={error ? `${error.code}: ${error.message}` : null}
+            emptyText={live ? 'No flights visible to this account.' : 'No demo flights.'}
+            onRetry={live ? () => void liveFlights.refetch() : undefined}
+          />
+          {!live && <p className="text-xs text-paper/60">Try 3600x. Select demo-target to watch the race.</p>}
+          <DemoScript />
+          {online && (
+            <Link to="/secrets/users" className="inline-flex items-center gap-2 font-display font-semibold text-sun underline">
+              <Icon name="users" size={18} /> Switch demo user
+            </Link>
           )}
-        </p>
-      )}
-      {!loading && !error && flights.length === 0 && <p className="mt-1 text-sm text-slate-500">{emptyText}</p>}
-      <ul className="mt-1 space-y-1 text-sm">
-        {flights.map((rec) => {
-          const { flight, meta } = rec;
-          const info = infos.get(flight.id);
-          const status = statusAt(rec, info?.atMs, info?.how, t);
-          return (
-            <li key={flight.id}>
-              <button
-                onClick={() => onSelect(flight.id === selected ? null : flight.id)}
-                className={`w-full rounded border px-2 py-1 text-left ${flight.id === selected ? 'bg-slate-900 text-white' : 'bg-white'}`}
-              >
-                <span className="font-medium">{flight.kind}</span> {name(meta.fromUser)} &rarr; {name(meta.toUser)}
-                <span className="float-right text-xs opacity-80">{status}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+        </div>
+      </div>
+    </StaffFrame>
   );
 }

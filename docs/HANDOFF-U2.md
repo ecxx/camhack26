@@ -31,7 +31,7 @@ All of the functions in `src/api/contract.ts` have a body. No stub is left.
 
 ## 2. Rules for the next phase
 
-1. **Do not change the UI.** Another Claude is redesigning the UI now. Do not edit `src/pages/**`, `src/components/**` or `src/app/**` until the redesign is on `main`. Put logic in `src/api/**`, so the redesign only has to render it.
+1. **The UI redesign is on `main`.** Follow the design rules in `design/README.md`. Put all dev tools under `/secrets/`. Do not put dev controls on the player pages.
 2. Work on a branch (`u2/...` or `u1/...`). Merge to `main` often, in small pull requests.
 3. Contract changes must be additive. Change `docs/INTERFACE.md` in the same pull request.
 4. Update `docs/TRACKER.md` when the status of a task changes.
@@ -84,4 +84,4 @@ Other U1 work: scenic routes with 1 to 3 waypoints (task 20), a weather fallback
 - `canIntercept` checks the time only. It does not reveal a future loss.
 - A caught target pigeon is `waiting` from `caughtAt`. `pigeonStatuses` passes the interceptor children to `derivePigeonStatus` for this.
 - The flights table has no clock world column. All clock worlds share the same flights.
-- `/director` and `/track/:id` are not yet tested in a browser with WebGL and live data.
+- `/secrets/director` and `/track/:id` are not yet tested in a browser with WebGL and live data.

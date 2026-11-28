@@ -1,0 +1,139 @@
+@import 'tailwindcss' source('../');
+
+/*
+ * PigeonPost design tokens.
+ * Whimsical: warm paper, chunky ink outlines, sticker shadows, candy accents.
+ */
+@theme {
+  --font-display: 'Fredoka', ui-rounded, 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Nunito', ui-rounded, 'Segoe UI', system-ui, sans-serif;
+
+  --color-paper: #fff8ec;
+  --color-paper-2: #fdecd2;
+  --color-ink: #2d2552;
+  --color-ink-soft: #625b88;
+  --color-sky: #8fd0fb;
+  --color-sky-soft: #dcf1ff;
+  --color-sky-deep: #3a8be0;
+  --color-sea: #cdeeff;
+  --color-sun: #ffd23f;
+  --color-sun-soft: #fff2bd;
+  --color-coral: #ff6b5e;
+  --color-coral-soft: #ffdcd6;
+  --color-bubblegum: #ff92c2;
+  --color-bubblegum-soft: #ffe2ef;
+  --color-mint: #5fd3a0;
+  --color-mint-soft: #d4f6e6;
+  --color-lilac: #a98bff;
+  --color-lilac-soft: #ebe3ff;
+  --color-grass: #c3eb9c;
+  --color-peach: #ffc396;
+
+  --shadow-sticker-sm: 2px 2px 0 0 var(--color-ink);
+  --shadow-sticker: 3px 3px 0 0 var(--color-ink);
+  --shadow-sticker-lg: 6px 6px 0 0 var(--color-ink);
+
+  --animate-flap: flap 0.32s ease-in-out infinite alternate;
+  --animate-bob: bob 2.6s ease-in-out infinite;
+  --animate-drift: drift 60s linear infinite;
+  --animate-wiggle: wiggle 1.2s ease-in-out infinite;
+  --animate-pop: pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  --animate-float-up: float-up 0.5s ease-out both;
+  --animate-blink: blink 1.4s steps(1) infinite;
+  --animate-dash: dash 1.2s linear infinite;
+
+  @keyframes flap {
+    from { transform: rotate(-28deg); }
+    to { transform: rotate(14deg); }
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  @keyframes drift {
+    from { transform: translateX(-25vw); }
+    to { transform: translateX(110vw); }
+  }
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-6deg); }
+    75% { transform: rotate(6deg); }
+  }
+  @keyframes pop {
+    from { transform: scale(0.6); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  @keyframes float-up {
+    from { transform: translateY(12px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes blink {
+    0%, 60% { opacity: 1; }
+    61%, 100% { opacity: 0.25; }
+  }
+  @keyframes dash {
+    to { stroke-dashoffset: -16; }
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-paper);
+  background-image: radial-gradient(color-mix(in oklab, var(--color-ink) 9%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-sky-deep);
+  outline-offset: 2px;
+}
+
+/* Paper scroll for the compose box and letters. */
+.scroll-paper {
+  background-color: #fffdf6;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 27px,
+    color-mix(in oklab, var(--color-sky-deep) 18%, transparent) 27px,
+    color-mix(in oklab, var(--color-sky-deep) 18%, transparent) 28px
+  );
+}
+
+/* Smudged words from weather damage. */
+.smudge {
+  filter: blur(0.6px);
+  color: color-mix(in oklab, var(--color-sky-deep) 70%, var(--color-ink));
+  text-shadow: 0 0 3px color-mix(in oklab, var(--color-sky-deep) 50%, transparent);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

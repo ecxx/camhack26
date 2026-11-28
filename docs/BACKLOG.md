@@ -9,6 +9,23 @@ These suggestions are not in the current scope. The team has not planned any of 
 ## 🔧 Medium: adds depth
 
 8. **Homing mechanic (true to life).** Real homing pigeons fly only *home*. To send a message to a person, you need one of *their* pigeons, so friends swap pigeons. This is an authentic detail. It also works as a friend-request system.
+17. **Greggs and bread feed the pigeon.** A Greggs stop or a bread stop is a meal. It resets the hunger of the pigeon, the same as the Feed button.
+    - *Now:* only `feedPigeon` resets hunger (it sets `fed_at`). A stall adds a delay only.
+    - *Proposed design:* do not store the meal. Add a pure engine function `lastFedAt(fed_at, pigeonFlights, nowMs)`. It gives the later of `fed_at` and the last Greggs or bread stall that already started.
+    - Use `lastFedAt` in the planners, in the compose ETA and in the Loft hunger meter.
+    - The engine calculates hunger one time, at take-off. Thus a meal changes only the next flights. The rigged seeds stay the same.
+    - Only stalls in the past count. Thus the Loft cannot show a future event.
+    - *Open question:* is bread a full meal or a half meal?
+18. **A better land check for flight events.** Now, the random events (Greggs, bread, turbine, rivals, hawk) occur only within 80 km of a town in `fixtures/towns.json`. Other places count as sea. This rule has these errors:
+    - A Greggs can occur near New York. Greggs is only in the UK.
+    - Sea up to 80 km from a coastal town counts as land. Thus a Greggs can occur in the Irish Sea or in the Channel.
+    - The town list has no Irish towns. Thus Ireland counts as sea. A pigeon lost over Ireland is "over the Atlantic".
+    - Land more than 80 km from a town counts as sea (for example, parts of the Highlands and central Wales).
+    - *Fixes (the easiest first):*
+      1. Allow the Greggs event only when the nearest town has `country = 'GB'`.
+      2. Add more towns: Dublin, Belfast, Cork, Aberdeen, Perth, Fort William and Aberystwyth.
+      3. Replace the 80 km rule with a coarse coastline polygon for Great Britain, Ireland and the US east coast.
+    - Each fix changes some flight timelines. After a fix, run `npx tsx scripts/rig-seeds.ts --check`.
 
 ## 🌈 Stretch / polish
 

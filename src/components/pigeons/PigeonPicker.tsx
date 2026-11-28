@@ -1,64 +1,60 @@
+import { Link } from 'react-router-dom';
 import type { PigeonWithStatus } from '../../api/contract';
-import PigeonBadge from './PigeonBadge';
+import Icon from '../../ui/Icon';
+import Pigeon from '../../ui/Pigeon';
+import { STATUS, skinOf } from '../../ui/meta';
+import { cx } from '../../ui/kit';
 
 export interface PigeonPickerProps {
   pigeons: readonly PigeonWithStatus[];
-  /** The other members of the conversation, one pigeon each. */
-  recipients: readonly { id: string; name: string }[];
-  /** recipient id -> pigeon id. */
-  value: Readonly<Record<string, string>>;
-  onChange: (next: Record<string, string>) => void;
-  nowMs: number;
+  /** Picked pigeon ids in order. The first goes to the first recipient, and so on. */
+  value: readonly string[];
+  /** How many pigeons the message needs (one for each recipient). */
+  need: number;
+  onChange: (next: string[]) => void;
 }
 
-export default function PigeonPicker({ pigeons, recipients, value, onChange, nowMs }: PigeonPickerProps) {
-  const free = pigeons.filter((p) => p.status === 'home');
-  const missing = recipients.length - free.length;
-  const usedBy = (pigeonId: string) => Object.entries(value).find(([, id]) => id === pigeonId)?.[0];
-
-  const pick = (recipientId: string, pigeonId: string) => {
-    const next = { ...value };
-    for (const [r, id] of Object.entries(next)) if (id === pigeonId) delete next[r];
-    if (value[recipientId] === pigeonId) delete next[recipientId];
-    else next[recipientId] = pigeonId;
-    onChange(next);
-  };
-
+/** A row of pigeon chips. Only pigeons at home can be picked. */
+export default function PigeonPicker({ pigeons, value, need, onChange }: PigeonPickerProps) {
+  const free = pigeons.filter((p) => p.status === 'home').length;
+  const short = need > free;
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id].slice(-need));
   return (
-    <div className="space-y-2">
-      {missing > 0 && (
-        <p role="alert" className="rounded bg-amber-50 p-2 text-sm text-amber-900">
-          You need {recipients.length} free pigeon{recipients.length === 1 ? '' : 's'}. Scatter some breadcrumbs?
+    <>
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+        <span className="shrink-0 font-display text-sm font-semibold text-ink-soft">Pigeon{need > 1 ? 's' : ''}:</span>
+        {pigeons.map(({ pigeon: p, status }) => {
+          const busy = status !== 'home';
+          const on = value.includes(p.id);
+          return (
+            <button
+              type="button"
+              key={p.id}
+              disabled={busy}
+              aria-pressed={on}
+              onClick={() => toggle(p.id)}
+              title={busy ? STATUS[status].label : `${Math.round(p.base_speed_kmh)} km/h`}
+              className={cx(
+                'flex shrink-0 items-center gap-1 rounded-full border-2 py-0.5 pr-3 pl-1 font-display text-sm font-semibold transition',
+                on ? 'border-ink bg-sun shadow-sticker-sm' : 'border-ink/30 bg-white',
+                busy && 'opacity-45',
+              )}
+            >
+              <Pigeon size={26} skin={skinOf(p)} personality={p.personality} mood={busy ? 'sleepy' : 'happy'} />
+              {p.name}
+              {busy && <Icon name={STATUS[status].icon} size={14} />}
+            </button>
+          );
+        })}
+      </div>
+      {short && (
+        <p role="alert" className="rounded-2xl border-2 border-ink bg-sun-soft px-3 py-1.5 text-sm font-semibold">
+          You need {need} pigeon{need === 1 ? '' : 's'} at home and have {free}.{' '}
+          <Link to="/loft" className="inline-flex items-center gap-1 underline">
+            Try breadcrumbs? <Icon name="bread" size={14} />
+          </Link>
         </p>
       )}
-      {recipients.map((r) => (
-        <fieldset key={r.id} className="rounded border border-slate-200 p-2">
-          <legend className="px-1 text-xs text-slate-500">Pigeon to {r.name}</legend>
-          <ul className="space-y-1">
-            {pigeons.map((p) => {
-              const selectable = p.status === 'home';
-              const other = usedBy(p.pigeon.id);
-              const taken = other != null && other !== r.id;
-              const selected = value[r.id] === p.pigeon.id;
-              return (
-                <li key={p.pigeon.id}>
-                  <button
-                    type="button"
-                    disabled={!selectable || taken}
-                    aria-pressed={selected}
-                    onClick={() => pick(r.id, p.pigeon.id)}
-                    className={`w-full rounded px-2 py-1 text-left ${
-                      selected ? 'bg-sky-100 ring-2 ring-sky-500' : 'hover:bg-slate-50'
-                    } disabled:cursor-not-allowed disabled:opacity-40`}
-                  >
-                    <PigeonBadge pigeon={p.pigeon} status={p.status} nowMs={nowMs} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </fieldset>
-      ))}
-    </div>
+    </>
   );
 }

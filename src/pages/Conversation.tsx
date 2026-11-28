@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ContractError,
+  canIntercept,
   ensureReturnFlight,
   markRead,
   retryDeliveries,
@@ -15,18 +16,26 @@ import {
   useSession,
   useTypingIndicator,
   type FlightRec,
-  type PigeonWithStatus,
+  type PigeonRow,
   type UserRow,
 } from "../api/contract";
-import { useInterceptTeasers } from "../api/messages";
-import { getPlanners } from "../api/planFallback";
 import { useNow } from "../clock";
-import { haversineKm } from "../engine";
+import { chaseToast, tookOffToast } from "../copy/templates";
+import { haversineKm, positionAt } from "../engine";
 import MessageList from "../components/chat/MessageList";
 import TypingIndicator from "../components/chat/TypingIndicator";
+import type { AirInfo, LostInfo, SentExtras } from "../components/chat/types";
 import ComposeBox from "../components/compose/ComposeBox";
-import PigeonPicker from "../components/pigeons/PigeonPicker";
-
+import InfoRail from "../components/letters/InfoRail";
+import UnsendSheet, { type UnsendTarget } from "../components/letters/UnsendSheet";
+import { townName } from "../components/letters/helpers";
+import Icon from "../ui/Icon";
+import { isInAir, toneOf } from "../ui/LettersLayout";
+import Pigeon from "../ui/Pigeon";
+import { useToast } from "../ui/Shell";
+import { Avatar, IconButton } from "../ui/kit";
+import { skinOf } from "../ui/meta";
+import { durText } from "../ui/time";
 
 /** The messageId that a failed send keeps in `cause` (string, or an object with messageId). */
 function messageIdFromCause(e: unknown): string | null {
@@ -43,131 +52,12 @@ function messageIdFromCause(e: unknown): string | null {
   return null;
 }
 
-interface InAir {
-  messageId: string;
-  body: string;
-  /** Delivery flights that an unsend can still chase. */
-  targets: { flightId: string; toUser: string }[];
-}
-
-function UnsendPanel({
-  items,
-  names,
-  isGroup,
-  homePigeons,
-  onDone,
-}: {
-  items: InAir[];
-  names: Record<string, string>;
-  isGroup: boolean;
-  homePigeons: PigeonWithStatus[];
-  onDone: (msg: string | null) => void;
-}) {
-  const [open, setOpen] = useState<string | null>(null);
-  const [chosen, setChosen] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
-
-  if (items.length === 0) return null;
-
-  const go = async (item: InAir) => {
-    const flights = item.targets.filter(
-      (t) => !isGroup || chosen.has(t.flightId),
-    );
-    // Fastest free pigeons first: a faster pigeon catches the first one.
-    const free = [...homePigeons].sort(
-      (a, b) => b.pigeon.base_speed_kmh - a.pigeon.base_speed_kmh,
-    );
-    if (flights.length === 0) return onDone("Pick at least one recipient.");
-    if (free.length < flights.length)
-      return onDone(
-        `You need ${flights.length} free pigeon${flights.length === 1 ? "" : "s"}. Scatter some breadcrumbs?`,
-      );
-    setBusy(true);
-    try {
-      await unsendMessage({
-        messageId: item.messageId,
-        targets: flights.map((t, i) => ({
-          deliveryFlightId: t.flightId,
-          pigeonId: free[i].pigeon.id,
-        })),
-      });
-      setOpen(null);
-      onDone(null);
-    } catch (e) {
-      onDone(
-        e instanceof Error
-          ? `The unsend failed: ${e.message}`
-          : "The unsend failed",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <section className="space-y-2 rounded-lg border border-sky-100 bg-sky-50 p-3 text-sm">
-      <h2 className="font-semibold">Still in the air</h2>
-      {items.map((item) => (
-        <div key={item.messageId} className="space-y-1">
-          <p className="truncate text-slate-700">“{item.body}”</p>
-          {open === item.messageId ? (
-            <div className="space-y-1">
-              {isGroup &&
-                item.targets.map((t) => (
-                  <label key={t.flightId} className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={chosen.has(t.flightId)}
-                      onChange={() =>
-                        setChosen((s) => {
-                          const n = new Set(s);
-                          if (n.has(t.flightId)) n.delete(t.flightId);
-                          else n.add(t.flightId);
-                          return n;
-                        })
-                      }
-                    />
-                    Chase the pigeon to {names[t.toUser] ?? "someone"}
-                  </label>
-                ))}
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void go(item)}
-                  className="rounded bg-sky-600 px-3 py-1 text-white disabled:opacity-40"
-                >
-                  Send the faster pigeon
-                </button>
-                <button
-                  type="button"
-                  className="text-slate-600 underline"
-                  onClick={() => setOpen(null)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="text-sky-700 underline"
-              onClick={() => {
-                setChosen(new Set(item.targets.map((t) => t.flightId)));
-                setOpen(item.messageId);
-              }}
-            >
-              Unsend (send a faster pigeon)
-            </button>
-          )}
-        </div>
-      ))}
-    </section>
-  );
-}
+const NO_MEMBERS: UserRow[] = [];
 
 export default function Conversation() {
-  const { conversationId = "" } = useParams();
+  const { id: conversationId = "" } = useParams();
+  const navigate = useNavigate();
+  const push = useToast();
   const session = useSession();
   const myId = session.userId;
   const nowMs = useNow(1000);
@@ -175,20 +65,19 @@ export default function Conversation() {
   const conv = useConversation(conversationId);
   const messages = useMessages(conversationId);
   const flights = useConversationFlights(conversationId);
-  const teasers = useInterceptTeasers(conversationId);
   const typing = useTypingIndicator(conversationId);
   const pigeons = usePigeonStatuses();
 
-  const [picked, setPicked] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [retry, setRetry] = useState<{
     messageId: string;
     picks: Record<string, string>;
   } | null>(null);
   const [sending, setSending] = useState(false);
+  const [sheetFor, setSheetFor] = useState<string | null>(null);
 
   const members: UserRow[] = useMemo(
-    () => conv.data?.members ?? [],
+    () => conv.data?.members ?? NO_MEMBERS,
     [conv.data],
   );
   const others = useMemo(
@@ -202,6 +91,10 @@ export default function Conversation() {
     for (const m of members) n[m.id] = m.id === myId ? "You" : m.username;
     return n;
   }, [members, myId]);
+  const pigeonById = useMemo(
+    () => new Map<string, PigeonRow>(pigeons.data.map((p) => [p.pigeon.id, p.pigeon])),
+    [pigeons.data],
+  );
 
   // Mark each received message as read once, then ask for the return flight.
   const handled = useRef(new Set<string>());
@@ -224,64 +117,133 @@ export default function Conversation() {
     }
   }, [messages.data]);
 
-  // My sent messages whose delivery is still in the air and can be chased.
-  const inAir: InAir[] = useMemo(() => {
-    const chased = new Set(
-      flights.data
-        .filter((r) => r.flight.kind === "intercept")
-        .map((r) => r.flight.parentFlightId),
-    );
-    const out: InAir[] = [];
+  // Keep the newest message in view.
+  const endRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ block: "end" });
+  }, [messages.data.length, typing.data?.pingAt]);
+
+  // Per sent message: deliveries in the air, what can be chased, and lost cards.
+  const extras = useMemo(() => {
+    const map = new Map<string, SentExtras>();
+    const children = flights.data.filter((r) => r.flight.kind === "intercept");
     for (const item of messages.data) {
       if (item.direction !== "sent" || item.message.is_system) continue;
-      const targets = flights.data
-        .filter(
-          (r: FlightRec) =>
-            r.meta.messageId === item.message.id &&
-            r.flight.kind === "delivery" &&
-            r.meta.fromUser === myId &&
-            getPlanners().canIntercept(r.flight, nowMs) &&
-            !chased.has(r.flight.id),
-        )
-        .map((r) => ({ flightId: r.flight.id, toUser: r.meta.toUser ?? "" }));
-      if (targets.length)
-        out.push({
-          messageId: item.message.id,
-          body: item.message.body,
-          targets,
-        });
+      const deliveries = flights.data.filter(
+        (r: FlightRec) =>
+          r.meta.messageId === item.message.id &&
+          r.flight.kind === "delivery" &&
+          r.meta.fromUser === myId,
+      );
+      const air: AirInfo[] = [];
+      let canUnsend = false;
+      const lost: LostInfo[] = [];
+      for (const r of deliveries) {
+        const f = r.flight;
+        const kids = children.filter((c) => c.flight.parentFlightId === f.id);
+        const caught = kids.find((c) => c.flight.caughtAt != null && c.flight.caughtAt <= nowMs);
+        const pos = positionAt(f, nowMs, caught?.flight.caughtAt ?? null);
+        const toUser = r.meta.toUser ?? "";
+        if (isInAir(r, nowMs) && !caught) {
+          const p = f.pigeonId ? pigeonById.get(f.pigeonId) : undefined;
+          air.push({
+            flightId: f.id,
+            toUser,
+            pigeonName: p?.name ?? "A pigeon",
+            skin: p ? skinOf(p) : undefined,
+            personality: p?.personality,
+            progress: f.distanceKm > 0 ? Math.min(1, pos.km / f.distanceKm) : 0,
+            town: townName(pos.lng, pos.lat),
+            etaText: p ? `~${durText((Math.max(0, f.distanceKm - pos.km) * 60) / Math.max(p.base_speed_kmh, 1))}` : "…",
+            flying: pos.state === "flying",
+          });
+          if (kids.length === 0 && canIntercept(f, nowMs)) canUnsend = true;
+        }
+        // The sender only learns of a loss when the return pigeon lands (receipt state 'lost').
+        if (item.receipts[toUser]?.state === "lost") {
+          const at = positionAt(f, f.arrivesAt);
+          const p = f.pigeonId ? pigeonById.get(f.pigeonId) : undefined;
+          const ret = flights.data.find((x) => x.flight.kind === "return" && x.flight.parentFlightId === f.id);
+          lost.push({
+            key: f.id,
+            person: names[toUser] ?? "your friend",
+            town: townName(at.lng, at.lat) ?? "the sea",
+            pigeon: p?.name ?? "Your pigeon",
+            followFlightId: ret?.flight.id ?? null,
+          });
+        }
+      }
+      map.set(item.message.id, { air, canUnsend, lost });
     }
+    return map;
+  }, [messages.data, flights.data, myId, nowMs, pigeonById, names]);
+
+  // Targets of the open unsend sheet (canIntercept checks the UNSEND_CUTOFF_MS window).
+  const sheet = useMemo(() => {
+    if (!sheetFor) return null;
+    const item = messages.data.find((m) => m.message.id === sheetFor);
+    if (!item) return null;
+    const targets: UnsendTarget[] = flights.data
+      .filter(
+        (r) =>
+          r.meta.messageId === sheetFor &&
+          r.flight.kind === "delivery" &&
+          r.meta.fromUser === myId &&
+          isInAir(r, nowMs) &&
+          canIntercept(r.flight, nowMs) &&
+          !flights.data.some((c) => c.flight.kind === "intercept" && c.flight.parentFlightId === r.flight.id),
+      )
+      .map((r) => ({
+        rec: r,
+        toName: names[r.meta.toUser ?? ""] ?? "someone",
+        pigeon: r.flight.pigeonId ? pigeonById.get(r.flight.pigeonId) : undefined,
+      }));
+    return targets.length ? { body: item.body, targets } : null;
+  }, [sheetFor, messages.data, flights.data, myId, nowMs, names, pigeonById]);
+
+  const kmByUser = useMemo(() => {
+    const out: Record<string, number> = {};
+    if (me)
+      for (const o of others)
+        out[o.id] = Math.round(haversineKm([me.home_lng, me.home_lat], [o.home_lng, o.home_lat]));
     return out;
-  }, [messages.data, flights.data, myId, nowMs]);
+  }, [me, others]);
+  const maxKm = Math.max(0, ...Object.values(kmByUser));
 
-  const distanceKm = useMemo(() => {
-    if (!me || others.length === 0) return 0;
-    const target = others.find((o) => picked[o.id]) ?? others[0];
-    return haversineKm(
-      [me.home_lng, me.home_lat],
-      [target.home_lng, target.home_lat],
-    );
-  }, [me, others, picked]);
+  const railFlights = useMemo(
+    () =>
+      flights.data.filter(
+        (r) => r.flight.pigeonId != null && pigeonById.has(r.flight.pigeonId) && isInAir(r, nowMs),
+      ),
+    [flights.data, pigeonById, nowMs],
+  );
 
-  const firstPicked =
-    pigeons.data.find((p) => p.pigeon.id === picked[others[0]?.id ?? ""])
-      ?.pigeon ?? null;
-  const homePigeons = pigeons.data.filter((p) => p.status === "home");
-
-  const send = async (body: string, picks: Record<string, string>) => {
+  const send = async (
+    body: string,
+    picks: Record<string, string>,
+  ): Promise<boolean> => {
     setSending(true);
     setNotice(null);
     setRetry(null);
     try {
-      await sendMessage({ conversationId, body, pigeonByRecipient: picks });
-      setPicked({});
+      const res = await sendMessage({ conversationId, body, pigeonByRecipient: picks });
       void pigeons.refetch();
+      const first = res.flights[0]?.flight;
+      const p = first?.pigeonId ? pigeonById.get(first.pigeonId) : undefined;
+      if (first && p) {
+        push({
+          icon: <Pigeon size={34} skin={skinOf(p)} personality={p.personality} flying />,
+          ...tookOffToast(p.name, Math.round(first.distanceKm)),
+          tone: "sky",
+        });
+      }
+      return true;
     } catch (e) {
       if (e instanceof ContractError && e.code === "not_enough_pigeons") {
         setNotice(
           `You need ${others.length} free pigeon${others.length === 1 ? "" : "s"}. Scatter some breadcrumbs?`,
         );
-        return;
+        return false;
       }
       const messageId = messageIdFromCause(e);
       if (messageId) {
@@ -294,6 +256,7 @@ export default function Conversation() {
             : "Could not send",
         );
       }
+      return false;
     } finally {
       setSending(false);
     }
@@ -306,7 +269,7 @@ export default function Conversation() {
       await retryDeliveries(retry.messageId, retry.picks);
       setRetry(null);
       setNotice(null);
-      setPicked({});
+      void pigeons.refetch();
     } catch (e) {
       setNotice(
         e instanceof Error ? `Retry failed: ${e.message}` : "Retry failed",
@@ -316,106 +279,123 @@ export default function Conversation() {
     }
   };
 
+  const chase = async (
+    pairs: { deliveryFlightId: string; pigeonId: string }[],
+    chaser: PigeonRow,
+    target: UnsendTarget,
+  ): Promise<string | null> => {
+    if (!sheetFor) return null;
+    try {
+      const res = await unsendMessage({ messageId: sheetFor, targets: pairs });
+      setSheetFor(null);
+      void pigeons.refetch();
+      push({
+        icon: <Icon name="siren" size={28} />,
+        ...chaseToast(chaser.name, target.pigeon?.name ?? "your pigeon"),
+        tone: "coral",
+      });
+      // /sky?race=1 takes the TARGET flight id and finds its interceptor child itself.
+      const raceTarget = res.intercepts[0]?.flight.parentFlightId ?? null;
+      navigate(raceTarget ? `/sky?race=1&flight=${raceTarget}` : `/sky?flight=${target.rec.flight.id}`);
+      return null;
+    } catch (e) {
+      return e instanceof Error ? `The unsend failed: ${e.message}` : "The unsend failed";
+    }
+  };
+
   const title =
     conv.data?.conversation.title ??
     (others.map((o) => o.username).join(", ") || "Conversation");
+  const place = isGroup ? `${members.length} lofts` : (others[0]?.home_label ?? "");
+  const homePigeons = pigeons.data.filter((p) => p.status === "home");
 
   return (
-    <main className="mx-auto flex max-w-xl flex-col gap-3 p-4">
-      <header className="space-y-0.5">
-        <div className="flex items-center gap-2">
-          <Link to="/inbox" aria-label="Back to inbox" className="text-sky-700">
+    <div className="flex h-full">
+      <div className="flex h-full min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-3 border-b-2 border-ink bg-paper px-3 py-2 md:px-6">
+          <IconButton label="Back to letters" onClick={() => navigate("/inbox")} className="lg:hidden">
             ←
+          </IconButton>
+          <Avatar tone={toneOf(conversationId)} size={44}>
+            {isGroup ? <Icon name="users" size={22} /> : (others[0]?.username[0]?.toUpperCase() ?? "?")}
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-xl leading-tight font-semibold">{title}</h1>
+            <p className="truncate text-xs font-semibold text-ink-soft">
+              {isGroup
+                ? members.map((m) => names[m.id]).join(", ")
+                : place}
+              {maxKm > 0 && ` · ${maxKm.toLocaleString("en-GB")} km · ~${durText((maxKm / 80) * 60)} by pigeon`}
+            </p>
+          </div>
+          <Link to="/sky" aria-label="Open the sky map" className="grid size-10 place-items-center rounded-full border-2 border-ink bg-white shadow-sticker-sm">
+            <Icon name="map" size={20} />
           </Link>
-          <h1 className="truncate text-lg font-semibold">{title}</h1>
-        </div>
-        {isGroup && (
-          <p className="text-xs text-slate-500">
-            {members.map((m) => names[m.id]).join(", ")}
-          </p>
-        )}
-        {others.length > 0 && !isGroup && (
-          <p className="text-xs text-slate-500">Home: {others[0].home_label}</p>
-        )}
-      </header>
+        </header>
 
-      {conv.error && (
-        <p role="alert" className="rounded bg-red-50 p-2 text-sm text-red-800">
-          {conv.error.message}
-        </p>
-      )}
-      {messages.error && (
-        <p role="alert" className="rounded bg-red-50 p-2 text-sm text-red-800">
-          {messages.error.message}
-        </p>
-      )}
-      {messages.loading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
-      ) : (
-        <MessageList
-          items={messages.data}
-          teasers={teasers}
-          names={names}
-          isGroup={isGroup}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto flex max-w-3xl flex-col gap-4 px-3 py-5 md:px-6">
+            {(conv.error || messages.error) && (
+              <p role="alert" className="rounded-2xl border-2 border-ink bg-coral-soft p-3 text-sm">
+                {(conv.error ?? messages.error)?.message}
+              </p>
+            )}
+            {messages.loading ? (
+              <p className="text-sm text-ink-soft">Loading…</p>
+            ) : (
+              <MessageList
+                items={messages.data}
+                names={names}
+                isGroup={isGroup}
+                nowMs={nowMs}
+                extras={extras}
+                onUnsend={setSheetFor}
+              />
+            )}
+            <TypingIndicator typing={typing.data} />
+            {/* TODO(port): jet-lag body-clock stamps, jet-lag return cards and swap cards need the send flow to store them. */}
+            <div ref={endRef} />
+          </div>
+        </div>
+
+        {notice && (
+          <div role="alert" className="mx-3 mb-2 rounded-2xl border-2 border-ink bg-sun-soft px-3 py-2 text-sm font-semibold md:mx-6">
+            {notice}
+            {retry && (
+              <button
+                type="button"
+                disabled={sending}
+                onClick={() => void doRetry()}
+                className="ml-2 underline disabled:opacity-40"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
+
+        <ComposeBox
+          me={me}
+          others={others}
+          pigeons={pigeons.data}
+          nowMs={nowMs}
+          onTyping={() => void sendTypingPing(conversationId).catch(() => undefined)}
+          onSend={send}
+          disabled={sending || others.length === 0}
         />
-      )}
 
-      <TypingIndicator typing={typing.data} />
-
-      <UnsendPanel
-        items={inAir}
-        names={names}
-        isGroup={isGroup}
-        homePigeons={homePigeons}
-        onDone={(m) => setNotice(m)}
-      />
-
-      {notice && (
-        <div
-          role="alert"
-          className="rounded bg-amber-50 p-2 text-sm text-amber-900"
-        >
-          {notice}
-          {retry && (
-            <button
-              type="button"
-              disabled={sending}
-              onClick={() => void doRetry()}
-              className="ml-2 underline disabled:opacity-40"
-            >
-              Retry
-            </button>
-          )}
-        </div>
-      )}
-
-      <ComposeBox
-        distanceKm={distanceKm}
-        selectedPigeon={
-          firstPicked && {
-            baseSpeedKmh: firstPicked.base_speed_kmh,
-            fedAt: firstPicked.fed_at,
-            personality: firstPicked.personality,
-          }
-        }
-        nowMs={nowMs}
-        recipientIds={others.map((o) => o.id)}
-        pigeonByRecipient={picked}
-        pigeonPicker={
-          <PigeonPicker
-            pigeons={pigeons.data}
-            recipients={others.map((o) => ({ id: o.id, name: o.username }))}
-            value={picked}
-            onChange={setPicked}
+        {sheet && (
+          <UnsendSheet
+            body={sheet.body}
+            targets={sheet.targets}
+            chasers={homePigeons}
             nowMs={nowMs}
+            onClose={() => setSheetFor(null)}
+            onChase={chase}
           />
-        }
-        onTyping={() =>
-          void sendTypingPing(conversationId).catch(() => undefined)
-        }
-        onSend={(body, picks) => void send(body, picks)}
-        disabled={sending || others.length === 0}
-      />
-    </main>
+        )}
+      </div>
+      <InfoRail others={others} kmByUser={kmByUser} flights={railFlights} pigeonById={pigeonById} nowMs={nowMs} />
+    </div>
   );
 }

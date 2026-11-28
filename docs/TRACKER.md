@@ -68,7 +68,7 @@ The team has two people:
 
 Each person works on a separate branch and merges to `main` with a pull request. The hours are the estimates from [TECH.md §11](TECH.md).
 
-**Branches (2026-11-28):** `main` contains all of the U1 and U2 work. Make new branches from `main`. See [HANDOFF-U1.md](HANDOFF-U1.md) and [HANDOFF-U2.md](HANDOFF-U2.md) for the split of the next work. Do not change the UI until the redesign is on `main`.
+**Branches (2026-11-28):** `main` contains all of the U1 and U2 work. Make new branches from `main`. See [HANDOFF-U1.md](HANDOFF-U1.md) and [HANDOFF-U2.md](HANDOFF-U2.md) for the split of the next work. The UI redesign is on `main` (task 12d). You can change the UI again. Follow the design rules in `design/README.md`.
 
 ### 3.1 MVP
 
@@ -76,18 +76,19 @@ Each person works on a separate branch and merges to `main` with a pull request.
 |---|---|---|---|---|---|
 | 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | 🔄 | The code is complete: sign-in, onboarding, place search, session gate and the demo user switch. The Vercel deploy waits for S15 and S16. |
 | 2 | Flight engine: distance, wind, headwind, timeline builder, seeded RNG, unit tests | U1 | 9 | ✅ | The scaffold did the engine core. `src/api/plan.ts` has `planFlight`, `planReturnFlight`, `planInterceptFlight`, `canIntercept` and `derivePigeonStatus`, with 18 tests. |
-| 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | ✅ | `/director` shows live flights from `useMyFlights()`, with a Live / Demo switch and the demo sign-in. U2 added `usePigeonsByIds(ids)` for the pigeon names of other owners. After the redesign, `/director` must use it. Not yet tested with live data in a browser. |
-| 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | U2 | 8 | 🔄 | The code and the unit tests are complete. The pages are `/inbox`, `/new` and `/c/:id`. A test against the live database is not done. |
+| 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | ✅ | `/secrets/director` shows live flights from `useMyFlights()`, with a Live / Demo switch. It uses `usePigeonsByIds(ids)` for the pigeon names. The demo sign-in is at `/secrets/users`. Not yet tested with live data in a browser. |
+| 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | U2 | 8 | 🔄 | The code and the unit tests are complete. The pages are `/inbox`, `/new` and `/chat/:id`. The old `/c/:id` route redirects to `/chat/:id`. A test against the live database is not done. |
 | 5 | Event table, event feed, lost outcomes | U1 | 4 | ✅ | `feedWithOutcome` adds the end entry (delivered, lost, intercepted). The map keeps an ended pigeon visible for a short time. `events.test.ts` measures the event rates. |
-| 6 | Pigeons: starter flock, status, hunger, personalities, pigeon picker | U2 | 3 | 🔄 | The code is complete. The page is `/pigeons`. A test against the live database is not done. |
+| 6 | Pigeons: starter flock, status, hunger, personalities, pigeon picker | U2 | 3 | 🔄 | The code is complete. The page is `/loft`. The old `/pigeons` route redirects to `/loft`. A test against the live database is not done. |
 | 7 | Return flights and read receipts (with the wait timeout) | U2 | 3 | 🔄 | The code is complete (`markRead`, `ensureReturnFlight`, `useReturnSweeper`). `src/api/returnFallback.ts` is now dead code, because `planReturnFlight` exists. Delete it. A test against the live database is not done. |
 | 8 | Stale typing indicator | U2 | 2 | 🔄 | The code and the unit tests are complete. A test with two users is not done. |
 | 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | 🔄 | The code is complete: `planInterceptFlight`, `canIntercept` and the race camera (U1), and `unsendMessage` (U2). `unsendMessage` now plans the interceptors before the first insert. `src/api/planFallback.ts` is now dead code. Delete it. A live race is not tested. |
-| 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | 🔄 | The weight meter, the 280-character limit and the ETA are complete. `useRouteWind` gives the tailwind for the ETA. After the redesign, the compose box must pass it to `estimateEta` as `tailKmh`. |
+| 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | 🔄 | The weight meter, the 280-character limit and the ETA are complete. `useRouteWind` gives the tailwind for the ETA. The compose box passes it to `estimateEta` as `tailKmh`. |
 | 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | 🔄 | Done: `rig-seeds.ts`, real fixtures, `seed.ts` (`--dry-run`, `--world`) and `npm run e2e` (a live test of the data flow). The seed script ran one time. The seed has a wild pigeon, a lure and an egg. The scenario has a swapped pair. |
 | 12 | Polish: sprites for each flight kind, sounds, toasts | Both | 3 | ⬜ | |
 | 12a | RLS policies, migrations, RPCs, Realtime publication | U2 | 4 | ✅ | Migrations `0001` to `0006` are on the live database. `npm run e2e` checks the RLS rules and the `find_or_create_direct` RPC. |
 | 12b | Integration and bug fixes | Both | 6 | 🔄 | `main` contains all of the U1 and U2 work (2026-11-28). The merge had one conflict, in this file. Two fixes went into `src/api/pigeons.ts` (a caught target pigeon is `waiting` from `caughtAt`). |
+| 12d | Port the UI redesign from `design/` into the app | Both | – | ✅ | On `main` (2026-11-28). Typecheck, lint, 323 tests and the build pass. All dev tools are under `/secrets/` (`/secrets/director`, `/secrets/users`, `/secrets/kit`). The player screens have no dev controls. `src/map/maplibre.ts` sets the MapLibre worker URL. Without it, no map loads. The director clock works in a browser. Not done: swap and jet-lag cards, breadcrumbs, eggs, the seed ledger and the message preview in the inbox list. These need new data from `src/api`. |
 | 12c | Demo rehearsal | Both | 3 | ⬜ | Rehearse in a test clock world. Do not use the `main` world. |
 | | **MVP total** | | **≈67** | | |
 
@@ -99,7 +100,7 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 |---|---|---|---|---|---|
 | 13 | Compare-timelines view and desync score | U2 | 3 | ⬜ | Priority 1. The engine already has `desyncScore`. |
 | 14 | Parcel tracker page, town milestones, QR code | U1 | 3 | ✅ | `/track/:flightId` uses `getTracker`, with milestones, a progress bar, an ETA "(unless hawks)", an optional map and a QR code. It polls every 7 s. Not yet tested with a real flight. |
-| 15 | Weather damage: rain total, `smudge()`, rain labels | U1 | 2 | ✅ | `smudge()` is done. The rain label is "⛈️ Heavy rain over <town>". The rainy fixture gives damage 0.19. U2 part: `buildViewerMessages` sets `ViewerMessage.body`, `ViewerMessage.rain` and `Receipt.rain` (INTERFACE §8.2.1). After the redesign, the chat must show `ViewerMessage.body`. |
+| 15 | Weather damage: rain total, `smudge()`, rain labels | U1 | 2 | ✅ | `smudge()` is done. The rain label is "⛈️ Heavy rain over <town>". The rainy fixture gives damage 0.19. U2 part: `buildViewerMessages` sets `ViewerMessage.body`, `ViewerMessage.rain` and `Receipt.rain` (INTERFACE §8.2.1). The chat shows `ViewerMessage.body`. |
 | 16 | Mid-air gossip: swap detection, `flight_swaps`, delivery rules | U1 | 3 | 🔄 | U1 side done: `closestApproach`, `detectSwap`, `planSwap`, `carriedMessageId`, the map icon and the seed. The tracker shows the swap. RLS `can_swap_flights` is correct (no new migration). ⛔ Wait: U2 must call `planSwap` in `sendMessage` and `unsendMessage`, insert the `flight_swaps` row, and use `carriedMessageId` for the inbox (see INTERFACE §7.2). |
 | 17 | Jet lag: time zone at signup, slow multiplier, body-clock timestamps | U2 | 1.5 | 🔄 | Priority 3. U1 part done: `offsetHoursBetween`, `jetlagUntil`, `isPigeonJetLagged`, and `jetLagged?` in `PlanReturnInput` and `PlanInterceptInput`. U2 must pass `jetLagged` in the send, return and unsend flows, and show the body-clock timestamps. |
 | 20 | Scenic routes | U1 | 2 | ✅ | `buildFlight` draws 1–3 waypoints from the `scenic` stream. Each waypoint is offset up to 25% of the distance. A quadratic Bézier passes through each waypoint. The path has 150 points or fewer. The rig is re-run: 3 rigged seeds changed. |

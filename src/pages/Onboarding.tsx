@@ -1,5 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ContractError } from '../api/contract';
+import Icon from '../ui/Icon';
+import Pigeon from '../ui/Pigeon';
+import { Button, Card, Cloud, cx } from '../ui/kit';
 import { geocodePlaceWithTz, signUpAnonymous, USERNAME_MAX, USERNAME_MIN, type GeoPlaceWithTz } from '../api/auth';
 
 const browserTz = (): string => {
@@ -38,6 +41,7 @@ export default function Onboarding() {
   const [place, setPlace] = useState<GeoPlaceWithTz | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
 
   // Debounced place search.
   useEffect(() => {
@@ -80,6 +84,10 @@ export default function Onboarding() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (step === 0) {
+      if (nameOk) setStep(1);
+      return;
+    }
     if (!canSubmit || !place) return;
     setSubmitting(true);
     setError(null);
@@ -98,82 +106,148 @@ export default function Onboarding() {
     }
   };
 
+  const STEPS = ['Name', 'Loft'];
+
   return (
-    <div className="flex min-h-full items-start justify-center bg-slate-50 px-4 py-10 sm:items-center">
-      <form onSubmit={onSubmit} className="w-full max-w-md space-y-6 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
-        <header className="space-y-1">
-          <h1 className="text-2xl font-semibold">PigeonPost</h1>
-          <p className="text-sm text-slate-600">Messaging at the speed of carrier pigeons. Pick a name and a home loft.</p>
-        </header>
+    <div className="relative min-h-full overflow-hidden bg-sky-soft lg:grid lg:grid-cols-2 lg:bg-paper">
+      <div className="pointer-events-none absolute inset-0 lg:hidden" aria-hidden>
+        <Cloud className="animate-drift absolute top-[6%] w-32" style={{ animationDuration: '80s' }} />
+        <Cloud className="animate-drift absolute top-[55%] w-24 opacity-80" style={{ animationDuration: '100s', animationDelay: '-50s' }} />
+      </div>
 
-        <label className="block space-y-1">
-          <span className="text-sm font-medium">Username</span>
-          <input
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            maxLength={USERNAME_MAX}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder="e.g. cam"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-slate-900"
-          />
-          <span className={`text-xs ${username && !nameOk ? 'text-red-600' : 'text-slate-500'}`}>
-            {USERNAME_MIN} to {USERNAME_MAX} characters.
-          </span>
-        </label>
+      <div className="relative hidden overflow-hidden border-r-2 border-ink bg-sky-soft lg:flex lg:flex-col lg:items-center lg:justify-center lg:gap-6 lg:p-10" aria-hidden>
+        <Cloud className="animate-drift absolute top-[6%] w-40" style={{ animationDuration: '80s' }} />
+        <Cloud className="animate-drift absolute top-[60%] w-28 opacity-80" style={{ animationDuration: '100s', animationDelay: '-50s' }} />
+        <div className="relative animate-bob">
+          <Pigeon size={260} skin="classic" personality="showoff" flying />
+        </div>
+        <div className="relative max-w-md text-center">
+          <p className="font-display text-5xl leading-none font-bold">
+            Pigeon<span className="text-coral">Post</span>
+          </p>
+          <p className="mt-3 text-lg text-ink-soft">Messages at the speed of a pigeon. They will turn up late, out of order, or not at all.</p>
+        </div>
+      </div>
 
-        <div className="space-y-1">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium">Home loft</span>
-            <input
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                if (place && e.target.value !== place.label) setPlace(null);
-              }}
-              autoComplete="off"
-              placeholder="Search a town or city"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-slate-900"
-            />
-          </label>
-          {searching && <p className="text-xs text-slate-500">Searching...</p>}
-          {searchError && <p className="text-xs text-red-600">{searchError}</p>}
-          {results.length > 0 && (
-            <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200">
-              {results.map((r) => (
-                <li key={`${r.lat},${r.lng},${r.label}`}>
-                  <button
-                    type="button"
-                    onClick={() => pick(r)}
-                    className="w-full px-3 py-2 text-left text-sm hover:bg-slate-50"
-                  >
-                    {r.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {!searching && query.trim().length >= 2 && !place && results.length === 0 && !searchError && (
-            <p className="text-xs text-slate-500">No place found yet.</p>
-          )}
-          {place && (
-            <p className="text-xs text-slate-600">
-              Loft at {place.lat.toFixed(3)}, {place.lng.toFixed(3)} &middot; time zone {place.tz ?? browserTz()}
-            </p>
-          )}
+      <form onSubmit={onSubmit} className="relative mx-auto flex min-h-full w-full max-w-xl flex-col px-5 py-8 lg:max-w-lg lg:justify-center lg:px-10">
+        <div className="mb-8 flex items-center justify-between lg:mb-10">
+          <p className="font-display text-xl font-bold lg:invisible">
+            Pigeon<span className="text-coral">Post</span>
+          </p>
+          <ol className="flex items-center gap-2" aria-label="Progress">
+            {STEPS.map((s, i) => (
+              <li key={s} className={cx('h-3 rounded-full border-2 border-ink transition-all', i === step ? 'w-10 bg-coral' : i < step ? 'w-3 bg-ink' : 'w-3 bg-white')} aria-current={i === step ? 'step' : undefined}>
+                <span className="sr-only">{s}</span>
+              </li>
+            ))}
+          </ol>
         </div>
 
-        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {step === 0 && (
+          <section className="animate-float-up flex flex-1 flex-col gap-6 lg:flex-none">
+            <div className="mx-auto animate-bob">
+              <Pigeon size={150} skin="classic" personality="showoff" />
+            </div>
+            <div className="text-center">
+              <h1 className="text-4xl font-bold">Hello! Coo are you?</h1>
+              <p className="mt-2 text-ink-soft">Pick a name. Your friends see it when one of your pigeons arrives at their window.</p>
+            </div>
+            <div>
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                maxLength={USERNAME_MAX}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="Your name"
+                aria-label="Username"
+                className="w-full rounded-full border-2 border-ink bg-white px-5 py-3 text-center font-display text-2xl shadow-sticker outline-none focus:bg-sun-soft"
+              />
+              <p className={cx('mt-2 text-center text-xs', username && !nameOk ? 'font-bold text-coral' : 'text-ink-soft')}>
+                {USERNAME_MIN} to {USERNAME_MAX} characters.
+              </p>
+            </div>
+          </section>
+        )}
 
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-base font-medium text-white disabled:opacity-40"
-        >
-          {submitting ? 'Hatching your pigeons...' : 'Start'}
-        </button>
-        <p className="text-xs text-slate-500">You get 2 starter pigeons. Place search: Open-Meteo.</p>
+        {step === 1 && (
+          <section className="animate-float-up flex flex-1 flex-col gap-4 lg:flex-none">
+            <div>
+              <h1 className="text-4xl font-bold">Where is your loft?</h1>
+              <p className="mt-2 text-ink-soft">Your pigeons fly home here. The distances are real.</p>
+            </div>
+            <div className="relative">
+              <input
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  if (place && e.target.value !== place.label) setPlace(null);
+                }}
+                autoComplete="off"
+                className="w-full rounded-full border-2 border-ink bg-white py-3 pr-4 pl-11 text-lg shadow-sticker outline-none"
+                placeholder="Search a town or city"
+                aria-label="Home loft"
+              />
+              <Icon name="search" size={20} className="absolute top-1/2 left-4 -translate-y-1/2" />
+            </div>
+            {searching && <p className="text-xs text-ink-soft">Searching...</p>}
+            {searchError && <p className="text-xs font-bold text-coral">{searchError}</p>}
+            {results.length > 0 && (
+              <ul className="overflow-hidden rounded-3xl border-2 border-ink bg-white shadow-sticker-sm">
+                {results.map((r) => (
+                  <li key={`${r.lat},${r.lng},${r.label}`} className="border-b-2 border-ink/10 last:border-0">
+                    <button type="button" onClick={() => pick(r)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-paper">
+                      <Icon name="home" size={20} className="text-ink-soft" />
+                      <span className="font-display font-semibold">{r.label}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!searching && query.trim().length >= 2 && !place && results.length === 0 && !searchError && <p className="text-xs text-ink-soft">No place found yet.</p>}
+            {place && (
+              <Card tone="sun" className="flex items-center gap-3 p-3">
+                <Icon name="pin" size={22} className="text-coral" />
+                <div>
+                  <p className="font-display font-semibold">{place.label}</p>
+                  <p className="text-xs text-ink-soft">Time zone {place.tz ?? browserTz()}</p>
+                </div>
+              </Card>
+            )}
+            {/* TODO(port): the design picks the loft on an SVG map and shows the two starter pigeons in a third step. signUpAnonymous creates the flock in the same call, so there is no flock to show before sign-up. */}
+            <p className="text-center text-xs text-ink-soft">You get two starter pigeons. We keep the town and the time zone, nothing more.</p>
+          </section>
+        )}
+
+        {error && (
+          <p role="alert" className="mt-4 rounded-2xl border-2 border-ink bg-coral-soft px-4 py-2 text-sm font-bold">
+            {error}
+          </p>
+        )}
+
+        <div className="mt-8 flex gap-3 lg:mt-10">
+          {step > 0 && (
+            <Button tone="paper" size="lg" aria-label="Back" onClick={() => setStep(0)} disabled={submitting}>
+              <Icon name="return" size={20} />
+            </Button>
+          )}
+          {step === 0 ? (
+            <Button tone="coral" size="lg" className="flex-1" disabled={!nameOk} onClick={() => setStep(1)}>
+              Next
+            </Button>
+          ) : (
+            <Button type="submit" tone="coral" size="lg" className="flex-1" disabled={!canSubmit}>
+              {submitting ? (
+                'Hatching your pigeons...'
+              ) : (
+                <>
+                  Let us fly <Icon name="send" size={20} />
+                </>
+              )}
+            </Button>
+          )}
+        </div>
       </form>
     </div>
   );

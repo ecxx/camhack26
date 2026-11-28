@@ -1,15 +1,34 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { clockWorld, resetClock, setClockMult, useClock, useNow } from '../clock';
 import { supabase } from '../api/supabase';
+import Icon from '../ui/Icon';
+import { cx } from '../ui/kit';
 
 const PRESETS = [1, 60, 600, 3600];
 
-/** Director controls: time-warp presets and reset. Server-side when Supabase exists, local otherwise. */
-export function DirectorPanel() {
+type Failure = { text: string; denied: boolean };
+
+function describe(e: unknown): Failure {
+  const o = (e ?? {}) as { code?: string; message?: string };
+  const msg = e instanceof Error ? e.message : (o.message ?? String(e));
+  const denied = o.code === '42501' || /forbidden|only directors|permission denied/i.test(msg);
+  return { text: msg, denied };
+}
+
+const pill = 'rounded-full border-2 px-3 py-1 font-display font-semibold transition-colors disabled:opacity-40';
+
+/**
+ * Director clock: the one speed control. It defaults to a local preview (this tab only).
+ * A switch moves it to the shared server clock (directors only). The server clock on 'main' needs a confirm.
+ * Every refusal shows inline: do not rely on toasts here.
+ */
+export function DirectorPanel({ big }: { big?: boolean }) {
   const { mult } = useClock();
   const t = useNow(500);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [pending, setPending] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   // Default to a local preview: the server clock is the shared 'main' world (TECH 2.3: keep it at 1x until the pitch).
   const [useServer, setUseServer] = useState(false);
@@ -17,79 +36,132 @@ export function DirectorPanel() {
   const world = clockWorld();
   const dangerous = !!sb && world === 'main';
 
+  useEffect(() => {
+    setPending(null);
+    setConfirmReset(false);
+  }, [useServer]);
+
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
       await fn();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e);
-      setError(/forbidden/i.test(msg) ? 'Forbidden: only a director can change the clock.' : msg);
+      setError(describe(e));
     } finally {
       setBusy(false);
     }
   };
 
+  const choose = (m: number) => {
+    if (dangerous && m !== 1 && pending !== m) {
+      setPending(m);
+      return;
+    }
+    setPending(null);
+    void run(() => setClockMult(sb, m));
+  };
+
   return (
-    <section className="space-y-2 text-sm">
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Director clock</h2>
-      <p>
-        Clock: <b>{sb ? `shared server clock (${world})` : 'local preview (this tab only)'}</b>
-      </p>
-      <p>
-        World: <b className="font-mono">{world}</b>
-        {world === 'main' && <span className="text-slate-500"> (default; use ?world=rehearsal for a throwaway clock)</span>}
+    <section className="space-y-3 text-left text-sm" aria-label="Director clock">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="font-display text-xs font-bold tracking-widest text-paper/60 uppercase">Speed control</p>
+        {supabase && (
+          <label className={cx('ml-auto flex cursor-pointer items-center gap-2 rounded-full border-2 px-3 py-1 font-semibold', useServer ? 'border-coral bg-coral/20' : 'border-paper/30')}>
+            <input type="checkbox" checked={useServer} onChange={(e) => setUseServer(e.target.checked)} />
+            Change the shared server clock
+          </label>
+        )}
+      </div>
+      <p className="text-paper/80">
+        {sb ? (
+          <>
+            Acts on the <b>shared server clock</b> of world <b className="font-mono">{world}</b>. Every screen in that world will change. Directors only.
+          </>
+        ) : (
+          <>
+            <b>Local preview</b>: only this tab changes. Nobody else sees it.
+          </>
+        )}
       </p>
       {dangerous && (
-        <p className="rounded border-2 border-red-600 bg-red-50 p-2 font-semibold text-red-800">
-          Warning: you change the shared main clock. Every client will jump. Add ?world=rehearsal to the URL to practice.
+        <p className="flex items-center gap-2 rounded-2xl border-2 border-coral bg-coral/25 px-3 py-2 font-semibold">
+          <Icon name="warning" size={18} className="text-coral" />
+          Warning: this changes the shared main clock. Every client will jump. Open the rehearsal world to practise.
         </p>
       )}
-      {supabase && (
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={useServer} onChange={(e) => setUseServer(e.target.checked)} />
-          Change the server clock (directors only, affects every client)
-        </label>
-      )}
-      <p>
-        Speed <b>{mult}x</b> &middot; virtual time <span className="font-mono">{new Date(t).toISOString().replace('T', ' ').slice(0, 19)}</span>
-      </p>
-      <div className="flex flex-wrap gap-2">
+      <div className={cx('flex flex-wrap gap-2', big && 'justify-center')} role="group" aria-label="Time warp">
         {PRESETS.map((m) => (
           <button
             key={m}
+            type="button"
             disabled={busy}
-            onClick={() => void run(() => setClockMult(sb, m))}
-            className={`rounded border px-3 py-1 ${mult === m ? 'bg-slate-900 text-white' : 'bg-white'}`}
+            onClick={() => choose(m)}
+            aria-pressed={mult === m}
+            className={cx(pill, big ? 'px-5 py-2 text-xl' : 'text-base', mult === m ? 'border-sun bg-sun text-ink' : 'border-paper/30 hover:border-paper')}
           >
-            {m}x
+            {m}×
           </button>
         ))}
-        <button disabled={busy} onClick={() => setConfirmReset(true)} className="ml-auto rounded border px-3 py-1">
+        <button type="button" disabled={busy} onClick={() => setConfirmReset(true)} className={cx(pill, 'border-paper/30 hover:border-paper', big ? 'px-5 py-2 text-xl' : 'text-base')}>
           Reset
         </button>
       </div>
-      {confirmReset && (
-        <div className="rounded border border-amber-400 bg-amber-50 p-2">
-          <p>Reset moves time backwards. Reseed the flights after you reset.</p>
+      <p className="text-xs text-paper/60">
+        Speed {mult}x · virtual time <span className="font-mono">{new Date(t).toISOString().replace('T', ' ').slice(0, 19)}</span>
+      </p>
+      {pending !== null && (
+        <div className="rounded-2xl border-2 border-coral bg-coral/20 p-3">
+          <p className="font-semibold">Set the shared main clock to {pending}×? Pre-sent flights live there.</p>
           <div className="mt-2 flex gap-2">
-            <button
-              disabled={busy}
-              onClick={() => {
-                setConfirmReset(false);
-                void run(() => resetClock(sb));
-              }}
-              className="rounded border bg-amber-600 px-3 py-1 text-white"
-            >
-              Reset to real time
+            <button type="button" disabled={busy} onClick={() => choose(pending)} className={cx(pill, 'border-coral bg-coral text-white')}>
+              Yes, change main
             </button>
-            <button onClick={() => setConfirmReset(false)} className="rounded border bg-white px-3 py-1">
+            <button type="button" onClick={() => setPending(null)} className={cx(pill, 'border-paper/30 hover:border-paper')}>
               Cancel
             </button>
           </div>
         </div>
       )}
-      {error && <p className="rounded bg-red-50 p-2 text-red-700">{error}</p>}
+      {confirmReset && (
+        <div className="rounded-2xl border-2 border-sun bg-sun/15 p-3">
+          <p>
+            Reset moves time backwards. Reseed the flights after you reset.
+            {dangerous && <b> This resets the shared main clock.</b>}
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setConfirmReset(false);
+                void run(() => resetClock(sb));
+              }}
+              className={cx(pill, 'border-sun bg-sun text-ink')}
+            >
+              Reset to real time
+            </button>
+            <button type="button" onClick={() => setConfirmReset(false)} className={cx(pill, 'border-paper/30 hover:border-paper')}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="rounded-2xl border-2 border-coral bg-coral/20 px-3 py-2 font-semibold">
+          {error.denied ? (
+            <>
+              Only a director can change the clock. Sign in as cam on{' '}
+              <Link to="/secrets/users" className="underline">
+                /secrets/users
+              </Link>
+              .
+            </>
+          ) : (
+            error.text
+          )}
+        </p>
+      )}
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import Icon from "../ui/Icon";
 
 export interface ErrorBoundaryProps {
   children: ReactNode;
@@ -42,15 +43,14 @@ export default class ErrorBoundary extends Component<
     if (!error) return this.props.children;
     if (this.props.fallback !== undefined) return this.props.fallback;
     return (
-      <div
-        role="alert"
-        className="m-4 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
-      >
-        <p className="font-semibold">🕊 The pigeons dropped something.</p>
-        <p className="break-words text-xs opacity-80">{error.message}</p>
+      <div role="alert" className="m-4 space-y-2 rounded-3xl border-2 border-ink bg-sun-soft p-4 text-sm shadow-sticker">
+        <p className="flex items-center gap-2 font-display text-lg font-semibold">
+          <Icon name="feather" size={20} /> The pigeons dropped something.
+        </p>
+        <p className="break-words text-xs text-ink-soft">{error.message}</p>
         <button
           type="button"
-          className="rounded border border-amber-400 px-3 py-1"
+          className="rounded-full border-2 border-ink bg-white px-4 py-1 font-display font-semibold shadow-sticker-sm"
           onClick={() => this.setState({ error: null })}
         >
           Try again

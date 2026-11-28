@@ -18,7 +18,7 @@ Read the design documents before you change the code:
 3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local`.
 4. Run `npm run dev`.
 
-The app works without Supabase. The clock then runs on the local machine. The Home page then shows one demo flight.
+The app works without Supabase. The clock then runs on the local machine. The `/sky` page then shows a set of local flights.
 
 ## Supabase setup
 
@@ -61,15 +61,31 @@ You do these steps one time. Use your own Supabase project.
 | `src/clock/` | Virtual clock, skew sync, `useNow`. |
 | `src/api/` | Supabase client and Open-Meteo client. |
 | `src/map/` | MapLibre map and pigeon marker. |
-| `src/pages/` | Route pages. |
+| `src/pages/` | Route pages. `src/pages/secrets/` has the staff pages. |
+| `src/ui/` | Shared UI: theme kit, icons, the pigeon sprite, the app shell. |
+| `src/copy/` | Text templates for the UI. |
+| `design/` | The UI design prototype with mock data. See `design/README.md`. |
 | `supabase/migrations/` | Schema, RLS, realtime. |
 | `scripts/seed.ts` | Demo seed script. |
 | `fixtures/` | Recorded weather and the town list. |
 
+## Routes
+
+| Route | Page |
+|---|---|
+| `/inbox` | Letters: the conversations and the pigeons in the air. |
+| `/new` | New letter. |
+| `/chat/:id` | One conversation. |
+| `/sky` | The map of your flights. `?race=1&flight=<id>` shows an interception race. |
+| `/loft` | Your pigeons and your seeds. |
+| `/track/:flightId` | The public parcel tracker. You do not have to sign in. |
+| `/secrets` | Staff tools: the director's booth, the demo user switch and the component kit. |
+
+Put all dev tools and staff tools under `/secrets/`. Do not put dev controls on the player pages.
+
 ## Query strings
 
 - `?offline=1` loads recorded weather.
-- `?live=1` on the Home page loads live Open-Meteo data.
 
 ## Credits
 
