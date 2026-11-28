@@ -5,7 +5,6 @@ import { flightToInsert, RETURN_WAIT_MS, type FlightInsert, type FlightReadRow, 
 import { resetFlightStoreForTests } from '../flights';
 import { setClientForTests } from '../internal';
 import { ensureReturnFlight, markRead, returnDue, returnTiming, sweepPlan, realDelayUntil } from '../receipts';
-import { buildReturnLocally } from '../returnFallback';
 import { fakeClient, filterValue, pgError, type FakeCall } from './fakeSupabase';
 
 const SENDER = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -348,17 +347,5 @@ describe('ensureReturnFlight', () => {
     const { inserts } = setup({ parent: toRow(parent, {}, { from: 'x', to: 'y' }) });
     expect(await ensureReturnFlight(parent.id)).toBeNull();
     expect(inserts).toHaveLength(0);
-  });
-});
-
-describe('buildReturnLocally', () => {
-  it('reverses the path, uses the parent seed and links the parent', async () => {
-    const parent = parentFlight('d-local', 0);
-    const f = await buildReturnLocally({ id: 'r-x', parent, pigeon: { id: PIGEON, personality: 'loyal', baseSpeedKmh: 80, fedAt: 0 }, departsAt: 5 });
-    expect(f.kind).toBe('return');
-    expect(f.seed).toBe('d-localreturn');
-    expect(f.parentFlightId).toBe('d-local');
-    expect(f.path[0]).toEqual(parent.path[parent.path.length - 1]);
-    expect(f.departsAt).toBe(5);
   });
 });

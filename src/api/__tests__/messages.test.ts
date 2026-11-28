@@ -13,9 +13,17 @@ import {
 } from '../contract';
 import { resetFlightStoreForTests } from '../flights';
 import { setClientForTests } from '../internal';
+import { planFlightImpl } from '../plan';
 import { failedMessageId, retryDeliveries, sameViewerMessages, sendMessage, validateBody } from '../messages';
-import { callPlan, fallbackPlanFlight, setPlannersForTests } from '../planFallback';
 import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from './fakeSupabase';
+
+// Replace only the planner. contract.ts re-exports sendMessage from messages.ts (a circular import),
+// so a mock of '../contract' does not reach messages.ts. Mock the implementation in '../plan' instead.
+vi.mock('../plan', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../plan')>();
+  return { ...mod, planFlightImpl: vi.fn(mod.planFlightImpl) };
+});
+const planFlightMock = vi.mocked(planFlightImpl);
 
 const ME = 'me-1';
 const BOB = 'bob-2';
@@ -98,7 +106,7 @@ function setup(opts: Opts = {}) {
   }, ME);
   setClientForTests(fake.client);
   const plan = vi.fn(async (input: PlanDeliveryInput) => plannedFlight(input));
-  setPlannersForTests({ planFlight: plan });
+  planFlightMock.mockImplementation(plan);
   return { ...fake, plan };
 }
 
@@ -108,7 +116,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   setClientForTests(undefined);
-  setPlannersForTests(undefined);
+  planFlightMock.mockReset();
   vi.restoreAllMocks();
 });
 
@@ -215,10 +223,8 @@ describe('sendMessage', () => {
 
   it('keeps the message id in cause when the planner fails', async () => {
     setup();
-    setPlannersForTests({
-      planFlight: async () => {
-        throw new Error('engine exploded');
-      },
+    planFlightMock.mockImplementation(async () => {
+      throw new Error('engine exploded');
     });
     const err = await sendMessage({ conversationId: CONV, body: 'hi', pigeonByRecipient: { [BOB]: 'p1', [CAROL]: 'p2' } }).catch(
       (e) => e,
@@ -320,41 +326,5 @@ describe('sameViewerMessages', () => {
     expect(
       sameViewerMessages([vm('a')], [vm('a', { flight: flightRecFromRow(asDb(plannedFlightRow('f', BOB))) })]),
     ).toBe(false);
-  });
-});
-
-describe('planFallback', () => {
-  it('callPlan uses the fallback only for "not implemented" errors', async () => {
-    const stub = () => {
-      throw new Error('not implemented: planFlight (owner U1)');
-    };
-    expect(callPlan('x', stub, (n: number) => n + 1, 1)).toBe(2);
-    await expect(
-      callPlan('y', async () => Promise.reject(new Error('not implemented: y (owner U1)')), async (n: number) => n * 3, 2),
-    ).resolves.toBe(6);
-    expect(() =>
-      callPlan(
-        'z',
-        () => {
-          throw new Error('boom');
-        },
-        () => 0,
-        0,
-      ),
-    ).toThrow('boom');
-  });
-
-  it('fallbackPlanFlight builds a delivery with the given id and times', async () => {
-    const f = await fallbackPlanFlight({
-      id: 'f-1',
-      pigeon: { id: 'p1', personality: 'loyal', baseSpeedKmh: 80, fedAt: 0 },
-      origin: [0.12, 52.2],
-      dest: [-3.19, 55.95],
-      departsAt: 1_000_000,
-      chars: 20,
-    });
-    expect(f).toMatchObject({ id: 'f-1', kind: 'delivery', pigeonId: 'p1', departsAt: 1_000_000 });
-    expect(f.arrivesAt).toBeGreaterThan(f.departsAt);
-    expect(f.path.length).toBeGreaterThan(1);
   });
 });

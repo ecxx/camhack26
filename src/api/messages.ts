@@ -15,6 +15,7 @@ import {
   flightRecFromRow,
   newId,
   pigeonSpecFromRow,
+  planFlight,
   toVirtualMs,
   type ConversationMemberRow,
   type FlightReadRow,
@@ -33,7 +34,6 @@ import { buildInterceptTeasers, buildViewerMessages, type InterceptTeaser } from
 import { createFlights, onFlightInsert, useConversationFlights } from './flights';
 import { pigeonStatuses } from './pigeons';
 import { storeSwaps, useSwaps } from './swaps';
-import { getPlanners } from './planFallback';
 import { requireClient, requireUserId, toContractError, uniqueChannelName, unwrap, useLive, useSessionState } from './internal';
 
 export const BODY_MAX_CHARS = 280;
@@ -131,7 +131,6 @@ async function planAndInsertDeliveries(
   pigeons: ReadonlyMap<string, PigeonRow>,
   users: ReadonlyMap<string, UserRow>,
 ): Promise<FlightRec[]> {
-  const { planFlight } = getPlanners();
   const departsAt = toVirtualMs(now());
   const chars = charLength(message.body);
   const items = await Promise.all(
