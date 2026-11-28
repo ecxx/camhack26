@@ -12,7 +12,8 @@ begin
   if auth.uid() is null then return new; end if;
   select c.is_group into grp from public.conversations c where c.id = new.conversation_id;
   select count(*) into n from public.conversation_members m where m.conversation_id = new.conversation_id;
-  if n >= case when coalesce(grp, false) then 4 else 2 end then
+  -- Parentheses are necessary: PL/pgSQL ends an IF condition at the first THEN outside parentheses.
+  if n >= (case when coalesce(grp, false) then 4 else 2 end) then
     raise exception 'too many conversation members' using errcode = '23514';
   end if;
   return new;
