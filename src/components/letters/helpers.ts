@@ -30,3 +30,17 @@ export function townName(lng: number, lat: number): string | null {
 
 /** "just now" or "2h 05m ago". */
 export const agoText = (ms: number): string => (ms < 60_000 ? 'just now' : `${formatDuration(ms)} ago`);
+
+export type ChaseOutlook = 'catch' | 'far' | 'stop';
+
+/**
+ * Pure. Can a chaser at `chaserKmh` catch a target that is `gapKm` ahead, before the target lands?
+ * `targetKmh` is the speed that the target showed so far. Uses only what the map shows: no hidden event.
+ * 'stop' = the chaser is not faster. 'far' = faster, but the target lands first.
+ */
+export function chaseOutlook(gapKm: number, remainingKm: number, targetKmh: number, chaserKmh: number): ChaseOutlook {
+  if (chaserKmh <= targetKmh) return 'stop';
+  const catchHours = Math.max(gapKm, 0) / (chaserKmh - targetKmh);
+  const landHours = Math.max(remainingKm, 0) / Math.max(targetKmh, 1e-9);
+  return catchHours < landHours ? 'catch' : 'far';
+}

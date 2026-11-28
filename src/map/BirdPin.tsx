@@ -62,7 +62,7 @@ export function BirdPin({ skin, personality, color, flip, flying, selected, dim,
       )}
       {label && (
         <span
-          className="absolute top-full left-1/2 mt-0.5 -translate-x-1/2 whitespace-nowrap rounded-full bg-paper/90 px-1.5 font-display text-[11px] font-semibold"
+          className="absolute top-full left-1/2 mt-0.5 -translate-x-1/2 whitespace-nowrap rounded-full bg-paper/90 px-1.5 font-display text-[11px] font-semibold text-ink"
           style={{ color: lost ? color : undefined }}
         >
           {label}

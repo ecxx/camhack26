@@ -20,6 +20,7 @@ import {
   type UserRow,
 } from "../api/contract";
 import { useNow } from "../clock";
+import { computeEta } from "../tracker/milestones";
 import { chaseToast, tookOffToast } from "../copy/templates";
 import { haversineKm, positionAt } from "../engine";
 import MessageList from "../components/chat/MessageList";
@@ -146,6 +147,7 @@ export default function Conversation() {
         const toUser = r.meta.toUser ?? "";
         if (isInAir(r, nowMs) && !caught) {
           const p = f.pigeonId ? pigeonById.get(f.pigeonId) : undefined;
+          const eta = computeEta(f, nowMs, kids.map((k) => k.flight));
           air.push({
             flightId: f.id,
             toUser,
@@ -154,7 +156,9 @@ export default function Conversation() {
             personality: p?.personality,
             progress: f.distanceKm > 0 ? Math.min(1, pos.km / f.distanceKm) : 0,
             town: townName(pos.lng, pos.lat),
-            etaText: p ? `~${durText((Math.max(0, f.distanceKm - pos.km) * 60) / Math.max(p.base_speed_kmh, 1))}` : "…",
+            // Same ETA as the tracker (computeEta): current ground speed, so hunger, wind and stalls count.
+            // Not arrivesAt: for a flight lost to a hawk it is the loss time, which the sender must not see.
+            etaText: eta ? `~${durText((eta.etaMs - nowMs) / 60_000)}` : "…",
             flying: pos.state === "flying",
           });
           if (kids.length === 0 && canIntercept(f, nowMs)) canUnsend = true;

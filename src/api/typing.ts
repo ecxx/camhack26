@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { now, realNow, subscribeClock } from '../clock';
+import { getClock, now, realNow, subscribeClock } from '../clock';
 import type { LngLat } from '../engine';
 import {
   TYPING_PING_THROTTLE_MS,
@@ -15,7 +15,7 @@ import {
   type UserRow,
 } from './contract';
 import { getUsers } from './auth';
-import { pickTypingIndicator, trackFirstSeen, type PingLike } from './derive';
+import { pickTypingIndicator, trackFirstSeen, TYPING_MIN_REAL_MS, TYPING_MIN_VIRTUAL_MS, type PingLike } from './derive';
 import { requireClient, requireUserId, toContractError, uniqueChannelName, unwrap, useLive, useSessionState } from './internal';
 
 // ---------------------------------------------------------------------------------------------
@@ -151,7 +151,15 @@ export function useTypingIndicator(conversationId: string): Live<TypingIndicator
     const tick = () => {
       const nv = now();
       const nr = realNow();
-      firstSeen.current = trackFirstSeen(firstSeen.current, data.pings, userId, data.homes, nv, nr);
+      firstSeen.current = trackFirstSeen(
+        firstSeen.current,
+        data.pings,
+        userId,
+        data.homes,
+        nv,
+        nr,
+        Math.max(TYPING_MIN_VIRTUAL_MS, TYPING_MIN_REAL_MS * getClock().mult),
+      );
       const next = pickTypingIndicator(data.pings, userId, data.homes, nv, nr, {
         usernames: data.names,
         firstSeenRealMs: firstSeen.current,

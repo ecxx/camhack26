@@ -358,7 +358,7 @@ export function MultiFlightMap({
         <div ref={container} className="h-full w-full" />
       )}
       {selected && !hideFlightPanel && (
-        <div className="absolute bottom-2 left-2 max-h-48 w-72 overflow-y-auto rounded-2xl border-2 border-ink bg-paper p-3 text-sm shadow-sticker">
+        <div className="absolute bottom-2 left-2 max-h-48 w-72 overflow-y-auto rounded-2xl border-2 border-ink bg-paper p-3 text-sm text-ink shadow-sticker">
           <p className="font-display font-semibold">
             {selected.flight.kind} flight
             {selected.flight.pigeonId ? ` · ${pigeonsById?.get(selected.flight.pigeonId)?.name ?? ''}` : ''}
