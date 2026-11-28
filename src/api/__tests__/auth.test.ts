@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { emailForUsername, escapeLike, isAnonymousSession, parseGeocoding, searchUsers, signInWithPassword, signInWithUsername, signUpAnonymous, signUpWithPassword, validateOnboarding } from '../auth';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { emailForUsername, escapeLike, isAnonymousSession, isUsernameAvailable, parseGeocoding, searchUsers, signInWithPassword, signInWithUsername, signUpAnonymous, signUpWithPassword, validateOnboarding } from '../auth';
 import { PASSWORD_MIN, USERNAME_PATTERN, type OnboardingInput, PigeonRow, UserRow } from '../contract';
 import { getSessionState, resetSessionStoreForTests, setClientForTests } from '../internal';
 import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from './fakeSupabase';
@@ -336,6 +336,46 @@ describe('isAnonymousSession', () => {
     await expect(isAnonymousSession()).resolves.toBe(false);
     fake.auth.getSession.mockResolvedValueOnce({ data: { session: { user: { id: 'u1', is_anonymous: true } } }, error: null });
     await expect(isAnonymousSession()).resolves.toBe(true);
+  });
+});
+
+describe('isUsernameAvailable', () => {
+  const setup = (result: FakeResult) => {
+    const fake = fakeClient(() => ({ data: null, error: null }), null);
+    const rpc = vi.fn(async () => result);
+    setClientForTests(Object.assign(fake.client, { rpc }));
+    return rpc;
+  };
+
+  it('calls the username_available RPC with the trimmed name, also with no session', async () => {
+    const rpc = setup({ data: true, error: null });
+    await expect(isUsernameAvailable('  Bob ')).resolves.toBe(true);
+    expect(rpc).toHaveBeenCalledWith('username_available', { p_name: 'Bob' });
+  });
+
+  it('returns false for a taken name', async () => {
+    setup({ data: false, error: null });
+    await expect(isUsernameAvailable('cam')).resolves.toBe(false);
+  });
+
+  it('throws invalid for a bad name and sends no request', async () => {
+    const rpc = setup({ data: true, error: null });
+    await expect(isUsernameAvailable('b')).rejects.toMatchObject({ code: 'invalid' });
+    await expect(isUsernameAvailable('bob smith')).rejects.toMatchObject({ code: 'invalid' });
+    await expect(isUsernameAvailable('x'.repeat(25))).rejects.toMatchObject({ code: 'invalid' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('throws network for an RPC error or an answer that is not a boolean', async () => {
+    setup({ data: null, error: pgError('PGRST202', 'function not found') });
+    await expect(isUsernameAvailable('bob')).rejects.toMatchObject({ code: 'network' });
+    setup({ data: null, error: null });
+    await expect(isUsernameAvailable('bob')).rejects.toMatchObject({ code: 'network' });
+  });
+
+  it('throws offline with no client', async () => {
+    setClientForTests(null);
+    await expect(isUsernameAvailable('bob')).rejects.toMatchObject({ code: 'offline' });
   });
 });
 

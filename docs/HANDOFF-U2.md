@@ -13,7 +13,7 @@ This document tells the U2 developer (or the U2 agent) the state of the project 
 | `npm run e2e` (live database) | 27 checks pass |
 
 - All of the functions in `src/api/contract.ts` have a body. No stub is left.
-- Migrations `0001` to `0007` are on the live database. The demo accounts are `cam`, `edi`, `bri` and `nyc`.
+- Migrations `0001` to `0008` are on the live database. The demo accounts are `cam`, `edi`, `bri` and `nyc`.
 - Tasks 18 and 19 (breadcrumbs and eggs) are on `main`. Section 6 gives their open points.
 
 ## 2. Rules
@@ -27,6 +27,8 @@ This document tells the U2 developer (or the U2 agent) the state of the project 
 
 ### 3.1 High priority: task 1b, check the username on the first step
 Do this task first. Use the branch `u2/username-check`.
+
+**Status (2026-11-28):** done and on `main`. Migration `0008` is on the live database, and `npm run e2e` passes. The debounce is in `src/pages/usernameCheck.ts`.
 
 **Problem:** the sign-up has three steps: name, password, loft. The app finds a taken username only at the end of the last step (`username_taken` from `signUpWithPassword`). The user must then go back two steps.
 

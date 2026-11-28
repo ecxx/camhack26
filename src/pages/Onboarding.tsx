@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ContractError, PASSWORD_MIN, USERNAME_PATTERN } from '../api/contract';
 import { signupCopy } from '../copy/templates';
 import Icon from '../ui/Icon';
 import Pigeon from '../ui/Pigeon';
 import { Button, Card, Cloud, cx } from '../ui/kit';
-import { geocodePlaceWithTz, signInWithUsername, signUpWithPassword, USERNAME_MAX, USERNAME_MIN, type GeoPlaceWithTz } from '../api/auth';
+import { geocodePlaceWithTz, isUsernameAvailable, signInWithUsername, signUpWithPassword, USERNAME_MAX, USERNAME_MIN, type GeoPlaceWithTz } from '../api/auth';
+import { canLeaveNameStep, createUsernameChecker, type UsernameChecker, type UsernameCheckState } from './usernameCheck';
 
 const browserTz = (): string => {
   try {
@@ -91,6 +92,22 @@ export default function Onboarding() {
   const passwordOk = password.length >= PASSWORD_MIN;
   const canSubmit = nameOk && passwordOk && place !== null && !submitting;
 
+  // Debounced check that the name is free (task 1b). signUpWithPassword still throws username_taken on a race.
+  const [nameCheck, setNameCheck] = useState<UsernameCheckState>('idle');
+  const checkerRef = useRef<UsernameChecker | null>(null);
+  useEffect(() => {
+    const checker = createUsernameChecker(isUsernameAvailable, setNameCheck);
+    checkerRef.current = checker;
+    return () => {
+      checker.dispose();
+      checkerRef.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (mode === 'signup') checkerRef.current?.update(name, nameOk);
+  }, [mode, name, nameOk]);
+  const nameStepOk = nameOk && canLeaveNameStep(nameCheck);
+
   const pick = (p: GeoPlaceWithTz) => {
     setPlace(p);
     setQuery(p.label);
@@ -122,7 +139,7 @@ export default function Onboarding() {
       return;
     }
     if (step === 0) {
-      if (nameOk) setStep(1);
+      if (nameStepOk) setStep(1);
       return;
     }
     if (step === 1) {
@@ -243,6 +260,20 @@ export default function Onboarding() {
               <p className={cx('mt-2 text-center text-xs', username && !nameOk ? 'font-bold text-coral' : 'text-ink-soft')}>
                 {signupCopy.nameHint(USERNAME_MIN, USERNAME_MAX)}
               </p>
+              {nameCheck !== 'idle' && (
+                <p
+                  aria-live="polite"
+                  className={cx(
+                    'mt-1 text-center text-sm',
+                    nameCheck === 'taken' ? 'font-bold text-coral' : nameCheck === 'free' ? 'font-bold text-ink' : 'text-ink-soft',
+                  )}
+                >
+                  {nameCheck === 'checking' && signupCopy.nameChecking}
+                  {nameCheck === 'free' && signupCopy.nameFree(name)}
+                  {nameCheck === 'taken' && signupCopy.nameTaken(name)}
+                  {nameCheck === 'unknown' && signupCopy.nameUnknown}
+                </p>
+              )}
             </div>
           </section>
         )}
@@ -345,7 +376,7 @@ export default function Onboarding() {
               </Button>
             )}
             {step < 2 ? (
-              <Button tone="coral" size="lg" className="flex-1" disabled={step === 0 ? !nameOk : !passwordOk} onClick={() => setStep(step + 1)}>
+              <Button tone="coral" size="lg" className="flex-1" disabled={step === 0 ? !nameStepOk : !passwordOk} onClick={() => setStep(step + 1)}>
                 Onwards
               </Button>
             ) : (

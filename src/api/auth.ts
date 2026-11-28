@@ -213,6 +213,24 @@ export async function signUpWithPassword(input: OnboardingInput & { password: st
   return completeSignUp(client, userId, input, true);
 }
 
+/**
+ * True when nobody has the username yet (case-insensitive), and no auth user has its email. Works signed out
+ * (RPC `username_available`, migration 0008). For the name step of the sign-up: signUpWithPassword still
+ * throws 'username_taken' when two users pick the same name at the same time.
+ * 'invalid' for a username that fails validateOnboarding's name rules. 'network' when the RPC fails.
+ */
+export async function isUsernameAvailable(username: string): Promise<boolean> {
+  const name = username.trim();
+  if (name.length < USERNAME_MIN || name.length > USERNAME_MAX || !USERNAME_PATTERN.test(name)) {
+    throw new ContractError('invalid', `a username has ${USERNAME_MIN} to ${USERNAME_MAX} characters: letters, digits, - and _`);
+  }
+  const client = requireClient();
+  const res = await client.rpc('username_available', { p_name: name });
+  if (res.error) throw toContractError(res.error, 'check username');
+  if (typeof res.data !== 'boolean') throw new ContractError('network', 'username check returned no answer');
+  return res.data;
+}
+
 /** True when the current session is an anonymous account (no password: a sign-out loses it for good). */
 export async function isAnonymousSession(): Promise<boolean> {
   const client = getClient();

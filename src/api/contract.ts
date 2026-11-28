@@ -469,6 +469,12 @@ export { signUpAnonymous } from './auth';
  */
 export { signUpWithPassword } from './auth';
 
+/**
+ * True when the username is free (case-insensitive) and no auth user has its email. Works signed out
+ * (RPC `username_available`). For the name step of the sign-up. Throws ContractError 'invalid', 'offline', 'network'.
+ */
+export { isUsernameAvailable } from './auth';
+
 export { signOut } from './auth';
 
 /** Geocode a place name for the home pin. Up to 5 results. Never throws on an empty result. */

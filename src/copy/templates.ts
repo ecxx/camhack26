@@ -303,6 +303,10 @@ export const signupCopy = {
   passwordLabel: 'Password',
   passwordHint: (min: number) => `At least ${min} characters. You need it to find your loft again on another device.`,
   nameHint: (min: number, max: number) => `${min} to ${max} characters. Letters, digits, - and _ only. No feathers.`,
+  nameChecking: 'Checking the loft register...',
+  nameFree: (name: string) => `${name} is free. No other pigeon fancier has it.`,
+  nameTaken: (name: string) => `${name} is taken. Another pigeon fancier got there first, so try another one.`,
+  nameUnknown: 'We could not check the loft register. Carry on: we check again at the end.',
 };
 
 // ---------------------------------------------------------------- the 404 page

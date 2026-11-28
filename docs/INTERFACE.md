@@ -141,6 +141,7 @@ Serves TECH.md section 9 (auth) and section 3 (`users`).
 | `signInWithUsername(username, password)` | Signs in with a username and a password. The email is `<username>@pigeonpost.test` (trimmed, lower case). Returns the profile. The demo accounts and the accounts made with `signUpWithPassword` have a password. | the login form (onboarding page), the debug menu | `invalid` for an empty field. `forbidden` for a wrong username or password. |
 | `signUpAnonymous(input)` | Calls `signInAnonymously`. Inserts the `users` row. Then calls `createStarterFlock`. Returns the profile and the pigeons. | not used now (kept for the contract) | `username_taken` on `23505`. `network` on a sign-in error. |
 | `signUpWithPassword(input)` | Takes `OnboardingInput` and `password`. Calls `signUp` with the email `<username>@pigeonpost.test` and the password. Inserts the `users` row. Then calls `createStarterFlock`. Returns the profile and the pigeons. The new account can sign in again with `signInWithUsername`. | onboarding page | `invalid` for a bad username, a short password or `weak_password`. `username_taken` for an email that exists or a `23505` on the username. `network` for other errors, and when email confirmation is on. |
+| `isUsernameAvailable(username)` | Returns `true` if no user has the username (case-insensitive) and no auth user has its email. It calls the RPC `username_available` (migration `0008`). It works without a session. | onboarding page (the name step) | `invalid` for a username that breaks the name rules. `offline` with no client. `network` if the RPC fails. |
 | `signOut()` | Ends the session. | the debug menu, the logout button | none |
 | `isAnonymousSession()` | Returns `true` if the current session is an anonymous account. An anonymous account has no password, so a sign-out loses it. | the logout button | none |
 | `geocodePlace(query)` | Returns up to 5 places for the home pin. Returns `[]` for no result. | onboarding page | `network` |
@@ -543,7 +544,7 @@ Rules:
 
 | Function | Owner | Why |
 |---|---|---|
-| `useSession`, `signInWithPassword`, `signInWithUsername`, `signUpAnonymous`, `signUpWithPassword`, `signOut`, `geocodePlace` | U2 | Sign-in and onboarding |
+| `useSession`, `signInWithPassword`, `signInWithUsername`, `signUpAnonymous`, `signUpWithPassword`, `isUsernameAvailable`, `signOut`, `geocodePlace` | U2 | Sign-in and onboarding |
 | `getUsers`, `useUsers`, `searchUsers` | U2 | Show names. Start a chat. |
 | `usePigeons`, `createStarterFlock` | U2 | Starter pigeons |
 | `useConversations`, `useConversation`, `findOrCreateDirect` | U2 | The 1:1 chat shell |
