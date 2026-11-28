@@ -4,7 +4,7 @@
 // Rules for this file:
 // - Row types match the migrations exactly (snake_case). Engine types are re-used, never copied.
 // - flightFromRow / flightToInsert and the small helpers are implemented here. Both sides use them.
-// - Every other body throws 'not implemented: <name> (owner Ux)'. The owner replaces the body.
+// - Every function has an owner (U1 or U2). The owner writes the body.
 //   The owner can move the code to an own file and re-export it here. The signature must not change
 //   without a change of docs/INTERFACE.md.
 // - Time: only src/clock now() / realNow(). Never Date.now() here (lint-enforced).
@@ -51,10 +51,6 @@ export class ContractError extends Error {
     this.name = 'ContractError';
     this.code = code;
   }
-}
-
-function notImplemented(name: string, owner: 'U1' | 'U2'): never {
-  throw new Error(`not implemented: ${name} (owner ${owner})`);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -462,9 +458,7 @@ export function derivePigeonStatus(_pigeonId: string, _flights: readonly Flight[
 }
 
 /** Set fed_at to now() on a pigeon that I own. Also inserts a seed_spend row of kind 'feed'. */
-export function feedPigeon(_pigeonId: string): Promise<PigeonRow> {
-  return notImplemented('feedPigeon', 'U2');
-}
+export { feedPigeon } from './seeds';
 
 export { renamePigeon } from './pigeons';
 
@@ -480,26 +474,18 @@ export interface ConversationSummary {
   lastMessageAt: number | null;
 }
 
-export function useConversations(): Live<ConversationSummary[]> {
-  return notImplemented('useConversations', 'U2');
-}
+export { useConversations } from './conversations';
 
-export function useConversation(_conversationId: string): Live<ConversationSummary | null> {
-  return notImplemented('useConversation', 'U2');
-}
+export { useConversation } from './conversations';
 
 /**
  * Return the 1:1 conversation with the other user, or create it. Creating = insert conversation,
  * then insert both member rows (only the creator can insert members).
  */
-export function findOrCreateDirect(_otherUserId: string): Promise<ConversationRow> {
-  return notImplemented('findOrCreateDirect', 'U2');
-}
+export { findOrCreateDirect } from './conversations';
 
 /** Create a group. memberIds excludes me. 2 or 3 ids (MAX_GROUP_MEMBERS = 4 including me). */
-export function createGroup(_input: { title: string; memberIds: readonly string[] }): Promise<ConversationRow> {
-  return notImplemented('createGroup', 'U2');
-}
+export { createGroup } from './conversations';
 
 // ---------------------------------------------------------------------------------------------
 // Messages and receipts (owner U2) - TECH 2.2, 8.1, 8.4, 8.7
@@ -527,14 +513,10 @@ export interface SendMessageResult {
  * outside 1..280 characters. If step 3 fails, the message row stays; the error carries the message id
  * in `cause` so the UI can retry with retryDeliveries.
  */
-export function sendMessage(_input: SendMessageInput): Promise<SendMessageResult> {
-  return notImplemented('sendMessage', 'U2');
-}
+export { sendMessage } from './messages';
 
 /** Retry step 2 and 3 of sendMessage for a message of mine that has no flights. */
-export function retryDeliveries(_messageId: string, _pigeonByRecipient: Record<string, string>): Promise<FlightRec[]> {
-  return notImplemented('retryDeliveries', 'U2');
-}
+export { retryDeliveries } from './messages';
 
 export type ReceiptState =
   | 'in_flight' // the return flight has not landed: the sender must show nothing yet
@@ -573,9 +555,7 @@ export interface ViewerMessage {
  * Fetches again when a flights INSERT arrives (the message row is not visible to the recipient
  * until the flight row exists, so a messages event alone is not enough).
  */
-export function useMessages(_conversationId: string): Live<ViewerMessage[]> {
-  return notImplemented('useMessages', 'U2');
-}
+export { useMessages } from './messages';
 
 /** Pure. Receipt of one delivery (TECH 8.1). returnFlight null = not created yet. */
 export { deriveReceipt } from './derive';
@@ -584,26 +564,20 @@ export { deriveReceipt } from './derive';
  * Recipient opened a delivery: insert flight_reads (read_at = round(now())).
  * On 23505 select the existing row and return it. Never keeps the local copy.
  */
-export function markRead(_flightId: string): Promise<FlightReadRow> {
-  return notImplemented('markRead', 'U2');
-}
+export { markRead } from './receipts';
 
 /**
  * Create the return flight of a parent flight, when it is due (TECH 8.1, 8.3). Returns null when it
  * is not due yet. Steps: read parent + flight_reads, plan with planReturnFlight (U1), insert, and on
  * 23505 select the winner by (parent_flight_id, 'return'). Always returns the DB row, never the local copy.
  */
-export function ensureReturnFlight(_parentFlightId: string): Promise<FlightRec | null> {
-  return notImplemented('ensureReturnFlight', 'U2');
-}
+export { ensureReturnFlight } from './receipts';
 
 /**
  * Mount once at the app root. On load and on each timer (re-armed when the clock row changes) call
  * ensureReturnFlight for every visible delivery and intercept flight that is due and has no return.
  */
-export function useReturnSweeper(): void {
-  return notImplemented('useReturnSweeper', 'U2');
-}
+export { useReturnSweeper } from './receipts';
 
 // ---------------------------------------------------------------------------------------------
 // Flights: data (owner U2) - TECH 2.1, 3.1, 9
@@ -725,9 +699,7 @@ export interface UnsendResult {
  * Throws 'invalid' when canIntercept is false, 'forbidden' on an RLS refusal.
  * A caught target gets its return flight later through ensureReturnFlight (the sweeper).
  */
-export function unsendMessage(_input: UnsendInput): Promise<UnsendResult> {
-  return notImplemented('unsendMessage', 'U2');
-}
+export { unsendMessage } from './unsend';
 
 // ---------------------------------------------------------------------------------------------
 // Typing pings (owner U2) - TECH 8.2
@@ -745,36 +717,26 @@ export interface TypingIndicator {
 }
 
 /** Insert a typing_pings row (at = round(now())). Throttled to TYPING_PING_THROTTLE_MS real ms. A throttled call resolves and sends nothing. */
-export function sendTypingPing(_conversationId: string): Promise<void> {
-  return notImplemented('sendTypingPing', 'U2');
-}
+export { sendTypingPing } from './typing';
 
 /**
  * The newest ping of another member that already "arrived" (TECH 8.2). data is null when there is none.
  * Visible until the next ping arrives, or for max(5 virtual minutes, 8 real seconds).
  */
-export function useTypingIndicator(_conversationId: string): Live<TypingIndicator | null> {
-  return notImplemented('useTypingIndicator', 'U2');
-}
+export { useTypingIndicator } from './typing';
 
 // ---------------------------------------------------------------------------------------------
 // Seeds (owner U2) - TECH 8.6
 // ---------------------------------------------------------------------------------------------
 
 /** RPC seed_balance(): derived, never a counter. */
-export function getSeedBalance(): Promise<number> {
-  return notImplemented('getSeedBalance', 'U2');
-}
+export { getSeedBalance } from './seeds';
 
 /** Live balance. Fetches again when a flights INSERT arrives and when a return flight lands. */
-export function useSeedBalance(): Live<number> {
-  return notImplemented('useSeedBalance', 'U2');
-}
+export { useSeedBalance } from './seeds';
 
 /** Insert a seed_spend row (at = round(now())). Throws 'invalid' when the balance is too low. */
-export function spendSeeds(_kind: SeedSpendKind, _amount: number): Promise<void> {
-  return notImplemented('spendSeeds', 'U2');
-}
+export { spendSeeds } from './seeds';
 
 // ---------------------------------------------------------------------------------------------
 // Public tracker (owner U1) - TECH 8.5

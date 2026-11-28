@@ -68,36 +68,26 @@ The team has two people:
 
 Each person works on a separate branch and merges to `main` with a pull request. The hours are the estimates from [TECH.md §11](TECH.md).
 
-**Branches (2026-11-28):**
-- `u1/flights`: all of the U1 work, and U2 wave 1. It is on GitHub. The pull request to `main` is open or ready to open.
-- `u2/app`: U2 wave 1 only. It does not have the U1 functions. Merge `main` into it after the U1 pull request.
-- `main`: the interface contract only.
-
-**Next steps:**
-1. U2: conversations, `sendMessage` and `useMessages` (task 4).
-2. Merge `u1/flights` to `main`. Then merge `main` into `u2/app`.
-3. U2: `markRead` and `ensureReturnFlight` (task 7). Then `unsendMessage` (task 9).
-4. Run the seed script one time in the `rehearsal` world. Then test `/director` and `/track` with real flights.
-5. Deploy (S15, S16). Then rehearse (12c).
+**Branches (2026-11-28):** `main` contains all of the U1 and U2 work. Make new branches from `main`.
 
 ### 3.1 MVP
 
 | # | Task | Owner | Hrs | Status | Notes |
 |---|---|---|---|---|---|
-| 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | 🔄 | Done (`u2/app`): anonymous sign-up, the onboarding page, the place search, the demo user switch, `useSession`, `useUsers` and `searchUsers`. To do: the deploy (S15, S16). |
+| 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | 🔄 | The code is complete: sign-in, onboarding, place search, session gate and the demo user switch. The Vercel deploy waits for S15 and S16. |
 | 2 | Flight engine: distance, wind, headwind, timeline builder, seeded RNG, unit tests | U1 | 9 | ✅ | The scaffold did the engine core. `src/api/plan.ts` has `planFlight`, `planReturnFlight`, `planInterceptFlight`, `canIntercept` and `derivePigeonStatus`, with 18 tests. |
 | 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | ✅ | `/director` shows live flights from `useMyFlights()`, with a Live / Demo switch and the demo sign-in. Pigeon names of other owners do not show: U2 needs a hook such as `usePigeonsByIds`. Not yet tested with live data in a browser. |
-| 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | U2 | 8 | 🔄 | Done (`u2/app`): the chat components with test data, the `/preview` page and `buildViewerMessages`. To do: `useConversations`, `findOrCreateDirect`, `createGroup`, `sendMessage`, `useMessages` and the real chat page. The core demo loop needs this task. |
+| 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | U2 | 8 | 🔄 | The code and the unit tests are complete. The pages are `/inbox`, `/new` and `/c/:id`. A test against the live database is not done. |
 | 5 | Event table, event feed, lost outcomes | U1 | 4 | ✅ | `feedWithOutcome` adds the end entry (delivered, lost, intercepted). The map keeps an ended pigeon visible for a short time. `events.test.ts` measures the event rates. |
-| 6 | Pigeons: starter flock, status, hunger, personalities, pigeon picker | U2 | 3 | 🔄 | Done (`u2/app`): `usePigeons`, `createStarterFlock`, `usePigeonStatuses`, `renamePigeon`, the pigeon picker and the status badges. To do: `feedPigeon` (it needs the seed functions). |
-| 7 | Return flights and read receipts (with the wait timeout) | U2 | 3 | 🔄 | Done: `deriveReceipt` and the receipt tick UI (U2), and `planReturnFlight` (U1). To do: `markRead`, `ensureReturnFlight` and `useReturnSweeper`. For a lost or caught parent, the caller must set `fromKm`. |
-| 8 | Stale typing indicator | U2 | 2 | 🔄 | Done (`u2/app`): `typingVisibleAt`, `pickTypingIndicator` and the typing indicator UI. To do: `sendTypingPing` and `useTypingIndicator`. |
-| 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | 🔄 | Done: `planInterceptFlight`, `canIntercept` and the race camera (U1), and `buildInterceptTeasers` (U2). `canIntercept` does not check swaps, so the caller must check `flight_swaps`. ⛔ Wait: `unsendMessage` (U2). |
-| 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | 🔄 | Done: the speed multiplier in the engine (U1). The compose box has the 280-character limit, the weight label and the live ETA (U2). To do: connect the compose box to `sendMessage`. |
+| 6 | Pigeons: starter flock, status, hunger, personalities, pigeon picker | U2 | 3 | 🔄 | The code is complete. The page is `/pigeons`. A test against the live database is not done. |
+| 7 | Return flights and read receipts (with the wait timeout) | U2 | 3 | 🔄 | The code is complete (`markRead`, `ensureReturnFlight`, `useReturnSweeper`). `src/api/returnFallback.ts` is now dead code, because `planReturnFlight` exists. Delete it. A test against the live database is not done. |
+| 8 | Stale typing indicator | U2 | 2 | 🔄 | The code and the unit tests are complete. A test with two users is not done. |
+| 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | 🔄 | The code is complete: `planInterceptFlight`, `canIntercept` and the race camera (U1), and `unsendMessage` (U2). `src/api/planFallback.ts` is now dead code. Delete it. A live race is not tested. |
+| 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | 🔄 | The weight meter, the 280-character limit and the ETA are complete. The ETA does not use the wind yet. |
 | 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | 🔄 | Done: `rig-seeds.ts`, real fixtures, and `seed.ts` (`--dry-run`, `--world`). To do: the first live run, with `npm run seed -- --world rehearsal`. ⛔ Wait: eggs, lures and swaps (tasks 16, 18, 19). |
 | 12 | Polish: sprites for each flight kind, sounds, toasts | Both | 3 | ⬜ | |
-| 12a | RLS policies, migrations, RPCs, Realtime publication | U2 | 4 | 🔄 | Done (`u2/app`): migration `0006` (member, starter and seed limits, and `find_or_create_direct`). Make sure that `0006` is on the live database. |
-| 12b | Integration and bug fixes | Both | 6 | 🔄 | `u1/flights` contains U2 wave 1. The merge had no conflicts. Two fixes went into `src/api/pigeons.ts` and its tests (a caught target pigeon is `waiting` from `caughtAt`). |
+| 12a | RLS policies, migrations, RPCs, Realtime publication | U2 | 4 | 🔄 | Migration `0006_u2_rules.sql` adds the caps, a policy and the `find_or_create_direct` RPC. Make sure that it is on the live database (`supabase db push`). |
+| 12b | Integration and bug fixes | Both | 6 | 🔄 | `main` contains all of the U1 and U2 work (2026-11-28). The merge had one conflict, in this file. Two fixes went into `src/api/pigeons.ts` (a caught target pigeon is `waiting` from `caughtAt`). |
 | 12c | Demo rehearsal | Both | 3 | ⬜ | Rehearse in a test clock world. Do not use the `main` world. |
 | | **MVP total** | | **≈67** | | |
 

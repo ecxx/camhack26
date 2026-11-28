@@ -8,7 +8,6 @@ import {
   insertExtraFromMeta,
   pigeonSpecFromRow,
   toVirtualMs,
-  markRead,
   type FlightRow,
   type PigeonRow,
 } from '../contract';
@@ -221,8 +220,3 @@ describe('pigeonSpecFromRow', () => {
   });
 });
 
-describe('stubs', () => {
-  it('throw a not implemented error that names the owner', () => {
-    expect(() => markRead('x')).toThrow('not implemented: markRead (owner U2)');
-  });
-});
