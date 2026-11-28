@@ -84,7 +84,7 @@ Each person works on a separate branch and merges to `main` with a pull request.
 | 8 | Stale typing indicator | U2 | 2 | 🔄 | The code and the unit tests are complete. A test with two users is not done. |
 | 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | 🔄 | The code is complete: `planInterceptFlight`, `canIntercept` and the race camera (U1), and `unsendMessage` (U2). `src/api/planFallback.ts` is now dead code. Delete it. A live race is not tested. |
 | 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | 🔄 | The weight meter, the 280-character limit and the ETA are complete. The ETA does not use the wind yet. |
-| 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | 🔄 | Done: `rig-seeds.ts`, real fixtures, `seed.ts` (`--dry-run`, `--world`) and `npm run e2e` (a live test of the data flow). The seed script ran one time. The seed has a wild pigeon, a lure and an egg. ⛔ Wait: swaps (task 16). |
+| 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | 🔄 | Done: `rig-seeds.ts`, real fixtures, `seed.ts` (`--dry-run`, `--world`) and `npm run e2e` (a live test of the data flow). The seed script ran one time. The seed has a wild pigeon, a lure and an egg. The scenario has a swapped pair. |
 | 12 | Polish: sprites for each flight kind, sounds, toasts | Both | 3 | ⬜ | |
 | 12a | RLS policies, migrations, RPCs, Realtime publication | U2 | 4 | ✅ | Migrations `0001` to `0006` are on the live database. `npm run e2e` checks the RLS rules and the `find_or_create_direct` RPC. |
 | 12b | Integration and bug fixes | Both | 6 | 🔄 | `main` contains all of the U1 and U2 work (2026-11-28). The merge had one conflict, in this file. Two fixes went into `src/api/pigeons.ts` (a caught target pigeon is `waiting` from `caughtAt`). |
@@ -100,7 +100,7 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 | 13 | Compare-timelines view and desync score | U2 | 3 | ⬜ | Priority 1. The engine already has `desyncScore`. |
 | 14 | Parcel tracker page, town milestones, QR code | U1 | 3 | ✅ | `/track/:flightId` uses `getTracker`, with milestones, a progress bar, an ETA "(unless hawks)", an optional map and a QR code. It polls every 7 s. Not yet tested with a real flight. |
 | 15 | Weather damage: rain total, `smudge()`, rain labels | U1 | 2 | ✅ | `smudge()` is done. The rain label is "⛈️ Heavy rain over <town>". The rainy fixture gives damage 0.19. U2 must call `smudge(body, flight.damage, flight.seed)` with the flight that delivers the message. |
-| 16 | Mid-air gossip: swap detection, `flight_swaps`, delivery rules | U1 | 3 | ⬜ | Priority 2 |
+| 16 | Mid-air gossip: swap detection, `flight_swaps`, delivery rules | U1 | 3 | 🔄 | U1 side done: `closestApproach`, `detectSwap`, `planSwap`, `carriedMessageId`, the map icon and the seed. The tracker shows the swap. RLS `can_swap_flights` is correct (no new migration). ⛔ Wait: U2 must call `planSwap` in `sendMessage` and `unsendMessage`, insert the `flight_swaps` row, and use `carriedMessageId` for the inbox (see INTERFACE §7.2). |
 | 17 | Jet lag: time zone at signup, slow multiplier, body-clock timestamps | U2 | 1.5 | 🔄 | Priority 3. U1 part done: `offsetHoursBetween`, `jetlagUntil`, `isPigeonJetLagged`, and `jetLagged?` in `PlanReturnInput` and `PlanInterceptInput`. U2 must pass `jetLagged` in the send, return and unsend flows, and show the body-clock timestamps. |
 | 20 | Scenic routes | U1 | 2 | ✅ | `buildFlight` draws 1–3 waypoints from the `scenic` stream. Each waypoint is offset up to 25% of the distance. A quadratic Bézier passes through each waypoint. The path has 150 points or fewer. The rig is re-run: 3 rigged seeds changed. |
 | 18 | Seeds and breadcrumbs (wild pigeon flights) | U2 | 2 | ⬜ | Priority 5. U1 support is done: `planWildFlight` and `wildPersonality` (INTERFACE §7.2.1). The seed has a wild pigeon and a lure. |
@@ -123,7 +123,7 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 | # | Task | Status | Notes |
 |---|---|---|---|
 | D1 | Record the Open-Meteo fixtures for the demo routes (with one rainy route) | ✅ | Run `npm run record-fixtures`. Record again the day before the demo. See `fixtures/open-meteo/README.md`. |
-| D2 | Find the seeds for the interception at the Greggs and for the scroll swap | 🔄 | Done: `npm run rig-seeds` finds the interception, the reply, the Greggs and the lost flight. ⛔ Wait: the swap seed needs task 16. |
+| D2 | Find the seeds for the interception at the Greggs and for the scroll swap | ✅ | `npm run rig-seeds` finds the interception, the reply, the Greggs, the lost flight and the swap (bri and edi cross near Liverpool). The seed scenario inserts the swapped pair and its `flight_swaps` row. |
 | D3 | Send the pre-sent messages on the night before the demo | ⬜ | Use the `main` clock world at 1×. |
 | D4 | Make a local `supabase start` stack with the seed data, as a backup | ⬜ | |
 | D5 | Record a 60-second screen capture, as a backup | ⬜ | |

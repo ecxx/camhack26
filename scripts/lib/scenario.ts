@@ -6,9 +6,9 @@
 //   - Flight length does not depend on the departure time (pigeons are fed, weather is re-based to the
 //     departure), so the scripted flights are placed BACKWARD from the moment that must be exact.
 //   - Ids are derived from (world, label), so a re-run makes the same ids and the same return seeds.
-//   - Not built yet, so not seeded: swaps (TRACKER task 16).
 import {
   cyrb128,
+  detectSwap,
   effectiveEnd,
   solveCatch,
   type Flight,
@@ -23,11 +23,12 @@ import {
   type FlightInsert,
   type FlightInsertExtra,
   type FlightReadRow,
+  type FlightSwapRow,
   type MessageRow,
   type PigeonRow,
 } from '../../src/api/contract';
 import { buildWildFlight, derivePigeonStatusImpl } from '../../src/api/plan';
-import { DEMO_USERS, homeOf } from './demo';
+import { DEMO_USERS, TOWNS, homeOf } from './demo';
 import {
   HOUR,
   MIN,
@@ -89,6 +90,7 @@ export interface Scenario {
   reads: FlightReadRow[];
   lures: LureSeed[];
   eggs: EggSeed[];
+  swaps: FlightSwapRow[];
   /** Short facts for the summary (what was checked). */
   facts: string[];
   /** What the seed does not contain yet. */
@@ -164,9 +166,9 @@ export function buildScenario(input: ScenarioInput): Scenario {
     reads: [],
     lures: [],
     eggs: [],
+    swaps: [],
     facts: [],
     skipped: [
-      'scroll swaps and flight_swaps rows (task 16)',
       'seed_spend rows (the balance is derived from landed returns)',
     ],
   };
@@ -435,6 +437,31 @@ export function buildScenario(input: ScenarioInput): Scenario {
       hatch_at: round(N + 10 * MIN),
     });
     out.facts.push('egg of Gordon (cam) hatches at now+10 min');
+  }
+
+  // --- (8) Scroll swap (TECH 8.9): bri -> edi and edi -> bri pass in mid-air 5 virtual minutes before now.
+  {
+    const sw = rigged.swap;
+    const dA = round(N - 5 * MIN - sw.swapAtMin * MIN);
+    const dB = round(dA + sw.gapMin * MIN);
+    const sConv = addConv('bri-edi', 'bri', ['bri', 'edi'], null);
+    const mA = addMsg('swapA', sConv, 'bri', BODIES.swapA, dA);
+    const mB = addMsg('swapB', sConv, 'edi', BODIES.swapB, dB);
+    const fA = buildDelivery({ id: id('flight:swapA'), seed: sw.a.seed, personality: sw.a.personality, pigeonId: pigeonId('bri-wallace'), from: 'bri', to: 'edi', chars: mA.body.length, departsAt: dA });
+    const fB = buildDelivery({ id: id('flight:swapB'), seed: sw.b.seed, personality: sw.b.personality, pigeonId: pigeonId('edi-irn'), from: 'edi', to: 'bri', chars: mB.body.length, departsAt: dB });
+    if (fA.outcome !== 'delivered' || fB.outcome !== 'delivered') throw new Error('A rigged swap flight is lost: run npx tsx scripts/rig-seeds.ts');
+    claim('bri-wallace', fA.departsAt, fA.arrivesAt, 'swapA');
+    claim('edi-irn', fB.departsAt, fB.arrivesAt, 'swapB');
+    addFlight('swap A (bri>edi)', fA, { conversationId: sConv, messageId: mA.id, fromUser: uid('bri'), toUser: uid('edi'), createdBy: uid('bri') });
+    addFlight('swap B (edi>bri)', fB, { conversationId: sConv, messageId: mB.id, fromUser: uid('edi'), toUser: uid('bri'), createdBy: uid('edi') });
+    // Same call as the app (detectSwap with the rigged seed). The row is stored and never computed again.
+    const s = detectSwap(fA, fB, sw.swapSeed, [], TOWNS);
+    if (!s) throw new Error('The rigged swap seed does not swap: run npx tsx scripts/rig-seeds.ts');
+    out.swaps.push({ flight_a: s.flightA, flight_b: s.flightB, at: s.at, near_label: s.nearLabel });
+    out.facts.push(
+      `scroll swap: bri>edi and edi>bri passed ${s.distanceKm.toFixed(2)} km apart near ${s.nearLabel} at now-${((N - s.at) / MIN).toFixed(0)} min; ` +
+        `they land at now+${((fA.arrivesAt - N) / MIN).toFixed(0)} and now+${((fB.arrivesAt - N) / MIN).toFixed(0)} min`,
+    );
   }
 
   // ================================================================ history (forward from sentAt)

@@ -203,6 +203,19 @@ These functions use the engine and Open-Meteo. They do not touch the database. E
 | `hatchPersonality(eggId, parentPersonality)` | Pure. Gives the personality of a chick. It is the personality of the parent with a probability of 80%. | the hatch of an egg | none |
 | `canIntercept(target, nowMs)` | Pure. `true` if the target is not landed, not lost and has no swap. Uses `UNSEND_CUTOFF_MS`. | `unsendMessage`, the unsend button | none |
 | `isPigeonJetLagged(pigeonId, recs, tzByUser, departsAt)` | Pure. `true` if the last delivered `delivery` flight of the pigeon crossed at least 2 h of UTC offset and `departsAt` is before the end of the jet lag. `recs` is a `FlightRec[]`. `tzByUser` maps a user id to an IANA time zone. | `sendMessage`, `ensureReturnFlight`, `unsendMessage` | none |
+| `planSwap(newFlight, others, children)` | Pure. Compares a new flight with `others`. Returns a `FlightSwapRow` (`flight_a < flight_b`, `at`, `near_label`) or `null`. The roll is `makeRng(swapSeed, 'swap')`. The seed comes from the two flight ids, so the result is the same for the pair in any order. | `sendMessage`, `unsendMessage` | none |
+| `carriedMessageId(rec, swap, otherRec)` | Pure. Returns `otherRec.message_id` if `swap && swap.at < rec.arrives_at`. Else it returns `rec.message_id`. | the inbox, the message view | none |
+
+Input of `planSwap`: `newFlight` is the flight that the caller just planned. `others` are the flights of the same conversation that are in the air, of kind `delivery` or `intercept`. Do not pass a flight that has a `flight_swaps` row (a flight can swap one time only). `children` are the `intercept` flights of the new flight and of `others`.
+
+Rules for the swap, for U2:
+1. Plan the new flight with `planFlight` or `planInterceptFlight`.
+2. Call `planSwap`. Use `useConversationFlights` to get `others`.
+3. Insert the new flight first. Insert the `flight_swaps` row second. The row has foreign keys to both flights.
+4. Do not call `planSwap` again for a flight that has a swap row. The row is the decision.
+5. Use `carriedMessageId` to find the message that a recipient reads. Show the message only after the flight lands.
+6. Pass the `flight_swaps` rows to `MultiFlightMap` in the optional `swaps` prop. The map shows an icon at the swap point.
+7. Disable unsend on a flight that has a swap row (`canIntercept` cannot see swaps).
 
 Input of `planFlight`: `{ id, pigeon: PigeonSpec, origin, dest, departsAt, chars, jetLagged? }`. The caller builds `PigeonSpec` with `pigeonSpecFromRow`.
 
@@ -368,7 +381,7 @@ Serves TECH.md section 8.5.
 
 Serves TECH.md section 2.3 and section 4.
 
-- `MultiFlightMap` takes `MultiFlightMapProps`. The main input is `flights: FlightRec[]` from `useMyFlights()`.
+- `MultiFlightMap` takes `MultiFlightMapProps`. The main input is `flights: FlightRec[]` from `useMyFlights()`. The optional `swaps: FlightSwapRow[]` shows a swap icon at each swap point.
 - The map shows one marker for each flight that is not yet over. It draws the path, the event feed and the interceptor.
 - The map reads time only with `now()` in the animation frame loop.
 - `DirectorPanel` calls `setClockMult` and `resetClock` from `src/clock`. These functions exist now.

@@ -5,6 +5,7 @@ import towns from '../../fixtures/towns.json';
 import { realNow } from '../clock';
 import {
   buildFlight,
+  detectSwap,
   effectiveEnd,
   haversineKm,
   indexPath,
@@ -18,6 +19,7 @@ import {
   wildPersonality,
   type Flight,
   type LngLat,
+  type Swap,
   type Town,
   type WeatherPoint,
   wasIntercepted,
@@ -25,6 +27,8 @@ import {
 import { fetchWeather, loadFixture, samplePoints } from './openMeteo';
 import type {
   FlightRec,
+  FlightRow,
+  FlightSwapRow,
   PigeonStatus,
   PlanDeliveryInput,
   PlanInterceptInput,
@@ -262,4 +266,42 @@ export function isPigeonJetLaggedImpl(
   if (!tzA || !tzB) return false;
   const at = last.flight.arrivesAt;
   return departsAt < jetlagUntil(at, offsetHoursBetween(tzA, tzB, at));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Scroll swaps (TECH 8.9)
+// ---------------------------------------------------------------------------------------------
+
+/** The seed of the swap roll of a pair. It is the same for the pair in any order. */
+export function swapSeed(idA: string, idB: string): string {
+  return idA < idB ? `swap:${idA}:${idB}` : `swap:${idB}:${idA}`;
+}
+
+/**
+ * Pure. Compare a new flight with the flights in the air of the same conversation. The caller passes
+ * only flights of kind delivery or intercept that have no swap row yet. Returns the swap with the
+ * earliest `at`, or null.
+ */
+export function planSwapImpl(
+  newFlight: Flight,
+  others: readonly Flight[],
+  children: readonly Flight[],
+): FlightSwapRow | null {
+  if (newFlight.kind !== 'delivery' && newFlight.kind !== 'intercept') return null;
+  let best: Swap | null = null;
+  for (const o of others) {
+    if (o.id === newFlight.id || (o.kind !== 'delivery' && o.kind !== 'intercept')) continue;
+    const s = detectSwap(newFlight, o, swapSeed(newFlight.id, o.id), children, TOWNS);
+    if (s && (!best || s.at < best.at)) best = s;
+  }
+  return best ? { flight_a: best.flightA, flight_b: best.flightB, at: best.at, near_label: best.nearLabel } : null;
+}
+
+/** Pure. The message id that a flight delivers: the other message if the swap happened before it lands. */
+export function carriedMessageIdImpl(
+  rec: Pick<FlightRow, 'message_id' | 'arrives_at'>,
+  swap: Pick<FlightSwapRow, 'at'> | null,
+  otherRec: Pick<FlightRow, 'message_id'>,
+): string | null {
+  return swap && swap.at < rec.arrives_at ? otherRec.message_id : rec.message_id;
 }

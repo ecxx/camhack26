@@ -73,6 +73,25 @@
     "routeFraction": 0.66,
     "label": "🦅 Lost to a hawk. Last seen over Stevenage"
   },
-  "swap": null,
-  "swapNote": "Not built yet (TRACKER task 16: swap detection). No seed searched."
+  "swap": {
+    "route": "bri<->edi",
+    "a": {
+      "seed": "rig-swapA-1",
+      "personality": "loyal",
+      "chars": 56,
+      "flightMin": 486
+    },
+    "b": {
+      "seed": "rig-swapB-1",
+      "personality": "showoff",
+      "chars": 62,
+      "flightMin": 699
+    },
+    "gapMin": 0,
+    "swapAtMin": 284,
+    "distanceKm": 0.11,
+    "swapSeed": "rig-swap-1-4",
+    "swapRoll": 0.0728,
+    "nearLabel": "Liverpool"
+  }
 }

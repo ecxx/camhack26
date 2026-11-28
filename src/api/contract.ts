@@ -22,12 +22,14 @@ import type { ClockRow } from '../clock';
 import { getTrackerImpl } from './tracker';
 import {
   canInterceptImpl,
+  carriedMessageIdImpl,
   derivePigeonStatusImpl,
   isPigeonJetLaggedImpl,
   planFlightImpl,
   planInterceptFlightImpl,
   planReturnFlightImpl,
   planWildFlightImpl,
+  planSwapImpl,
 } from './plan';
 
 export type { ClockRow };
@@ -715,6 +717,32 @@ export function isPigeonJetLagged(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Scroll swaps (owner U1 for the planning, U2 for the DB steps) - TECH 8.9
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Pure. Compare a new flight with the flights in the air of the same conversation. `others` must hold only
+ * flights of kind delivery or intercept that have no flight_swaps row yet. `children` are the intercept
+ * flights of all of them. Returns the flight_swaps row to insert (flight_a < flight_b), or null.
+ * The decision is stored: never call it again for a pair that is inserted.
+ */
+export function planSwap(_newFlight: Flight, _others: readonly Flight[], _children: readonly Flight[]): FlightSwapRow | null {
+  return planSwapImpl(_newFlight, _others, _children);
+}
+
+/**
+ * Pure. The message that the flight `rec` delivers. If the swap happened before rec lands, it is the
+ * message of `otherRec`. Otherwise it is the own message.
+ */
+export function carriedMessageId(
+  _rec: Pick<FlightRow, 'message_id' | 'arrives_at'>,
+  _swap: Pick<FlightSwapRow, 'at'> | null,
+  _otherRec: Pick<FlightRow, 'message_id'>,
+): string | null {
+  return carriedMessageIdImpl(_rec, _swap, _otherRec);
+}
+
+// ---------------------------------------------------------------------------------------------
 // Interception (owner U2 for the DB steps; planning is U1) - TECH 8.3
 // ---------------------------------------------------------------------------------------------
 
@@ -813,6 +841,8 @@ export interface MultiFlightMapProps {
   /** Highlight and follow this flight. */
   selectedFlightId?: string | null;
   onSelectFlight?: (flightId: string | null) => void;
+  /** flight_swaps rows. The map shows an icon at the swap point. */
+  swaps?: readonly FlightSwapRow[];
 }
 // The components themselves live in src/map (U1): MultiFlightMap and DirectorPanel.
 // The clock API is in src/clock: now, realNow, useNow, useClock, startClockSync, setClockMult, resetClock.
