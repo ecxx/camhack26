@@ -7,6 +7,8 @@
 //   npm run seed -- --world main --yes-main      seed the main world (the night before the demo)
 //   npm run seed -- --target-departs-in 5        the interception target departs 5 virtual min after now
 //   npm run seed -- --users-only                 create the demo accounts and set their passwords, touch no other data
+//   npm run seed -- --swap-now                   insert ONE new swapped pair (bri <-> edi, near Liverpool) that is in the
+//                                                air now: the swap was 5 virtual min ago. No reset. Not for the main world.
 //
 //   .env.seed.local:
 //     SUPABASE_URL=https://xxxx.supabase.co
@@ -29,7 +31,7 @@ import { readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_USERS, usesSharedPassword } from './lib/demo';
 import { MIN } from './lib/flights';
-import { buildScenario, detId, round, type Scenario } from './lib/scenario';
+import { buildScenario, detId, round, swapPairOnly, type Scenario } from './lib/scenario';
 import { loadRigged } from './lib/script';
 
 // ---------------------------------------------------------------- CLI
@@ -43,6 +45,12 @@ const DRY = flag('--dry-run');
 const USERS_ONLY = flag('--users-only');
 const WORLD = opt('--world', 'rehearsal');
 const TARGET_IN_MIN = Number(opt('--target-departs-in', '0'));
+const SWAP_NOW = flag('--swap-now');
+
+if (SWAP_NOW && WORLD === 'main') {
+  console.error('Refusing --swap-now in the "main" world. Use the "rehearsal" world for the swap icon test.');
+  process.exit(1);
+}
 
 if (WORLD === 'main' && !flag('--yes-main')) {
   console.error('Refusing to seed the "main" world. Rehearse in a throwaway world, or pass --yes-main.');
@@ -268,6 +276,36 @@ async function insertAll(sb: SupabaseClient, sc: Scenario) {
   await ins('flight_swaps', sc.swaps);
 }
 
+/**
+ * --swap-now: insert only a new swapped pair at the virtual now of the world. No reset. The conversation
+ * bri-edi and its members are kept when they exist. The pigeons (Wallace of bri, Irn of edi) must exist.
+ */
+async function insertSwapPair(sb: SupabaseClient | null, sc: Scenario) {
+  const pair = swapPairOnly(sc);
+  for (const f of pair.flights) {
+    console.log(`  ${f.label}: ${f.row.id}, departs ${rel(f.flight.departsAt, sc.now)}, arrives ${rel(f.flight.arrivesAt, sc.now)}`);
+  }
+  for (const s of pair.swaps) console.log(`  swap near ${s.near_label} at ${rel(s.at, sc.now)}`);
+  if (!sb) {
+    console.log('\n[DRY RUN] The swap pair is valid. Nothing was written.');
+    return;
+  }
+  const pigeonIds = [...new Set(pair.flights.map((f) => f.row.pigeon_id).filter((x): x is string => !!x))];
+  const found = await must('select swap pigeons', sb.from('pigeons').select('id').in('id', pigeonIds));
+  if (found.length !== pigeonIds.length) {
+    throw new Error(`The swap pigeons are missing in world "${sc.world}". Run the full seed of this world first.`);
+  }
+  await must('upsert conversation', sb.from('conversations').upsert(pair.conversations, { onConflict: 'id', ignoreDuplicates: true }).select());
+  await must(
+    'upsert members',
+    sb.from('conversation_members').upsert(pair.members, { onConflict: 'conversation_id,user_id', ignoreDuplicates: true }).select(),
+  );
+  await must('insert messages', sb.from('messages').insert(pair.messages).select());
+  await must('insert flights', sb.from('flights').insert(pair.flights.map((f) => f.row)).select());
+  await must('insert flight_swaps', sb.from('flight_swaps').insert(pair.swaps).select());
+  console.log(`Done (--swap-now): 2 messages, 2 flights and 1 swap row in world "${sc.world}". Nothing was deleted.`);
+}
+
 // ---------------------------------------------------------------- main
 async function main() {
   const rigged = loadRigged();
@@ -276,7 +314,8 @@ async function main() {
     // No env, no database. Real time stands in for the world clock. User ids are placeholders.
     const now = round(Date.now());
     const userIds = Object.fromEntries(DEMO_USERS.map((u) => [u.username, detId(`dry:user:${u.username}`)]));
-    const sc = buildScenario({ world: WORLD, now, userIds, rigged, targetDepartsInMin: TARGET_IN_MIN });
+    const sc = buildScenario({ world: WORLD, now, userIds, rigged, targetDepartsInMin: TARGET_IN_MIN, swapTag: SWAP_NOW ? `:now${now}` : undefined });
+    if (SWAP_NOW) return insertSwapPair(null, sc);
     printSummary(sc);
     console.log('\nAll rows validated with flightToInsert. Nothing was written.');
     return;
@@ -310,6 +349,12 @@ async function main() {
   }
 
   const now = round(await worldNow(sb, WORLD));
+  if (SWAP_NOW) {
+    const pairSc = buildScenario({ world: WORLD, now, userIds, rigged, targetDepartsInMin: TARGET_IN_MIN, swapTag: `:now${now}` });
+    console.log(`\nInserting a swapped pair in world "${WORLD}" at virtual now ${now} (no reset)...`);
+    await insertSwapPair(sb, pairSc);
+    return;
+  }
   const sc = buildScenario({ world: WORLD, now, userIds, rigged, targetDepartsInMin: TARGET_IN_MIN });
   printSummary(sc);
 
