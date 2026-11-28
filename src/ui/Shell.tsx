@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
-import { useReturnSweeper, useSeedBalance, useSession } from '../api/contract';
+import { useEggSweeper, useLureSweeper, useReturnSweeper, useSeedBalance, useSession } from '../api/contract';
+import { eggHatchedToast, lureLostToast, wildArrivedToast } from '../copy/templates';
+import { PERSONALITY } from './meta';
 import { useNow } from '../clock';
 import ErrorBoundary from '../app/ErrorBoundary';
 import { clockText, dayText } from './time';
@@ -100,6 +102,26 @@ function ReturnSweeper() {
   return null;
 }
 
+/** Breadcrumbs sweeper (task 18): inserts a wild pigeon when its flight lands. Renders nothing. */
+function LureSweeper() {
+  const push = useToast();
+  useLureSweeper({
+    onArrived: (p) => push({ icon: <Icon name="bread" size={26} />, ...wildArrivedToast(p.name), tone: 'lilac' }),
+    onLost: () => push({ icon: <Icon name="hawk" size={26} />, ...lureLostToast(), tone: 'coral' }),
+  });
+  return null;
+}
+
+/** Egg sweeper (task 19): lays eggs and hatches chicks. Renders nothing. */
+function EggSweeper() {
+  const push = useToast();
+  useEggSweeper({
+    onHatched: (chick, parent) =>
+      push({ icon: <Icon name="egg" size={26} />, ...eggHatchedToast(parent.name, PERSONALITY[chick.personality].label, chick.personality === parent.personality), tone: 'sun' }),
+  });
+  return null;
+}
+
 /** Seed count. Shows nothing while the balance loads. */
 function Seeds({ className, pill }: { className?: string; pill?: boolean }) {
   const seeds = useSeedBalance();
@@ -119,7 +141,7 @@ function Who({ className }: { className?: string }) {
   return <span className={cx('max-w-[9rem] truncate font-display text-sm font-semibold', className)}>{profile.username}</span>;
 }
 
-/** App frame for the gated pages: side rail, bottom nav and the page outlet. Mounts the return sweeper once. */
+/** App frame for the gated pages: side rail, bottom nav and the page outlet. Mounts the return, lure and egg sweepers once. */
 export default function Shell() {
   const { pathname } = useLocation();
   const [warpOpen, setWarpOpen] = useState(false);
@@ -219,6 +241,12 @@ export default function Shell() {
         )}
         <ErrorBoundary fallback={null}>
           <ReturnSweeper />
+        </ErrorBoundary>
+        <ErrorBoundary fallback={null}>
+          <LureSweeper />
+        </ErrorBoundary>
+        <ErrorBoundary fallback={null}>
+          <EggSweeper />
         </ErrorBoundary>
         <main className={cx('min-h-0 flex-1', fullBleed ? 'overflow-hidden' : 'overflow-y-auto')}>
           <ErrorBoundary resetKey={pathname}>

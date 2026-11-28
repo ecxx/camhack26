@@ -241,6 +241,8 @@ Insert order for a breadcrumb lure:
 2. Insert the `wild` flight.
 3. Insert the `lures` row with `flight_id` set to the flight.
 
+`scatterBreadcrumbs()` does these steps (section 11.1.1).
+
 `lures_insert` checks that the `wild` flight exists and that `to_user = auth.uid()`. The `flights_insert` policy needs `created_by = auth.uid()`, `to_user = auth.uid()` and `from_user` null for a `wild` flight. No migration is necessary.
 
 When the flight lands, create the pigeon with `source = 'wild'`, `lure_id` and `personality = wildPersonality(lure id)`. When an egg hatches, create the chick with `source = 'egg'`, `egg_id`, `parent_id` and `personality = hatchPersonality(egg id, parent personality)`.
@@ -387,9 +389,50 @@ Serves TECH.md section 8.6.
 |---|---|---|---|
 | `getSeedBalance()` | Calls the RPC `seed_balance()`. | `useSeedBalance` | `network` |
 | `useSeedBalance()` | Returns the balance. Fetches again when a flight arrives and when a return lands. | header, pigeon page | `network` |
-| `spendSeeds(kind, amount)` | Inserts a `seed_spend` row. | `feedPigeon` | `invalid` if the balance is too low |
+| `spendSeeds(kind, amount)` | Inserts a `seed_spend` row. | `feedPigeon`, `scatterBreadcrumbs` | `invalid` if the balance is too low |
 
 The balance is derived. It is the sum of `ceil(distance_km / 10)` over my landed return flights, minus my spend. Do not store a counter.
+
+### 11.1.1 Breadcrumbs and eggs (owner U2)
+
+Serves TECH.md section 8.6. The code is in `src/api/lures.ts` and `src/api/eggs.ts`. The contract re-exports it.
+
+New row types: `LureRow` and `EggRow`. New constants: `EGG_MILESTONE_DELIVERIES` (5) and `EGG_HATCH_MS` (4 h).
+
+| Function | Description | Called by | Errors |
+|---|---|---|---|
+| `scatterBreadcrumbs()` | Spends `BREADCRUMB_COST_SEEDS`, plans a wild flight, inserts the flight, then inserts the `lures` row. Returns `{ lure, flight }`. | `/loft` | `invalid` if the balance is too low. Then the function inserts no row. |
+| `useLures()` | Returns my lures with their wild flights (`LureView[]`). The newest lure is first. | `/loft`, `useLureSweeper` | `network` |
+| `lureState(flight, nowMs)` | Pure. Returns `out` until the wild flight lands. Then it returns `arrived` or `lost`. | `/loft`, `useLureSweeper` | none |
+| `wildPigeonName(lureId)` | Pure. Picks a name from `WILD_NAMES` with a hash of the lure id. All tabs pick the same name. | `wildPigeonInsert` | none |
+| `wildPigeonInsert(lure, flight, ownerId)` | Pure. Gives the `pigeons` row of a wild pigeon. | `useLureSweeper` | none |
+| `useLureSweeper(opts?)` | Inserts the wild pigeon of each lure that landed `delivered`. Calls `onArrived` and `onLost`. | `Shell` | logs errors, does not throw |
+| `useEggs()` | Returns my eggs. The egg with the first `hatch_at` is first. Live (Realtime `INSERT` on `eggs`). | `/loft`, `useEggSweeper` | `network` |
+| `deliveryCounts(recs, pigeonIds, nowMs)` | Pure. Counts the delivered `delivery` flights of each pigeon. | `/loft`, `useEggSweeper` | none |
+| `eggsToLay(pigeons, counts, eggs)` | Pure. Gives the eggs to lay now. | `useEggSweeper` | none |
+| `eggInsert`, `chickName`, `chickInsert`, `unhatchedEggs` | Pure. Give the `eggs` row, the name of the chick, the `pigeons` row of the chick, and the eggs that have no chick. | `useEggSweeper`, `/loft` | none |
+| `useEggSweeper(opts?)` | Lays the eggs and hatches the chicks. Calls `onHatched`. | `Shell` | logs errors, does not throw |
+
+Rules for breadcrumbs:
+1. Use one new uuid as the flight id and as the lure id.
+2. Insert the rows in this order: `seed_spend`, `flights` (`kind = 'wild'`), `lures`.
+3. The pigeon of a lure gets `source = 'wild'`, `lure_id`, `personality = wildPersonality(lure id)`, `fed_at` = the arrival time and the speed 80 km/h.
+4. A lost wild flight gives no pigeon. The seeds do not come back.
+5. The UI shows a lure in the air with the status "Breadcrumbs out". It does not show the position, the route, the ETA or the events.
+
+Rules for eggs:
+1. A delivery counts if its end (`flightEndInfo`) is `delivered` and is not after `now()`. A delivery that an interceptor caught does not count.
+2. The milestone is `floor(count / EGG_MILESTONE_DELIVERIES)`. The sweeper lays an egg for this milestone only. It does not lay an egg for an earlier milestone.
+3. The sweeper does not lay an egg if the pigeon has an egg with this milestone or a higher milestone.
+4. `hatch_at` is `laid_at + EGG_HATCH_MS`.
+5. At `hatch_at`, the sweeper inserts the chick: `source = 'egg'`, `egg_id`, `parent_id`, `personality = hatchPersonality(egg id, parent personality)`, the name "<parent> Jr." and `fed_at = hatch_at`.
+
+Rules for the two sweepers:
+- Mount them one time, in `Shell`.
+- Treat `23505` as success. Another tab did the insert first.
+- `onArrived` and `onHatched` run only in the tab that did the insert. Thus a toast shows one time.
+- `onLost` runs one time for each lost lure. It does not run for a lure that was lost before the app started.
+- Each sweeper uses one timer for the next event (a landing or a `hatch_at`). It does not run on each tick.
 
 ### 11.2 Tracker (owner U1)
 

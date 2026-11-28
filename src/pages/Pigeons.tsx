@@ -1,10 +1,18 @@
 import { useMemo, useState } from 'react';
 import {
+  BREADCRUMB_COST_SEEDS,
   ContractError,
+  EGG_MILESTONE_DELIVERIES,
   FEED_COST_SEEDS,
+  deliveryCounts,
   feedPigeon,
   isPigeonJetLagged,
+  lureState,
   renamePigeon,
+  scatterBreadcrumbs,
+  unhatchedEggs,
+  useEggs,
+  useLures,
   useMyFlights,
   useSeedBalance,
   useSession,
@@ -13,8 +21,10 @@ import {
   type UserRow,
 } from '../api/contract';
 import { useNow } from '../clock';
+import { EggCard } from '../components/loft/EggCard';
+import { LureCard } from '../components/loft/LureCard';
 import { PigeonCard, type CardStatus } from '../components/loft/PigeonCard';
-import { fedToast, loftSub, loftTitle, pigeonNote } from '../copy/templates';
+import { breadcrumbsToast, fedToast, loftSub, loftTitle, pigeonNote } from '../copy/templates';
 import towns from '../../fixtures/towns.json';
 import { hungry, nearestTown, type Town } from '../engine';
 import Icon from '../ui/Icon';
@@ -22,6 +32,8 @@ import { useToast } from '../ui/Shell';
 import { Button, Card, SectionTitle, Squiggle } from '../ui/kit';
 
 const townList = towns as Town[];
+/** A lost lure stays on /loft for this long (virtual ms) after its flight ended. */
+const LOST_LURE_SHOWN_MS = 24 * 3_600_000;
 
 function errorText(e: unknown): string {
   if (e instanceof ContractError && e.code === 'invalid') return 'Not enough seeds. Wait for a pigeon to bring some home.';
@@ -35,6 +47,8 @@ export default function Pigeons() {
   const pigeons = usePigeonStatuses();
   const flights = useMyFlights();
   const balance = useSeedBalance();
+  const lures = useLures();
+  const eggs = useEggs();
   const t = useNow(1000);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +68,12 @@ export default function Pigeons() {
   const users = useUsers(userIds);
   const usersById = useMemo(() => new Map<string, UserRow>(users.data.map((u) => [u.id, u])), [users.data]);
   const tzByUser = useMemo(() => Object.fromEntries(users.data.map((u) => [u.id, u.tz])), [users.data]);
+
+  // The egg rule count (TECH 8.6): delivered deliveries that no interceptor caught.
+  const counts = useMemo(
+    () => deliveryCounts(flights.data, pigeons.data.map((i) => i.pigeon.id), t),
+    [flights.data, pigeons.data, t],
+  );
 
   const items = useMemo(
     () =>
@@ -79,11 +99,20 @@ export default function Pigeons() {
           lostOver,
           jetlag,
         });
-        const deliveries = flights.data.filter((r) => r.flight.pigeonId === pigeon.id && r.flight.kind === 'delivery' && r.flight.outcome === 'delivered' && t >= r.flight.arrivesAt).length;
+        const deliveries = counts.get(pigeon.id) ?? 0;
         return { item, status, jetlag, note, deliveries, hunger: hungry(t, pigeon.fed_at) };
       }),
-    [pigeons.data, recById, flights.data, tzByUser, usersById, session.userId, t],
+    [pigeons.data, recById, flights.data, tzByUser, usersById, session.userId, t, counts],
   );
+
+  // Lures in the air, and lost lures of the last day. A lure that arrived is a pigeon now.
+  const lureCards = lures.data.filter((v) => {
+    const state = lureState(v.flight?.flight ?? null, t);
+    if (state === 'out') return true;
+    return state === 'lost' && v.flight != null && t - v.flight.flight.arrivesAt < LOST_LURE_SHOWN_MS;
+  });
+  const pigeonById = useMemo(() => new Map(pigeons.data.map((i) => [i.pigeon.id, i.pigeon])), [pigeons.data]);
+  const eggCards = useMemo(() => unhatchedEggs(eggs.data, pigeons.data.map((i) => i.pigeon)), [eggs.data, pigeons.data]);
 
   const atHome = items.filter((i) => i.item.status === 'home').length;
   const profile = session.profile;
@@ -143,6 +172,9 @@ export default function Pigeons() {
           <SectionTitle>The flock</SectionTitle>
           {pigeons.loading && items.length === 0 && <p className="text-sm text-ink-soft">Counting the pigeons…</p>}
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {lureCards.map((v) => (
+              <LureCard key={v.lure.id} view={v} nowMs={t} />
+            ))}
             {items.map(({ item, status, jetlag, note, deliveries, hunger }) => (
               <PigeonCard
                 key={item.pigeon.id}
@@ -173,16 +205,34 @@ export default function Pigeons() {
           <section>
             <SectionTitle>Get more pigeons</SectionTitle>
             <div className="grid gap-5 md:grid-cols-3 xl:grid-cols-1 xl:gap-4">
-              {/* TODO(port): task 18 (breadcrumbs). No wild flight flow yet, so do not call spendSeeds('breadcrumbs'). The button stays off until the flow exists. */}
               <Card tone="bubblegum" className="flex flex-col gap-3 p-5 xl:p-4">
                 <Icon name="bread" size={44} stroke={1.8} />
                 <h3 className="text-xl font-semibold">Scatter breadcrumbs</h3>
                 <p className="text-sm text-ink-soft">Leave some crumbs out. A wild pigeon might turn up in a few hours, with opinions.</p>
-                <Button tone="coral" className="mt-auto" disabled>
-                  Coming soon
+                <Button
+                  tone="coral"
+                  className="mt-auto"
+                  disabled={seeds < BREADCRUMB_COST_SEEDS || busyId === 'breadcrumbs'}
+                  onClick={() =>
+                    void run('breadcrumbs', () => scatterBreadcrumbs(), () =>
+                      push({ icon: <Icon name="bread" size={26} />, ...breadcrumbsToast(), tone: 'lilac' }),
+                    )
+                      .then(() => lures.refetch())
+                      .catch(() => undefined)
+                  }
+                >
+                  {busyId === 'breadcrumbs' ? 'Scattering…' : `Scatter for ${BREADCRUMB_COST_SEEDS} seeds`}
                 </Button>
               </Card>
-              {/* TODO(port): task 19 (eggs). No data source for an egg yet (PigeonRow has egg_id only). Show the egg card when a hook exposes eggs. */}
+              {eggCards.map((egg) => (
+                <EggCard
+                  key={egg.id}
+                  egg={egg}
+                  parent={pigeonById.get(egg.parent_pigeon_id)}
+                  deliveries={egg.milestone * EGG_MILESTONE_DELIVERIES}
+                  nowMs={t}
+                />
+              ))}
             </div>
           </section>
 

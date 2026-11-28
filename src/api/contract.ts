@@ -196,6 +196,28 @@ export interface SeedSpendRow {
   created_at: string;
 }
 
+/** One row of public.lures (breadcrumbs, TECH 8.6). id = the id of its wild flight. */
+export interface LureRow {
+  id: string;
+  user_id: string;
+  /** Virtual ms. Equal to the departs_at of the wild flight. */
+  placed_at: number;
+  flight_id: string;
+}
+
+/** One row of public.eggs (TECH 8.6). */
+export interface EggRow {
+  id: string;
+  owner_id: string;
+  parent_pigeon_id: string;
+  /** Delivery count / 5. Unique for each parent. */
+  milestone: number;
+  /** Virtual ms. */
+  laid_at: number;
+  /** Virtual ms. laid_at + EGG_HATCH_MS. */
+  hatch_at: number;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Flight mapping: DB row <-> engine Flight
 // ---------------------------------------------------------------------------------------------
@@ -361,6 +383,10 @@ export const MAX_GROUP_MEMBERS = 4;
 export const FEED_COST_SEEDS = 2;
 /** Seed cost of one breadcrumb lure (TECH.md §8.6). */
 export const BREADCRUMB_COST_SEEDS = 10;
+/** A pigeon lays an egg at each multiple of this many delivered deliveries (TECH 8.6). */
+export const EGG_MILESTONE_DELIVERIES = 5;
+/** An egg hatches this long (virtual ms) after it is laid (TECH 8.6). */
+export const EGG_HATCH_MS = 4 * 3_600_000;
 /** The recipient has this long (virtual ms) to read a message before the pigeon flies home (TECH 8.1). */
 export const RETURN_WAIT_MS = 2 * 3_600_000;
 /** An unsend is not possible in the last 60 virtual seconds before arrival (TECH 8.3). */
@@ -843,6 +869,46 @@ export { sendTypingPing } from './typing';
  * Visible until the next ping arrives, or for max(5 virtual minutes, 8 real seconds).
  */
 export { useTypingIndicator } from './typing';
+
+// ---------------------------------------------------------------------------------------------
+// Breadcrumbs and eggs (owner U2) - TECH 8.6
+// ---------------------------------------------------------------------------------------------
+
+/** A lure joined with its wild flight. flight is null until the flight row is visible. */
+export type { LureView, LureState, LureSweeperOptions } from './lures';
+
+/**
+ * Scatter breadcrumbs. Steps, in this order: one new uuid (flight id = lure id), spendSeeds('breadcrumbs',
+ * BREADCRUMB_COST_SEEDS), planWildFlight, insert the wild flight, insert the lures row.
+ * Throws 'invalid' when the balance is too low (nothing is inserted).
+ */
+export { scatterBreadcrumbs } from './lures';
+
+/** My lures with their flights, newest first. */
+export { useLures } from './lures';
+
+/**
+ * Mount once in the shell. Inserts the wild pigeon of each lure whose flight landed 'delivered'
+ * (23505 = another tab did it). onArrived runs only in the tab that inserted it. onLost runs once
+ * for a lure that is lost while the app is open. No seed refund.
+ */
+export { useLureSweeper } from './lures';
+
+/** Pure. 'out' until the wild flight lands, then 'arrived' or 'lost'. */
+export { lureState, wildPigeonName, wildPigeonInsert } from './lures';
+
+/** My eggs, oldest hatch first. Live (Realtime INSERT on eggs). */
+export { useEggs } from './eggs';
+
+/**
+ * Mount once in the shell. Lays an egg when a pigeon reaches a new multiple of EGG_MILESTONE_DELIVERIES
+ * delivered deliveries, and hatches the chick at hatch_at. 23505 = success. onHatched runs only in the
+ * tab that inserted the chick.
+ */
+export { useEggSweeper } from './eggs';
+
+/** Pure parts of the egg rules. */
+export { deliveryCounts, eggsToLay, eggInsert, chickName, chickInsert, unhatchedEggs } from './eggs';
 
 // ---------------------------------------------------------------------------------------------
 // Seeds (owner U2) - TECH 8.6
