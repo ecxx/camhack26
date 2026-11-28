@@ -88,22 +88,29 @@ export interface FakeClient {
   auth: {
     getSession: ReturnType<typeof vi.fn>;
     signInAnonymously: ReturnType<typeof vi.fn>;
+    signUp: ReturnType<typeof vi.fn>;
     signInWithPassword: ReturnType<typeof vi.fn>;
     signOut: ReturnType<typeof vi.fn>;
     onAuthStateChange: ReturnType<typeof vi.fn>;
   };
   /** Set the user of getSession(). null = signed out. */
-  setUser(id: string | null): void;
+  setUser(id: string | null, email?: string): void;
 }
 
-export function fakeClient(handler: FakeHandler, userId: string | null = 'user-1'): FakeClient {
+export function fakeClient(handler: FakeHandler, userId: string | null = 'user-1', userEmail?: string): FakeClient {
   const calls: FakeCall[] = [];
   let user = userId;
+  let email = userEmail;
   const auth = {
-    getSession: vi.fn(async () => ({ data: { session: user ? { user: { id: user } } : null }, error: null })),
+    getSession: vi.fn(async () => ({ data: { session: user ? { user: { id: user, email } } : null }, error: null })),
     signInAnonymously: vi.fn(async () => {
       user = 'anon-1';
       return { data: { user: { id: 'anon-1' }, session: { user: { id: 'anon-1' } } }, error: null };
+    }),
+    signUp: vi.fn(async (args: { email: string }) => {
+      user = 'new-1';
+      email = args.email;
+      return { data: { user: { id: 'new-1', email }, session: { user: { id: 'new-1', email } } }, error: null };
     }),
     signInWithPassword: vi.fn(async () => ({ data: { user: { id: 'demo-1' }, session: null }, error: null })),
     signOut: vi.fn(async () => ({ error: null })),
@@ -123,8 +130,9 @@ export function fakeClient(handler: FakeHandler, userId: string | null = 'user-1
     client,
     calls,
     auth,
-    setUser(id) {
+    setUser(id, e) {
       user = id;
+      email = e;
     },
   };
 }

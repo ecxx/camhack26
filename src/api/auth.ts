@@ -6,9 +6,11 @@ import {
   type GeoPlace,
   type Live,
   type OnboardingInput,
+  PASSWORD_MIN,
   type PigeonRow,
   type SessionState,
   type UserRow,
+  USERNAME_PATTERN,
 } from './contract';
 import { createStarterFlock } from './pigeons';
 import {
@@ -72,11 +74,20 @@ export async function signInWithUsername(username: string, password: string): Pr
   return signInWithPassword(emailForUsername(username), password);
 }
 
-/** Throws 'invalid' for a username outside 2..24 characters or a bad home pin. */
-export function validateOnboarding(input: OnboardingInput): void {
+/**
+ * Throws 'invalid' for a username outside 2..24 characters, a username with a character outside USERNAME_PATTERN,
+ * a bad home pin, or (when a password is given) a password shorter than PASSWORD_MIN.
+ */
+export function validateOnboarding(input: OnboardingInput & { password?: string }): void {
   const name = input.username.trim();
   if (name.length < USERNAME_MIN || name.length > USERNAME_MAX) {
     throw new ContractError('invalid', `a username has ${USERNAME_MIN} to ${USERNAME_MAX} characters`);
+  }
+  if (!USERNAME_PATTERN.test(name)) {
+    throw new ContractError('invalid', 'a username has letters, digits, - and _ only');
+  }
+  if (input.password !== undefined && input.password.length < PASSWORD_MIN) {
+    throw new ContractError('invalid', `a password has at least ${PASSWORD_MIN} characters`);
   }
   const { homeLat, homeLng } = input;
   if (!Number.isFinite(homeLat) || !Number.isFinite(homeLng) || Math.abs(homeLat) > 90 || Math.abs(homeLng) > 180) {
@@ -92,23 +103,16 @@ const isPrimaryKeyConflict = (e: unknown): boolean => {
 };
 
 /**
- * Anonymous sign-up: signInAnonymously (or reuse the current session), insert the users row (skip
- * when it exists), createStarterFlock. 'username_taken' on a unique violation of users.username.
+ * Shared tail of both sign-ups: insert the users row (skip when it exists), createStarterFlock, set the session profile.
+ * 'username_taken' on a unique violation of users.username. With `signOutOnTaken` the session ends first
+ * (the auth user of a password sign-up has the email of the taken name, so it is of no use).
  */
-export async function signUpAnonymous(input: OnboardingInput): Promise<{ profile: UserRow; pigeons: PigeonRow[] }> {
-  validateOnboarding(input);
-  const client = requireClient();
-
-  // Reuse a session that survived an earlier failed attempt. Never sign in twice.
-  const current = await client.auth.getSession();
-  let userId = current.data.session?.user.id ?? null;
-  if (!userId) {
-    const { data, error } = await client.auth.signInAnonymously();
-    if (error) throw new ContractError('network', `anonymous sign-in failed: ${error.message}`, { cause: error });
-    userId = data.user?.id ?? data.session?.user.id ?? null;
-    if (!userId) throw new ContractError('network', 'anonymous sign-in returned no user');
-  }
-
+async function completeSignUp(
+  client: SupabaseClient,
+  userId: string,
+  input: OnboardingInput,
+  signOutOnTaken: boolean,
+): Promise<{ profile: UserRow; pigeons: PigeonRow[] }> {
   let profile = await selectProfile(client, userId);
   if (!profile) {
     const res = await client
@@ -126,6 +130,7 @@ export async function signUpAnonymous(input: OnboardingInput): Promise<{ profile
     if (res.error) {
       if (!isUniqueViolation(res.error)) throw toContractError(res.error, 'insert profile');
       if (!isPrimaryKeyConflict(res.error)) {
+        if (signOutOnTaken) await client.auth.signOut().catch(() => undefined);
         throw new ContractError('username_taken', 'this username is taken', { cause: res.error });
       }
       profile = await selectProfile(client, userId);
@@ -138,6 +143,74 @@ export async function signUpAnonymous(input: OnboardingInput): Promise<{ profile
   const pigeons = await createStarterFlock();
   setSessionProfile(userId, profile);
   return { profile, pigeons };
+}
+
+/**
+ * Anonymous sign-up: signInAnonymously (or reuse the current session), insert the users row (skip
+ * when it exists), createStarterFlock. 'username_taken' on a unique violation of users.username.
+ * The onboarding page does not call it (it calls signUpWithPassword).
+ */
+export async function signUpAnonymous(input: OnboardingInput): Promise<{ profile: UserRow; pigeons: PigeonRow[] }> {
+  validateOnboarding(input);
+  const client = requireClient();
+
+  // Reuse a session that survived an earlier failed attempt. Never sign in twice.
+  const current = await client.auth.getSession();
+  let userId = current.data.session?.user.id ?? null;
+  if (!userId) {
+    const { data, error } = await client.auth.signInAnonymously();
+    if (error) throw new ContractError('network', `anonymous sign-in failed: ${error.message}`, { cause: error });
+    userId = data.user?.id ?? data.session?.user.id ?? null;
+    if (!userId) throw new ContractError('network', 'anonymous sign-in returned no user');
+  }
+  return completeSignUp(client, userId, input, false);
+}
+
+/**
+ * Sign-up with a username and a password: client.auth.signUp with the email `<username>@pigeonpost.test`,
+ * then the same tail as signUpAnonymous. Needs "Confirm email" off in Supabase (task S20).
+ * Session rule: no session, sign up. A session with this email (an earlier attempt failed after the sign-up):
+ * use it. Any other session: sign out, sign up.
+ * 'invalid' for a bad username, a short or weak password. 'username_taken' for an email that exists or a taken
+ * username (the session ends). 'network' for other errors, and when email confirmation is on.
+ */
+export async function signUpWithPassword(input: OnboardingInput & { password: string }): Promise<{ profile: UserRow; pigeons: PigeonRow[] }> {
+  validateOnboarding(input);
+  const client = requireClient();
+  const email = emailForUsername(input.username);
+
+  const current = await client.auth.getSession();
+  const session = current.data.session;
+  let userId: string | null = null;
+  if (session) {
+    if ((session.user.email ?? '').toLowerCase() === email) {
+      userId = session.user.id;
+    } else {
+      // An old session (anonymous or another email): the new username could not sign in with it.
+      const { error } = await client.auth.signOut();
+      if (error) throw toContractError(error, 'sign out');
+    }
+  }
+
+  if (!userId) {
+    const { data, error } = await client.auth.signUp({
+      email,
+      password: input.password,
+      options: { data: { username: input.username.trim() } },
+    });
+    if (error) {
+      const { code, message } = error as { code?: string; message?: string };
+      if (code === 'user_already_exists' || (message ?? '').includes('User already registered')) {
+        throw new ContractError('username_taken', 'this username is taken', { cause: error });
+      }
+      if (code === 'weak_password') throw new ContractError('invalid', message || 'the password is too weak', { cause: error });
+      throw new ContractError('network', `sign-up failed: ${message}`, { cause: error });
+    }
+    if (!data.session) throw new ContractError('network', 'sign-up gave no session: email confirmation is on');
+    userId = data.user?.id ?? data.session.user.id;
+  }
+
+  return completeSignUp(client, userId, input, true);
 }
 
 /** True when the current session is an anonymous account (no password: a sign-out loses it for good). */

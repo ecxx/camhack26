@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ContractError } from '../api/contract';
+import { ContractError, PASSWORD_MIN, USERNAME_PATTERN } from '../api/contract';
+import { signupCopy } from '../copy/templates';
 import Icon from '../ui/Icon';
 import Pigeon from '../ui/Pigeon';
 import { Button, Card, Cloud, cx } from '../ui/kit';
-import { geocodePlaceWithTz, signInWithUsername, signUpAnonymous, USERNAME_MAX, USERNAME_MIN, type GeoPlaceWithTz } from '../api/auth';
+import { geocodePlaceWithTz, signInWithUsername, signUpWithPassword, USERNAME_MAX, USERNAME_MIN, type GeoPlaceWithTz } from '../api/auth';
 
 const browserTz = (): string => {
   try {
@@ -40,8 +41,8 @@ const signInErrorText = (e: unknown): string => {
 };
 
 /**
- * Sign-up: a username and a home loft. Calls signUpAnonymous (which also hatches 2 starter pigeons).
- * Sign-in: a username and a password. Calls signInWithUsername (accounts with a password only).
+ * Sign-up: a username, a password and a home loft. Calls signUpWithPassword (which also hatches 2 starter pigeons).
+ * Sign-in: a username and a password. Calls signInWithUsername (every account has a password, except old anonymous accounts).
  */
 export default function Onboarding() {
   const [mode, setMode] = useState<'signup' | 'signin'>('signup');
@@ -86,8 +87,9 @@ export default function Onboarding() {
   }, [query, place]);
 
   const name = username.trim();
-  const nameOk = name.length >= USERNAME_MIN && name.length <= USERNAME_MAX;
-  const canSubmit = nameOk && place !== null && !submitting;
+  const nameOk = name.length >= USERNAME_MIN && name.length <= USERNAME_MAX && USERNAME_PATTERN.test(name);
+  const passwordOk = password.length >= PASSWORD_MIN;
+  const canSubmit = nameOk && passwordOk && place !== null && !submitting;
 
   const pick = (p: GeoPlaceWithTz) => {
     setPlace(p);
@@ -120,15 +122,16 @@ export default function Onboarding() {
       return;
     }
     if (step === 0) {
-      if (nameOk) setStep(1);
+      if (nameOk && passwordOk) setStep(1);
       return;
     }
     if (!canSubmit || !place) return;
     setSubmitting(true);
     setError(null);
     try {
-      await signUpAnonymous({
+      await signUpWithPassword({
         username: name,
+        password,
         homeLat: place.lat,
         homeLng: place.lng,
         homeLabel: place.label,
@@ -234,7 +237,19 @@ export default function Onboarding() {
                 className="w-full rounded-full border-2 border-ink bg-white px-5 py-3 text-center font-display text-2xl shadow-sticker outline-none focus:bg-sun-soft"
               />
               <p className={cx('mt-2 text-center text-xs', username && !nameOk ? 'font-bold text-coral' : 'text-ink-soft')}>
-                {USERNAME_MIN} to {USERNAME_MAX} characters.
+                {signupCopy.nameHint(USERNAME_MIN, USERNAME_MAX)}
+              </p>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
+                placeholder={signupCopy.passwordPlaceholder}
+                aria-label={signupCopy.passwordLabel}
+                className="mt-3 w-full rounded-full border-2 border-ink bg-white px-5 py-3 text-center font-display text-2xl shadow-sticker outline-none focus:bg-sun-soft"
+              />
+              <p className={cx('mt-2 text-center text-xs', password && !passwordOk ? 'font-bold text-coral' : 'text-ink-soft')}>
+                {signupCopy.passwordHint(PASSWORD_MIN)}
               </p>
             </div>
           </section>
@@ -284,7 +299,7 @@ export default function Onboarding() {
                 </div>
               </Card>
             )}
-            {/* TODO(port): the design picks the loft on an SVG map and shows the two starter pigeons in a third step. signUpAnonymous creates the flock in the same call, so there is no flock to show before sign-up. */}
+            {/* TODO(port): the design picks the loft on an SVG map and shows the two starter pigeons in a third step. signUpWithPassword creates the flock in the same call, so there is no flock to show before sign-up. */}
             <p className="text-center text-xs text-ink-soft">You get two starter pigeons. We keep the town and the time zone, nothing more.</p>
           </section>
         )}
@@ -308,7 +323,7 @@ export default function Onboarding() {
               </Button>
             )}
             {step === 0 ? (
-              <Button tone="coral" size="lg" className="flex-1" disabled={!nameOk} onClick={() => setStep(1)}>
+              <Button tone="coral" size="lg" className="flex-1" disabled={!nameOk || !passwordOk} onClick={() => setStep(1)}>
                 Next
               </Button>
             ) : (
