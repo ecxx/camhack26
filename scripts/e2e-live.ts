@@ -24,7 +24,7 @@ import {
   type UserRow,
 } from '../src/api/contract';
 import { setClientForTests } from '../src/api/internal';
-import { signInWithPassword, signInWithUsername, signOut, signUpWithPassword } from '../src/api/auth';
+import { isUsernameAvailable, signInWithPassword, signInWithUsername, signOut, signUpWithPassword } from '../src/api/auth';
 import { findOrCreateDirect } from '../src/api/conversations';
 import { sendMessage, fetchMessages } from '../src/api/messages';
 import { markRead, ensureReturnFlight, returnTiming } from '../src/api/receipts';
@@ -106,6 +106,14 @@ async function main() {
   await check('getTracker(random uuid) is null', async () => {
     const t = await getTracker(crypto.randomUUID());
     must(t === null, 'expected null');
+  });
+  await check('isUsernameAvailable as anon: cam and CAM are taken (migration 0008)', async () => {
+    must((await isUsernameAvailable('cam')) === false, 'cam is available');
+    must((await isUsernameAvailable(' CAM ')) === false, 'CAM is available');
+  });
+  await check('isUsernameAvailable as anon: a random name is free', async () => {
+    const name = `free${Math.random().toString(36).slice(2, 10)}`;
+    must((await isUsernameAvailable(name)) === true, `${name} is taken`);
   });
 
   // 2
