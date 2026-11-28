@@ -240,7 +240,8 @@ Compute `bearing` for each path segment, because it changes along a great circle
 | Wind turbine dodge | 1.5% | detour: stall worth +5 km of flight | |
 | Hawk / falconer | 1.5% | **lost** (4%), else scared detour: stall worth +20–60 km | gov_drone halves, fussy ×0.3 |
 | Rival corporate pigeons | 2% | race: lose → delay, win → bonus | showoff ×3 |
-| Flew into a tree | 1% | stall 5–15 min | |
+| Flew into a tree | 0.5% | stall 5–15 min | |
+| Flew into Max | 0.5% | stall 5–15 min | the same roll as the tree |
 | Roundabout (Swindon joke) | 1% | detour: stall worth +8–25 km | |
 | Hitched a ride on a 747 | 0.5% | hop of 40–150 km at 800 km/h, at most 70% of the remaining distance | |
 | Dropped part of the scroll | 0.48% | stall 5–15 min, damage +0.1–0.25 | deliveries only |
@@ -253,6 +254,7 @@ The base probabilities have fixed totals. More kinds of event do not give more e
 - The stall group (Greggs, toddler, Wetherspoons) sums to 10%. `stallMult` multiplies this group.
 - The other events sum to 8%.
 - The new events (Wetherspoons to marriage) use their own RNG stream, `events-more`. Thus they do not change the draws of the first five events.
+- The tree and Max use one roll. Together they have the old 1% rate of the tree. Thus Max does not change the draws of the other events.
 
 Each event does one of three actions:
 - It adds timeline entries (`kmPerMs: 0, state: 'stalled'`).

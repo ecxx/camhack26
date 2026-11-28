@@ -15,6 +15,7 @@ export const TEXT_KIND: Record<EventKind, TextKind> = {
   wrongturn: 'wrongturn',
   spoons: 'spoons',
   tree: 'tree',
+  max: 'max',
   roundabout: 'roundabout',
   plane: 'plane',
   dropped: 'dropped',

@@ -63,8 +63,6 @@ const RECEIPTS: { icon: IconName; text: string; note?: string; cls: string }[] =
 
 // ---------------------------------------------------------------- flight events
 
-/** Events added in task 25 (TECH 7). */
-const NEW_EVENTS = new Set<EventKind>(['spoons', 'tree', 'roundabout', 'plane', 'dropped', 'married']);
 /** Events that only the weather gives. The kit has no weather, so they show the template text only. */
 const WEATHER_EVENTS = new Set<EventKind>(['rain', 'storm']);
 const ALL_EVENTS = Object.keys(TEXT_KIND) as EventKind[];
@@ -114,7 +112,7 @@ function sampleEventLabels(): Partial<Record<EventKind, string[]>> {
   return out;
 }
 
-/** Every timeline event: icon, map bubble, the engine feed label and the card text. New events are marked. */
+/** Every timeline event: icon, map bubble, the engine feed label and the card text. */
 function FlightEvents() {
   const samples = useMemo(sampleEventLabels, []);
   return (
@@ -132,7 +130,6 @@ function FlightEvents() {
                 <p className="flex flex-wrap items-center gap-2">
                   <Icon name={t.icon} size={20} />
                   <span className="font-mono text-xs font-bold">{ev}</span>
-                  {NEW_EVENTS.has(ev) && <Chip tone="sun">new</Chip>}
                   {WEATHER_EVENTS.has(ev) && <Chip tone="sky">weather only</Chip>}
                 </p>
                 {feed?.map((l) => (

@@ -40,6 +40,7 @@ export type EventKind =
   | 'caught'
   | 'spoons'
   | 'tree'
+  | 'max'
   | 'roundabout'
   | 'plane'
   | 'dropped'
@@ -130,6 +131,8 @@ export function eventText(e: EventInput): EventText {
       return { label: `Stopped at a Wetherspoons beer garden${at}`, icon: 'sunglasses', bubble: 'Pint', why: `at a Wetherspoons beer garden${at}` };
     case 'tree':
       return { label: `Flew into a tree${near}. Shook it off.`, icon: 'bandage', bubble: 'Bonk', why: `after flying into a tree${near}` };
+    case 'max':
+      return { label: `Flew into Max${near}. Shook it off.`, icon: 'bandage', bubble: 'Sorry', why: `after flying into Max${near}` };
     case 'roundabout':
       return {
         label: `Took a wrong turn at a roundabout${at}. Practice for Swindon.`,

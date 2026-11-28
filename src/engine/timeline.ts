@@ -66,7 +66,9 @@ export const EVENT_P = {
   turbine: 0.015,
   hawk: 0.015,
   rival: 0.02,
-  tree: 0.01,
+  // tree and max share one roll (see the loop): together they are the old 1% tree.
+  tree: 0.005,
+  max: 0.005,
   roundabout: 0.01,
   plane: 0.005,
   dropped: 0.0048,
@@ -207,8 +209,11 @@ export function buildFlight(input: BuildInput): Flight {
       if (u.turbine < P.turbine * evMult * scale) {
         addStall('detour', (5 / groundKmh) * HOUR_MS, `\u{1F32C}️ Dodged a wind turbine, +5 km${where(midPt)}`, 'turbine');
       }
-      if (v.tree < P.tree * evMult * scale) {
-        addStall('stalled', rngMore.range(5, 15) * MIN, `Flew into a tree${nearTown(midPt)}. Shook it off.`, 'tree');
+      // One roll for tree and max, so max adds no draw and never shifts the events-more stream.
+      if (v.tree < (P.tree + P.max) * evMult * scale) {
+        const max = v.tree >= P.tree * evMult * scale;
+        const what = max ? 'Max' : 'a tree';
+        addStall('stalled', rngMore.range(5, 15) * MIN, `Flew into ${what}${nearTown(midPt)}. Shook it off.`, max ? 'max' : 'tree');
       }
       if (v.roundabout < P.roundabout * evMult * scale) {
         // The label never says "lost": that word means a lost flight in the feed and the tracker.

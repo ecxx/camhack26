@@ -4,7 +4,7 @@ import type { EventKind, Flight, Town } from '../types';
 import { CAMBRIDGE, EDINBURGH, T0, pigeon } from './helpers';
 import towns from '../../../fixtures/towns.json';
 
-const NEW_EVENTS: EventKind[] = ['spoons', 'tree', 'roundabout', 'plane', 'dropped', 'married'];
+const NEW_EVENTS: EventKind[] = ['spoons', 'tree', 'max', 'roundabout', 'plane', 'dropped', 'married'];
 
 function many(n: number, over: { canMarry?: boolean; eventMult?: number; tag?: string } = {}): Flight[] {
   return Array.from({ length: n }, (_, i) =>
@@ -29,7 +29,7 @@ describe('more events (TECH section 7)', () => {
   it('keeps the expected number of events: the stall group sums to 0.10 and the rest to 0.08', () => {
     const stall = EVENT_P.greggs + EVENT_P.bread + EVENT_P.spoons;
     const other =
-      EVENT_P.turbine + EVENT_P.hawk + EVENT_P.rival + EVENT_P.tree + EVENT_P.roundabout + EVENT_P.plane + EVENT_P.dropped + EVENT_P.married;
+      EVENT_P.turbine + EVENT_P.hawk + EVENT_P.rival + EVENT_P.tree + EVENT_P.max + EVENT_P.roundabout + EVENT_P.plane + EVENT_P.dropped + EVENT_P.married;
     expect(stall).toBeCloseTo(0.1, 10);
     expect(other).toBeCloseTo(0.08, 10);
     // The loss rate per bucket is the old one (0.02 x 0.04) when the pigeon can marry.
@@ -93,6 +93,20 @@ describe('more events (TECH section 7)', () => {
       buildFlight({ id: `ret-${i}`, kind: 'return', pigeon: pigeon('chaotic'), origin: CAMBRIDGE, dest: EDINBURGH, departsAt: T0, eventMult: 8 }),
     );
     expect(withEvent(ret, 'dropped')).toHaveLength(0);
+  });
+
+  it('max is a tree: a stall of 5 to 15 min, and the two share the old 1% tree rate', () => {
+    expect(EVENT_P.tree + EVENT_P.max).toBeCloseTo(0.01, 10);
+    const fs = many(300, { eventMult: 8, tag: 'x' });
+    for (const ev of ['tree', 'max'] as const) {
+      const segs = fs.flatMap((f) => f.timeline.filter((s) => s.event === ev));
+      expect(segs.length, ev).toBeGreaterThan(0);
+      for (const s of segs) {
+        expect(s.state).toBe('stalled');
+        expect(s.durMs).toBeGreaterThanOrEqual(5 * 60_000);
+        expect(s.durMs).toBeLessThanOrEqual(15 * 60_000);
+      }
+    }
   });
 
   it('a roundabout label never says "lost" (that word means a lost flight)', () => {

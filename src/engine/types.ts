@@ -24,6 +24,7 @@ export type EventKind =
   | 'wrongturn'
   | 'spoons'
   | 'tree'
+  | 'max'
   | 'roundabout'
   | 'plane'
   | 'dropped'
