@@ -41,18 +41,23 @@ The rebrand to "CrossedWings" is on `main` (branch `brand/crossed-wings`). It ch
 5. Update `docs/TRACKER.md` when the status of a task changes.
 6. This batch changes files in `src/api` that U2 wrote. U2 has no open work now, so you own these files for this batch.
 
-## 3. Next work: the last open code tasks
+## 3. Next work
 
-Do the tasks in this order. Use one branch for each task.
+Use one branch for each task. Orders 1 to 4 are the last batch. They are done, except for two small items:
+- Task 17: the live test with `edi` and `nyc` (§3.2).
+- Task 16: the decision about bug M2 (the pin of Irn covers the swap icon).
 
-| Order | Task | Branch | Section |
-|---|---|---|---|
-| 1 | Remove the two fallback files (notes of tasks 7 and 9) | `u1/remove-fallbacks` | §3.1 |
-| 2 | Task 17: jet lag in the flows and body-clock timestamps | `u1/jetlag-flows` | §3.2 |
-| 3 | Task 6: check the hunger values | `u1/hunger-check` | §3.3 |
-| 4 | Task 16: see the swap icon on the map | `u1/swap-icon-test` | §3.4 |
+The new work is order 5, task 21 (§3.5).
 
-Do §3.1 first. §3.2 changes the same calls in `messages.ts`, `receipts.ts` and `unsend.ts`.
+| Order | Task | Branch | Section | Status |
+|---|---|---|---|---|
+| 1 | Remove the two fallback files (notes of tasks 7 and 9) | `u1/remove-fallbacks` | §3.1 | Done |
+| 2 | Task 17: jet lag in the flows and body-clock timestamps | `u1/jetlag-flows` | §3.2 | Live test not done |
+| 3 | Task 6: check the hunger values | `u1/hunger-check` | §3.3 | Done |
+| 4 | Task 16: see the swap icon on the map | `u1/swap-icon-test` | §3.4 | M2 not decided |
+| 5 | Task 21: upgrades (battery pack, government drone) | `u1/upgrades` | §3.5 | Not started |
+
+§3.1 to §3.4 stay here as a record.
 
 ### 3.1 Remove the two fallback files
 `src/api/planFallback.ts` and `src/api/returnFallback.ts` were for the time before the planners existed. Now the planners never throw "not implemented", so the fallback code never runs.
@@ -115,6 +120,163 @@ The chat side of the swaps passes the browser test. Nobody saw the swap icon on 
 5. Record the result in [TEST-RESULTS.md](TEST-RESULTS.md) and in the task 16 notes of the tracker.
 
 Caution: Do not seed the `main` world for this test.
+
+### 3.5 Task 21: upgrades (battery pack and government drone)
+
+The user approved this design on 2026-11-28. The estimate is 5 to 6 hours.
+
+#### 3.5.1 Decisions
+- An upgrade is for one pigeon, not for the flock. A pigeon can have each upgrade one time only.
+- The user buys an upgrade with seeds. The purchase is permanent.
+- Use the icons in `src/ui/Icon.tsx`. Do not use emoji in the UI, in the copy or in the new engine labels.
+- The UI lets the user buy an upgrade only when the pigeon is `home`. Thus the first flight with the upgrade is a flight that the user starts.
+- Each flight stores the upgrades of its pigeon at plan time. All clients then render the same flight, and no other user must read `pigeon_upgrades`.
+
+| Kind | Name in the UI | Price | Effect |
+|---|---|---|---|
+| `battery_pack` | "Battery pack" | 40 seeds | Adds the power line event. Each 15 km bucket over land has a 4% chance. The pigeon stops for 5 to 10 min, then flies 10% faster. The total bonus stops at +30%. |
+| `gov_drone` | "CLASSIFIED" before the reveal, "Government drone" after it | 500 seeds (hidden) | Airspeed ×1.5. Hawk chance ×0.5. No Greggs events and no toddler events. Hunger does not make it slower. |
+
+For scale: a London–Manchester return gives approximately 26 seeds, and a London–Edinburgh return gives approximately 53 seeds. The drone costs approximately 10 London–Edinburgh round trips.
+
+#### 3.5.2 The mystery upgrade (`gov_drone`)
+Before the reveal, the shop does not show the name, the description or the price of the drone. The upgrade has three states:
+
+| State | Condition | The UI shows |
+|---|---|---|
+| Not bought | No `pigeon_upgrades` row | The `lock` icon. Black bars in place of the name, the description and the price (`███` and the `grain` icon). Copy: *"Purchase is final. Questions are not."* |
+| Bought, not revealed | A row exists. No flight of the pigeon with `gov_drone` has departed. | The pigeon card shows the `box` icon and *"???"*. |
+| Revealed | A flight of the pigeon with `gov_drone` has `departs_at <= now` | The real name and the effects. The map shows the drone icon for the flight. |
+
+Rules:
+1. Do not show the price as a number. If the balance is too low, disable the buy button. Show *"You cannot afford whatever this is."*
+2. Do not store a "revealed" flag in the database. Write a pure function `droneRevealed(pigeonId, flights, nowMs)` that derives the state from the flights.
+3. Play the reveal animation one time on each device. Keep the localStorage key `cw.droneReveal.<pigeonId>`.
+4. After `sendMessage` or `unsendMessage` returns, look for a new flight with `gov_drone`. If the localStorage key is absent, open the reveal sheet.
+5. The loft also opens the reveal sheet when the drone is revealed and the key is absent. This covers a second device and a closed tab.
+6. The reveal sheet is a document with black bars. The bars go away one at a time. The text is *"FIRMWARE UPDATE 4.2 COMPLETE. GOVERNMENT DRONE ACTIVE."*, then *"Birds aren't real."*
+7. If the user sets `prefers-reduced-motion`, show the final text with no animation.
+
+Notes:
+- The name and the copy of the drone are in the JS bundle. This is acceptable at a hackathon.
+- Before the reveal, the ETA in the compose box uses the real drone speed. The fast ETA is a hint. This is acceptable.
+
+#### 3.5.3 Database: migration `0009_upgrades.sql`
+Task 1b (U2) plans migration `0008`. Use `0009`. If `0008` is not on `main` when you push, tell U2. Their later push then needs `npx supabase db push --include-all`.
+
+1. Make the table `pigeon_upgrades`:
+   ```sql
+   create table public.pigeon_upgrades (
+     id            uuid primary key default gen_random_uuid(),
+     pigeon_id     uuid not null references public.pigeons (id) on delete cascade,
+     owner_id      uuid not null references public.users (id) on delete cascade,
+     kind          text not null check (kind in ('battery_pack', 'gov_drone')),
+     spend_id      bigint not null unique references public.seed_spend (id),
+     installed_at  bigint not null,  -- virtual ms
+     unique (pigeon_id, kind)
+   );
+   ```
+2. Enable RLS. Add a select policy for the owner only. Do not add an insert policy. Only the RPC inserts rows.
+3. Add the column `flights.upgrades text[] not null default '{}'`. `get_tracker` uses `to_jsonb(f)`, so the tracker gets the column with no change.
+4. Write the RPC `buy_upgrade(p_pigeon uuid, p_kind text)` with `security definer` and `set search_path = public`. It does these steps in one transaction:
+   - It makes sure that the owner of the pigeon is `auth.uid()`. If not, it raises `42501`.
+   - It gets the price from a `case` on `p_kind`. Keep these prices the same as `UPGRADE_CATALOG`.
+   - It inserts a `seed_spend` row with kind `'upgrade'`. The trigger from `0006` raises `23514` when the balance is too low.
+   - It inserts the `pigeon_upgrades` row. A second purchase raises `23505`, and the transaction removes the spend row.
+5. Grant `execute` on `buy_upgrade` to `authenticated` only.
+6. Make the table `seed_grants (id, user_id, amount integer check (amount > 0), reason text, at bigint)`. Add a select policy for the owner. Do not add an insert policy. Only the service role inserts rows.
+7. Change `seed_balance()` to add the sum of the grants of the user. The trigger `enforce_seed_balance` calls `seed_balance()`, so it gets the change with no other edit.
+
+The UI does the `home` check, as it does for the breadcrumbs. The RPC does not do this check.
+
+#### 3.5.4 Engine
+1. Make a new file `src/engine/upgrades.ts`, with the same shape as `PERSONALITIES`:
+   ```ts
+   export type UpgradeKind = 'battery_pack' | 'gov_drone';
+   export interface UpgradeMods {
+     speed: number; hawkMult: number; greggsMult: number; breadMult: number;
+     ignoreHunger: boolean; powerLines: boolean;
+   }
+   export function combineUpgrades(kinds: readonly UpgradeKind[]): UpgradeMods;
+   ```
+2. Add `upgrades?: UpgradeKind[]` to `BuildInput` and to `Flight`. `buildFlight` copies the sorted list into the flight.
+3. In `buildFlight`, apply the multipliers:
+   - Multiply `airBase` by `speed`. If `ignoreHunger` is true, use 1 in place of `hungerSpeedMult(...)`.
+   - Multiply the Greggs, the toddler and the hawk thresholds by `greggsMult`, `breadMult` and `hawkMult`.
+4. Add the power line event:
+   - Make a second stream: `makeRng(seed, 'upgrades')`.
+   - When `powerLines` is true, draw two values in each bucket (the chance and the duration). Draw them in all buckets, also over the sea.
+   - Over land, if the chance is below `0.04 * scale`, add a stall of 5 to 10 min. Use the event `'powerline'` and the label `Recharged on a power line<where>`.
+   - After each stall, set `batteryBoost = Math.min(batteryBoost * 1.1, 1.3)`. Multiply `air` by `batteryBoost`.
+   - Put the roll after the hawk roll and after `if (lost) break`.
+5. Add `'powerline'` to `EventKind`. The `Record` types then make you add it in these places:
+   - `TEXT_KIND` in `src/map/eventKinds.ts`;
+   - `TEXT_KIND` in `src/components/letters/helpers.ts`;
+   - `eventText` in `src/copy/templates.ts`.
+6. Write `src/engine/__tests__/upgrades.test.ts`:
+   - A flight with `upgrades: []` is the same as a flight with no `upgrades` field. Use one rigged seed.
+   - A drone flight has no Greggs or toddler events in 500 seeds. It arrives earlier than the same flight without the drone.
+   - The power line rate is approximately 4% for each bucket. The boost stops at 1.3.
+
+Caution: Do not add, remove or move a draw in the `events` stream. Run `npx tsx scripts/rig-seeds.ts --check`. If it says "stale", fix the engine. Do not rig the seeds again.
+
+#### 3.5.5 Contract and API
+Change `src/api/contract.ts` and `docs/INTERFACE.md` in the same pull request. All changes are additive.
+
+1. Add `upgrades: string[]` to `FlightRow`. Add it to the mapping from a row to a `Flight` and to the mapping back.
+2. Add `upgrades?: UpgradeKind[]` to `PlanDeliveryInput`, `PlanReturnInput` and `PlanInterceptInput`. `plan.ts` gives them to `buildFlight`. Wild flights have no upgrades.
+3. Make a new file `src/api/upgrades.ts` with these exports:
+   - `UPGRADE_CATALOG`: the kind, the price, the icon and `secret: true` for the drone.
+   - `buyUpgrade(pigeonId, kind)`: it calls the RPC.
+     - `23514` becomes `'invalid'`.
+     - `23505` becomes `'conflict'`.
+     - `42501` becomes `'forbidden'`.
+     - After a purchase, it calls `notifySeedsChanged()`. Export that function from `seeds.ts`.
+   - `usePigeonUpgrades()`: `Live<Record<string, UpgradeKind[]>>` (the key is the pigeon id).
+   - `pigeonUpgrades(pigeonId)`: an async helper for the flows. If the request fails, it returns `[]`. An upgrade error must not stop a send.
+   - `droneRevealed(pigeonId, flights, nowMs)`: the pure function from §3.5.2.
+4. In `sendMessage`, `retryDeliveries` and `unsendMessage`, call `pigeonUpgrades` and give the result to the planners. In `unsendMessage`, do this before the first insert (INTERFACE §9).
+5. In `ensureReturnFlight`, use the `upgrades` of the parent flight. Do not read `pigeon_upgrades`.
+   - The client of the recipient can also make the return. RLS does not let it read the upgrades of the sender.
+   - The parent flight gives the same value on all clients.
+   - The "limping home" return also uses this rule.
+6. Write the unit tests with `fakeSupabase.ts`.
+
+#### 3.5.6 UI
+Follow `design/README.md`.
+
+1. Add the icons `battery` and `drone` to `src/ui/Icon.tsx`. Use the grid of 24 × 24, a stroke of 2 px and no fill. Use `lock` for the classified card, `box` for the "???" badge and `grain` for the seeds.
+2. In `src/components/loft/PigeonCard.tsx`:
+   - Add an "Upgrades" button. Enable it only when the pigeon is `home`.
+   - Show a badge for each upgrade: `battery`, then `box` with "???" before the reveal, then `drone` after the reveal.
+3. Make `src/components/loft/UpgradeSheet.tsx`. It shows the catalog for one pigeon. An upgrade that the pigeon has shows the `check` icon. The drone card has the three states of §3.5.2.
+4. Make `src/components/loft/DroneReveal.tsx` for the reveal sheet (§3.5.2, rules 4 to 7).
+5. In `src/map/BirdPin.tsx`, show the `drone` icon in place of the bird when `flight.upgrades` includes `gov_drone`. This applies to all users who see the flight, and to the tracker map.
+6. Put all of the new text in `src/copy/templates.ts`. Follow the tone of the rebrand.
+
+#### 3.5.7 Seed script and demo
+1. Add the option `--rich` to `scripts/seed.ts`. It inserts a `seed_grants` row of 600 seeds for each demo account. This is enough for one drone and one battery pack.
+2. `seed_grants` has no clock world column, the same as `flights`. A grant applies in all worlds.
+3. Rehearse in the `rehearsal` world:
+   1. Sign in as `cam`.
+   2. Buy the drone for a `home` pigeon.
+   3. Send a message to `edi` with that pigeon.
+   4. Make sure that the reveal sheet opens.
+   5. Sign in as `edi`. Make sure that the map shows the drone icon.
+
+#### 3.5.8 Checks
+1. Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`.
+2. Run `npx tsx scripts/rig-seeds.ts --check`. It must not say "stale".
+3. Run `npm run seed -- --dry-run`.
+4. Add these checks to `npm run e2e`, then run it:
+   - A purchase with enough seeds makes one spend row and one upgrade row.
+   - A second purchase of the same kind gives `23505` and no new spend row.
+   - A purchase with too few seeds gives `23514`.
+   - Another user cannot read the `pigeon_upgrades` rows.
+   - An `authenticated` user cannot insert into `seed_grants`.
+   - The price in the RPC is the same as the price in `UPGRADE_CATALOG`.
+5. Do the browser test of §3.5.7. Record the result in [TEST-RESULTS.md](TEST-RESULTS.md).
+6. Update task 21 in [TRACKER.md](TRACKER.md).
 
 ## 4. Demo preparation
 

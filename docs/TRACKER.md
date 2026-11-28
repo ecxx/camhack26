@@ -115,7 +115,8 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 
 | # | Task | Owner | Hrs | Status |
 |---|---|---|---|---|
-| 21 | Upgrades (battery pack, government drone) | C | 3 | ⬜ |
+| 21 | Upgrades (battery pack, government drone). The drone is a mystery upgrade. Its name and price show only after its first flight. Plan: [HANDOFF-U1.md §3.5](HANDOFF-U1.md) | U1 | 5–6 | ⬜ |
+| 21a | More upgrades (wax jacket, Greggs blinkers, wax seal). Do it after task 21. The plan is not written yet. | – | 2 | ⬜ |
 | 22 | Real Greggs and wind turbine locations (cached Overpass data) | B | 3 | ⬜ |
 | 23 | Windowsill strangers and stray pigeons | B/C | 3 | ⬜ |
 | 24 | Racing leagues and web push | – | 3–4 each | ⬜ |
