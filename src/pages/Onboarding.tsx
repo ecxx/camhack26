@@ -122,7 +122,11 @@ export default function Onboarding() {
       return;
     }
     if (step === 0) {
-      if (nameOk && passwordOk) setStep(1);
+      if (nameOk) setStep(1);
+      return;
+    }
+    if (step === 1) {
+      if (passwordOk) setStep(2);
       return;
     }
     if (!canSubmit || !place) return;
@@ -144,7 +148,7 @@ export default function Onboarding() {
     }
   };
 
-  const STEPS = ['Name', 'Loft'];
+  const STEPS = ['Name', 'Password', 'Loft'];
 
   return (
     <div className="relative min-h-full overflow-hidden bg-sky-soft lg:grid lg:grid-cols-2 lg:bg-paper">
@@ -239,14 +243,31 @@ export default function Onboarding() {
               <p className={cx('mt-2 text-center text-xs', username && !nameOk ? 'font-bold text-coral' : 'text-ink-soft')}>
                 {signupCopy.nameHint(USERNAME_MIN, USERNAME_MAX)}
               </p>
+            </div>
+          </section>
+        )}
+
+        {mode === 'signup' && step === 1 && (
+          <section className="animate-float-up flex flex-1 flex-col gap-6 lg:flex-none">
+            <div className="mx-auto animate-bob">
+              <Pigeon size={150} skin="classic" personality="showoff" />
+            </div>
+            <div className="text-center">
+              <h1 className="text-4xl font-bold">{signupCopy.passwordTitle}</h1>
+              <p className="mt-2 text-ink-soft">{signupCopy.passwordIntro(name)}</p>
+            </div>
+            <div>
+              {/* For password managers: they save the password under this username. */}
+              <input type="text" value={name} readOnly autoComplete="username" tabIndex={-1} aria-hidden className="sr-only" />
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
+                autoFocus
                 placeholder={signupCopy.passwordPlaceholder}
                 aria-label={signupCopy.passwordLabel}
-                className="mt-3 w-full rounded-full border-2 border-ink bg-white px-5 py-3 text-center font-display text-2xl shadow-sticker outline-none focus:bg-sun-soft"
+                className="w-full rounded-full border-2 border-ink bg-white px-5 py-3 text-center font-display text-2xl shadow-sticker outline-none focus:bg-sun-soft"
               />
               <p className={cx('mt-2 text-center text-xs', password && !passwordOk ? 'font-bold text-coral' : 'text-ink-soft')}>
                 {signupCopy.passwordHint(PASSWORD_MIN)}
@@ -255,7 +276,7 @@ export default function Onboarding() {
           </section>
         )}
 
-        {mode === 'signup' && step === 1 && (
+        {mode === 'signup' && step === 2 && (
           <section className="animate-float-up flex flex-1 flex-col gap-4 lg:flex-none">
             <div>
               <h1 className="text-4xl font-bold">Where is your loft?</h1>
@@ -269,6 +290,7 @@ export default function Onboarding() {
                   if (place && e.target.value !== place.label) setPlace(null);
                 }}
                 autoComplete="off"
+                autoFocus
                 className="w-full rounded-full border-2 border-ink bg-white py-3 pr-4 pl-11 text-lg shadow-sticker outline-none"
                 placeholder="Search a town or city"
                 aria-label="Home loft"
@@ -318,12 +340,12 @@ export default function Onboarding() {
           ) : (
             <>
             {step > 0 && (
-              <Button tone="paper" size="lg" aria-label="Back" onClick={() => setStep(0)} disabled={submitting}>
+              <Button tone="paper" size="lg" aria-label="Back" onClick={() => setStep(step - 1)} disabled={submitting}>
                 <Icon name="return" size={20} />
               </Button>
             )}
-            {step === 0 ? (
-              <Button tone="coral" size="lg" className="flex-1" disabled={!nameOk || !passwordOk} onClick={() => setStep(1)}>
+            {step < 2 ? (
+              <Button tone="coral" size="lg" className="flex-1" disabled={step === 0 ? !nameOk : !passwordOk} onClick={() => setStep(step + 1)}>
                 Next
               </Button>
             ) : (
