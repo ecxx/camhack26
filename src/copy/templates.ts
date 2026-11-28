@@ -297,3 +297,12 @@ export function listOf(names: string[]): string {
 export const lureLostLine = () => 'A hawk got there first. The crumbs went to waste.';
 export const lureLostToast = () => ({ title: 'No pigeon came', body: 'A hawk got there first. The seeds are gone.' });
 export const wildArrivedToast = (pigeon: string) => ({ title: `${pigeon} followed the crumbs`, body: 'A wild pigeon just moved into your loft.' });
+
+// ---------------------------------------------------------------- sign-up (name and password)
+
+export const signupCopy = {
+  passwordPlaceholder: 'Password',
+  passwordLabel: 'Password',
+  passwordHint: (min: number) => `At least ${min} characters. You need it to sign in again on another device.`,
+  nameHint: (min: number, max: number) => `${min} to ${max} characters. Letters, digits, - and _ only.`,
+};

@@ -4,6 +4,8 @@
 // (a message, a delivery flight, a second message, a system message, an interceptor) for the demo accounts.
 // The breadcrumbs and eggs checks (step 2b) write nothing: a write that is allowed is a duplicate (23505).
 // `npm run e2e -- --scatter` also scatters breadcrumbs as cam: it spends 10 seeds and a wild pigeon lands later.
+// `npm run e2e -- --signup` also makes a new account `e2e<random>` (password sign-up), logs out and signs in again.
+//   It needs "Confirm email" off in Supabase (task S20). The default run makes no account.
 // Env: .env.local (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) and .env.seed.local (DEMO_PASSWORD only, for cam).
 // edi signs in with its username as the password (the seed rule).
 import { readFileSync } from 'node:fs';
@@ -22,7 +24,7 @@ import {
   type UserRow,
 } from '../src/api/contract';
 import { setClientForTests } from '../src/api/internal';
-import { signInWithPassword, signInWithUsername } from '../src/api/auth';
+import { signInWithPassword, signInWithUsername, signOut, signUpWithPassword } from '../src/api/auth';
 import { findOrCreateDirect } from '../src/api/conversations';
 import { sendMessage, fetchMessages } from '../src/api/messages';
 import { markRead, ensureReturnFlight, returnTiming } from '../src/api/receipts';
@@ -161,6 +163,46 @@ async function main() {
       must(r.error?.code === '23505', `got ${r.error?.code ?? 'success'}`);
     });
   } else record('a second egg for the same (parent, milestone) gives 23505', true, 'SKIP: cam has no egg');
+  if (process.argv.includes('--signup')) {
+    // Own client: the new account must not replace the session of cam or edi.
+    const newC = mk();
+    as(newC);
+    const username = `e2e${Math.random().toString(36).slice(2, 10)}`;
+    const password = `pw-${crypto.randomUUID()}`;
+    const camLoft = camProfile;
+    step = '2c sign up';
+    await check('signUpWithPassword makes a profile and 2 starter pigeons', async () => {
+      const out = await signUpWithPassword({
+        username,
+        password,
+        homeLat: camLoft.home_lat,
+        homeLng: camLoft.home_lng,
+        homeLabel: camLoft.home_label,
+        tz: camLoft.tz,
+      });
+      must(out.profile.username === username, 'wrong username');
+      must(out.pigeons.length === 2, `${out.pigeons.length} pigeons`);
+      return `username ${username}`;
+    });
+    await check('log out, then signInWithUsername with the same password', async () => {
+      await signOut();
+      const p = await signInWithUsername(username, password);
+      must(p.username === username, 'wrong profile');
+    });
+    await check('a wrong password gives forbidden', async () => {
+      await signOut();
+      try {
+        await signInWithUsername(username, `${password}x`);
+      } catch (e) {
+        must((e as { code?: string }).code === 'forbidden', `code ${(e as { code?: string }).code}`);
+        return;
+      }
+      throw new Error('sign-in succeeded');
+    });
+    await signOut().catch(() => undefined);
+    as(camC);
+    step = '2b lures and eggs';
+  }
   if (process.argv.includes('--scatter')) {
     await check('scatterBreadcrumbs: seed_spend, wild flight and lure (same id)', async () => {
       const before = await getSeedBalance();

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { emailForUsername, escapeLike, isAnonymousSession, parseGeocoding, searchUsers, signInWithPassword, signInWithUsername, signUpAnonymous } from '../auth';
-import type { OnboardingInput, PigeonRow, UserRow } from '../contract';
+import { emailForUsername, escapeLike, isAnonymousSession, parseGeocoding, searchUsers, signInWithPassword, signInWithUsername, signUpAnonymous, signUpWithPassword, validateOnboarding } from '../auth';
+import { PASSWORD_MIN, USERNAME_PATTERN, type OnboardingInput, PigeonRow, UserRow } from '../contract';
 import { getSessionState, resetSessionStoreForTests, setClientForTests } from '../internal';
 import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from './fakeSupabase';
 
@@ -146,6 +146,140 @@ describe('signUpAnonymous', () => {
     fake.auth.signInAnonymously.mockResolvedValueOnce({ data: { user: null, session: null }, error: { message: 'disabled', status: 422 } });
     setClientForTests(fake.client);
     await expect(signUpAnonymous(input)).rejects.toMatchObject({ code: 'network' });
+  });
+});
+
+const pwInput = { ...input, password: 'secret1' };
+
+describe('validateOnboarding', () => {
+  it('accepts letters, digits, - and _', () => {
+    expect(() => validateOnboarding({ ...input, username: 'Cam_1-x' })).not.toThrow();
+  });
+
+  it.each(['a b', 'cam!', 'cam@x', 'café', 'a.b'])('rejects the username %j', (username) => {
+    expect(() => validateOnboarding({ ...input, username })).toThrowError(expect.objectContaining({ code: 'invalid' }));
+  });
+
+  it('exports a pattern that matches the same names', () => {
+    expect(USERNAME_PATTERN.test('ok_name-1')).toBe(true);
+    expect(USERNAME_PATTERN.test('no name')).toBe(false);
+  });
+
+  it('checks the password length only when a password is given', () => {
+    expect(() => validateOnboarding(input)).not.toThrow();
+    expect(() => validateOnboarding({ ...input, password: 'x'.repeat(PASSWORD_MIN - 1) })).toThrowError(expect.objectContaining({ code: 'invalid' }));
+    expect(() => validateOnboarding({ ...input, password: 'x'.repeat(PASSWORD_MIN) })).not.toThrow();
+  });
+});
+
+describe('signUpWithPassword', () => {
+  it('signs up with the username email and the password, then inserts the profile and the flock', async () => {
+    const fake = fakeClient(signUpHandler({}), null);
+    setClientForTests(fake.client);
+    const out = await signUpWithPassword({ ...pwInput, username: ' Cam ' });
+    expect(fake.auth.signUp).toHaveBeenCalledWith({ email: 'cam@pigeonpost.test', password: 'secret1', options: { data: { username: 'Cam' } } });
+    expect(fake.auth.signInAnonymously).not.toHaveBeenCalled();
+    expect(fake.auth.signOut).not.toHaveBeenCalled();
+    const usersInsert = fake.calls.find((c) => c.table === 'users' && c.op === 'insert')!;
+    expect(usersInsert.payload).toMatchObject({ id: 'new-1', username: 'Cam' });
+    expect(fake.calls.some((c) => c.table === 'pigeons' && c.op === 'insert')).toBe(true);
+    expect(out.pigeons).toHaveLength(2);
+    expect(getSessionState()).toMatchObject({ userId: 'new-1', profile: out.profile, loading: false });
+  });
+
+  it('rejects a short password and a bad username before any request', async () => {
+    const fake = fakeClient(signUpHandler({}), null);
+    setClientForTests(fake.client);
+    await expect(signUpWithPassword({ ...pwInput, password: '12345' })).rejects.toMatchObject({ code: 'invalid' });
+    await expect(signUpWithPassword({ ...pwInput, username: 'a b' })).rejects.toMatchObject({ code: 'invalid' });
+    expect(fake.auth.getSession).not.toHaveBeenCalled();
+    expect(fake.auth.signUp).not.toHaveBeenCalled();
+  });
+
+  describe('errors of signUp', () => {
+    const failWith = async (error: object | null, session: object | null = null) => {
+      const fake = fakeClient(signUpHandler({}), null);
+      fake.auth.signUp.mockResolvedValueOnce({ data: { user: null, session }, error });
+      setClientForTests(fake.client);
+      return { fake, result: signUpWithPassword(pwInput) };
+    };
+
+    it('maps the code user_already_exists to username_taken', async () => {
+      const { result } = await failWith({ message: 'x', code: 'user_already_exists', status: 422 });
+      await expect(result).rejects.toMatchObject({ code: 'username_taken' });
+    });
+
+    it('maps the text "User already registered" to username_taken', async () => {
+      const { result } = await failWith({ message: 'User already registered', status: 400 });
+      await expect(result).rejects.toMatchObject({ code: 'username_taken' });
+    });
+
+    it('maps weak_password to invalid', async () => {
+      const { result } = await failWith({ message: 'Password is too weak', code: 'weak_password', status: 422 });
+      await expect(result).rejects.toMatchObject({ code: 'invalid' });
+    });
+
+    it('maps a missing session to network and names the email confirmation', async () => {
+      const { fake, result } = await failWith(null, null);
+      await expect(result).rejects.toMatchObject({ code: 'network', message: expect.stringContaining('email confirmation is on') });
+      expect(fake.calls.some((c) => c.table === 'users')).toBe(false);
+    });
+
+    it('maps any other error to network', async () => {
+      const { result } = await failWith({ message: 'rate limit', code: 'over_request_rate_limit', status: 429 });
+      await expect(result).rejects.toMatchObject({ code: 'network' });
+    });
+  });
+
+  describe('the session before the sign-up', () => {
+    it('with no session: calls signUp and does not sign out', async () => {
+      const fake = fakeClient(signUpHandler({}), null);
+      setClientForTests(fake.client);
+      await signUpWithPassword(pwInput);
+      expect(fake.auth.signUp).toHaveBeenCalledTimes(1);
+      expect(fake.auth.signOut).not.toHaveBeenCalled();
+    });
+
+    it('with a session of the same email (any case): reuses it, no signUp, no signOut', async () => {
+      const fake = fakeClient(signUpHandler({}), 'old-1', 'CAM@pigeonpost.test');
+      setClientForTests(fake.client);
+      const out = await signUpWithPassword(pwInput);
+      expect(fake.auth.signUp).not.toHaveBeenCalled();
+      expect(fake.auth.signOut).not.toHaveBeenCalled();
+      expect(fake.calls.find((c) => c.table === 'users' && c.op === 'insert')!.payload).toMatchObject({ id: 'old-1' });
+      expect(out.profile.id).toBe('old-1');
+      expect(out.pigeons).toHaveLength(2);
+    });
+
+    it('with an anonymous session: signs out, then calls signUp', async () => {
+      const fake = fakeClient(signUpHandler({}), 'anon-9');
+      setClientForTests(fake.client);
+      await signUpWithPassword(pwInput);
+      expect(fake.auth.signOut).toHaveBeenCalledTimes(1);
+      expect(fake.auth.signUp).toHaveBeenCalledTimes(1);
+      expect(fake.auth.signOut.mock.invocationCallOrder[0]).toBeLessThan(fake.auth.signUp.mock.invocationCallOrder[0]);
+    });
+
+    it('with a session of another email: signs out, then calls signUp', async () => {
+      const fake = fakeClient(signUpHandler({}), 'old-2', 'cam1@pigeonpost.test');
+      setClientForTests(fake.client);
+      await signUpWithPassword(pwInput);
+      expect(fake.auth.signOut).toHaveBeenCalledTimes(1);
+      expect(fake.auth.signUp).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('signs out and throws username_taken when the users insert has a username conflict', async () => {
+    const fake = fakeClient(
+      signUpHandler({
+        usersInsert: () => ({ data: null, error: pgError('23505', 'duplicate key value violates unique constraint "users_username_key"', 'Key (username)=(cam) already exists.') }),
+      }),
+      null,
+    );
+    setClientForTests(fake.client);
+    await expect(signUpWithPassword(pwInput)).rejects.toMatchObject({ code: 'username_taken' });
+    expect(fake.auth.signOut).toHaveBeenCalledTimes(1);
+    expect(fake.calls.some((c) => c.table === 'pigeons')).toBe(false);
   });
 });
 

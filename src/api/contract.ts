@@ -432,6 +432,12 @@ export interface OnboardingInput {
   tz: string;
 }
 
+/** Minimum length of a password at sign-up. Must match "Minimum password length" in the Supabase dashboard (task S20). */
+export const PASSWORD_MIN = 6;
+
+/** Allowed characters of a username. The username is part of the auth email, so a space or a symbol breaks the sign-in. */
+export const USERNAME_PATTERN = /^[A-Za-z0-9_-]+$/;
+
 export interface GeoPlace {
   label: string;
   lat: number;
@@ -455,6 +461,13 @@ export { signInWithUsername } from './auth';
  * Throws ContractError 'username_taken' on a unique violation of users.username.
  */
 export { signUpAnonymous } from './auth';
+
+/**
+ * Sign-up with a username and a password. Steps: signUp (email `<username>@pigeonpost.test`), insert users row,
+ * createStarterFlock. The new account can sign in again with signInWithUsername, on any device.
+ * Throws ContractError 'invalid' (bad username, short password, weak password), 'username_taken', 'network'.
+ */
+export { signUpWithPassword } from './auth';
 
 export { signOut } from './auth';
 

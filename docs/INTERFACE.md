@@ -138,19 +138,29 @@ Serves TECH.md section 9 (auth) and section 3 (`users`).
 |---|---|---|---|
 | `useSession()` | Returns `{ userId, profile, loading, error }`. `profile` is `null` until onboarding is done. | all pages, the map | none |
 | `signInWithPassword(email, password)` | Signs in a demo account. Returns the profile. For the user switch menu. | the debug menu | `forbidden` for a wrong password |
-| `signInWithUsername(username, password)` | Signs in with a username and a password. The email is `<username>@pigeonpost.test` (trimmed, lower case). Returns the profile. Only the demo accounts have a password. | the login form (onboarding page), the debug menu | `invalid` for an empty field. `forbidden` for a wrong username or password. |
-| `signUpAnonymous(input)` | Calls `signInAnonymously`. Inserts the `users` row. Then calls `createStarterFlock`. Returns the profile and the pigeons. | onboarding page | `username_taken` on `23505`. `network` on a sign-in error. |
+| `signInWithUsername(username, password)` | Signs in with a username and a password. The email is `<username>@pigeonpost.test` (trimmed, lower case). Returns the profile. The demo accounts and the accounts made with `signUpWithPassword` have a password. | the login form (onboarding page), the debug menu | `invalid` for an empty field. `forbidden` for a wrong username or password. |
+| `signUpAnonymous(input)` | Calls `signInAnonymously`. Inserts the `users` row. Then calls `createStarterFlock`. Returns the profile and the pigeons. | not used now (kept for the contract) | `username_taken` on `23505`. `network` on a sign-in error. |
+| `signUpWithPassword(input)` | Takes `OnboardingInput` and `password`. Calls `signUp` with the email `<username>@pigeonpost.test` and the password. Inserts the `users` row. Then calls `createStarterFlock`. Returns the profile and the pigeons. The new account can sign in again with `signInWithUsername`. | onboarding page | `invalid` for a bad username, a short password or `weak_password`. `username_taken` for an email that exists or a `23505` on the username. `network` for other errors, and when email confirmation is on. |
 | `signOut()` | Ends the session. | the debug menu, the logout button | none |
 | `isAnonymousSession()` | Returns `true` if the current session is an anonymous account. An anonymous account has no password, so a sign-out loses it. | the logout button | none |
 | `geocodePlace(query)` | Returns up to 5 places for the home pin. Returns `[]` for no result. | onboarding page | `network` |
 | `getUsers(ids)` and `useUsers(ids)` | Return the `users` rows for the ids. Unknown ids are not in the result. | pages, the map | `network` |
 | `searchUsers(prefix)` | Returns up to 10 users with a username that starts with the prefix. | new chat page | `network` |
 
-`OnboardingInput` is `{ username, homeLat, homeLng, homeLabel, tz }`. The username has 2 to 24 characters. The UI sets `tz` from `Intl.DateTimeFormat().resolvedOptions().timeZone`.
+`OnboardingInput` is `{ username, homeLat, homeLng, homeLabel, tz }`. The username has 2 to 24 characters. It must match `USERNAME_PATTERN` (`/^[A-Za-z0-9_-]+$/`), because it is part of the email. The password has at least `PASSWORD_MIN` characters (6). `PASSWORD_MIN` must be the same as "Minimum password length" in the Supabase dashboard (task S20). The UI sets `tz` from `Intl.DateTimeFormat().resolvedOptions().timeZone`.
 
 Demo passwords: `cam` (the director) uses the secret `DEMO_PASSWORD`. The other demo accounts use their username as the password (for example `edi` / `edi`).
 
 If the `users` insert fails after the sign-in, the session stays. The next call of `signUpAnonymous` must reuse the session. It must not sign in again.
+
+`signUpWithPassword` looks at the session first. These are the rules:
+- No session: call `signUp`.
+- A session with the email of the username: an earlier attempt failed after the sign-up. Use this session.
+- Any other session: call `signOut`. Then call `signUp`.
+
+If the `users` insert gives `username_taken`, `signUpWithPassword` calls `signOut`. The auth user stays with no profile. Nobody can sign in to it.
+
+"Confirm email" must be off in Supabase (task S20). If it is on, `signUp` gives no session and the function throws `network`.
 
 ## 6. Pigeons (owner U2, status rule owner U1)
 
@@ -507,7 +517,7 @@ Rules:
 
 | Function | Owner | Why |
 |---|---|---|
-| `useSession`, `signInWithPassword`, `signInWithUsername`, `signUpAnonymous`, `signOut`, `geocodePlace` | U2 | Sign-in and onboarding |
+| `useSession`, `signInWithPassword`, `signInWithUsername`, `signUpAnonymous`, `signUpWithPassword`, `signOut`, `geocodePlace` | U2 | Sign-in and onboarding |
 | `getUsers`, `useUsers`, `searchUsers` | U2 | Show names. Start a chat. |
 | `usePigeons`, `createStarterFlock` | U2 | Starter pigeons |
 | `useConversations`, `useConversation`, `findOrCreateDirect` | U2 | The 1:1 chat shell |
