@@ -1,0 +1,23 @@
+Carrier pigeon messager thing
+
+Send messages to people, at the speed of carrier pigeons
+You have to feed the pigeon (or teach it to find food) (upgrade it with a battery pack so it can charge on power lines)
+You can upgrade your pigeon with the “government drone” update
+
+What works
+
+The slowness is the product. Judges get the theme instantly, so you don't have to explain it.
+The Tamagotchi layer gives people a reason to come back. Feeding, upgrades and the battery pack that charges off power lines are all good.
+Random disaster is good drama. "Your message to Mum was lost over Swindon" is great.
+
+What to fix
+
+Make it more "out of sync." At the moment it's just slow. Messages should arrive out of order: two pigeons, one takes a scenic route, and the reply lands before the question. Conversations turn into chaotic non-sequiturs. That's your theme hook.
+Use real data. Use real map distances, plus a weather API so headwinds really slow your pigeon down. Show a live map with your bird flapping across it. Real geography makes it feel tangible.
+Have Hawks, falconers, wind turbines, a toddler with bread, and "distracted by a Greggs", other stuff like that
+Upgrade to government drone joke
+“Chased by rival corporate messenger pigeons” 
+The demo problem: nobody waits 6 hours in a 3-minute pitch. Build a "time warp" slider, or pre-send messages the night before so they land live on stage.
+Prior art: there's a slow-penpal app called Slowly that delivers letters based on distance, so lean hard on the pigeon-care and chaos side to stand apart.
+
+pigeon personalities (one is lazy, one is a show-off), pigeon racing leagues, and a "stranger's pigeon landed on your windowsill" feature for meeting random people.

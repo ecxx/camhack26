@@ -1,0 +1,123 @@
+# PigeonPost: Task Tracker
+
+This document gives all of the tasks for the project and the status of each task. Update the status when it changes. The task numbers in section 3 are the same as the numbers in [TECH.md §11](TECH.md).
+
+**Last update:** 2026-11-28
+
+### Status key
+| Symbol | Meaning |
+|---|---|
+| ✅ | Done |
+| 🔄 | In progress |
+| ⬜ | Not started |
+| 👤 | A team member must do this manually (for example, in the Supabase dashboard) |
+| ⛔ | Blocked (the note gives the cause) |
+
+---
+
+## 1. Planning and documents
+
+| # | Task | Status | Notes |
+|---|---|---|---|
+| P1 | Write the product concept ([IDEA.md](IDEA.md)) | ✅ | |
+| P2 | Write the technical plan ([TECH.md](TECH.md)) | ✅ | |
+| P3 | Review the technical plan ([TECH-REVIEW.md](TECH-REVIEW.md)) | ✅ | |
+| P4 | Apply the review to TECH.md | ✅ | |
+| P5 | Move the parked ideas to [BACKLOG.md](BACKLOG.md) | ✅ | |
+| P6 | Move all of the documents into `docs/` | ✅ | `README.md` stays at the repo root. |
+| P7 | Add the ASD-STE100 rule to `CLAUDE.md` | ✅ | |
+| P8 | Rewrite all of the documents in ASD-STE100 | ✅ | Some headings changed: IDEA.md §3.1 is "Messages", and IDEA.md §3.4 and TECH.md §8.6 are "How to get more pigeons". |
+| P9 | Select the final name of the product | ⬜ | See [IDEA.md §7](IDEA.md). |
+
+---
+
+## 2. Setup
+
+Do these tasks before the build starts. Most of them are manual tasks in the Supabase dashboard.
+
+| # | Task | Status | Notes |
+|---|---|---|---|
+| S1 | Make the project scaffold (tooling, migrations, engine core, map slice) | ✅ | Typecheck, 48 tests, lint and build pass. TypeScript is 5.9, because `typescript-eslint` does not support TypeScript 7. |
+| S2 | Make a Supabase project in the London (eu-west-2) region | ✅ | A free project pauses after one week without activity. Open the dashboard in the week before the event. |
+| S3 | Enable anonymous sign-ins (Authentication → Sign In / Providers) | ✅ | |
+| S4 | Increase the rate limit for anonymous sign-ins (Authentication → Rate Limits) | ✅ | The default limit is 30 for each hour for each IP address. All users on the venue wifi have the same IP address. |
+| S5 | Put the project URL and the anon key in `.env.local` | ✅ | |
+| S6 | Put the service-role key in `.env.seed.local` | ✅ | Do not use the `VITE_` prefix for this key. Do not commit this file. |
+| S7 | Install the Supabase CLI. Then do `supabase login` and `supabase link` | ✅ | |
+| S8 | Apply the migrations (`supabase db push`) | ✅ | The three migrations are on the remote database. |
+| S9 | Add the team members to the Supabase organization | ✅ | |
+| S10 | Add the demo director account to the `directors` table | ⬜ | The seed script does this. It makes the `cam` account the director. Add `DEMO_PASSWORD` to `.env.seed.local`. Then run `npm run seed`. |
+| S11 | Make sure that the Email provider is on (Authentication → Sign In / Providers) | ✅ | The demo accounts use an email and a password. The provider is on by default. |
+| S12 | Make sure that each team member has Node 22 LTS | ✅ | |
+| S13 | Make the first commit and push it to GitHub (`ecxx/camhack26`) | ✅ | The first commit is on `main`. |
+| S14 | Add `vercel.json` with a rewrite of all routes to `index.html` | ✅ | |
+| S15 | Import the repo into Vercel. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` | 👤 | Add the variables for Production and for Preview. |
+| S16 | Set the Supabase Site URL to the Vercel URL (Authentication → URL Configuration) | 👤 | Do this after S15. |
+| S17 | Install Docker Desktop or OrbStack | 👤 | Optional. It is necessary for the local backup stack (D4). |
+
+---
+
+## 3. Build tasks
+
+The roles are: **A** map and animation, **B** engine and data, **C** UI, chat and pigeons. The hours are the estimates from [TECH.md §11](TECH.md).
+
+### 3.1 MVP
+
+| # | Task | Owner | Hrs | Status | Notes |
+|---|---|---|---|---|---|
+| 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | B | 3 | 🔄 | The scaffold does a part of this task. |
+| 2 | Flight engine: distance, wind, headwind, timeline builder, seeded RNG, unit tests | B | 9 | 🔄 | The scaffold does the engine core. |
+| 3 | Map, sprite interpolation, shared clock, director panel | A | 7 | 🔄 | The scaffold does a map slice with one demo flight. |
+| 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | C | 8 | ⬜ | |
+| 5 | Event table, event feed, lost outcomes | B | 4 | ⬜ | |
+| 6 | Pigeons: starter flock, status, hunger, personalities, pigeon picker | C | 3 | ⬜ | |
+| 7 | Return flights and read receipts (with the wait timeout) | B | 3 | ⬜ | |
+| 8 | Stale typing indicator | C | 2 | ⬜ | |
+| 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | A+B | 6 | ⬜ | |
+| 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | C | 1 | ⬜ | |
+| 11 | Seed script, seed search for the demo, fixtures, offline mode | B | 5 | ⬜ | |
+| 12 | Polish: sprites for each flight kind, sounds, toasts | A/C | 3 | ⬜ | |
+| 12a | RLS policies, migrations, RPCs, Realtime publication | B | 4 | 🔄 | The scaffold writes the first migrations. |
+| 12b | Integration and bug fixes | All | 6 | ⬜ | |
+| 12c | Demo rehearsal | All | 3 | ⬜ | Rehearse in a test clock world. Do not use the `main` world. |
+| | **MVP total** | | **≈67** | | |
+
+### 3.2 Tier 1
+
+Do these tasks in this order if there is time. The first three tasks have the highest priority.
+
+| # | Task | Owner | Hrs | Status | Notes |
+|---|---|---|---|---|---|
+| 13 | Compare-timelines view and desync score | C | 3 | ⬜ | Priority 1 |
+| 14 | Parcel tracker page, town milestones, QR code | A | 3 | ⬜ | Priority 1 |
+| 15 | Weather damage: rain total, `smudge()`, rain labels | B | 2 | ⬜ | Priority 1 |
+| 16 | Mid-air gossip: swap detection, `flight_swaps`, delivery rules | B | 3 | ⬜ | Priority 2 |
+| 17 | Jet lag: time zone at signup, slow multiplier, body-clock timestamps | C | 1.5 | ⬜ | Priority 3 |
+| 20 | Scenic routes | A | 2 | ⬜ | Priority 4 |
+| 18 | Seeds and breadcrumbs (wild pigeon flights) | B | 2 | ⬜ | Priority 5 |
+| 19 | Eggs and hatch | C | 1.5 | ⬜ | Priority 6 |
+| | **Tier 1 total** | | **≈18** | | |
+
+### 3.3 Stretch
+
+| # | Task | Owner | Hrs | Status |
+|---|---|---|---|---|
+| 21 | Upgrades (battery pack, government drone) | C | 3 | ⬜ |
+| 22 | Real Greggs and wind turbine locations (cached Overpass data) | B | 3 | ⬜ |
+| 23 | Windowsill strangers and stray pigeons | B/C | 3 | ⬜ |
+| 24 | Racing leagues and web push | – | 3–4 each | ⬜ |
+
+---
+
+## 4. Demo preparation
+
+| # | Task | Status | Notes |
+|---|---|---|---|
+| D1 | Record the Open-Meteo fixtures for the demo routes (with one rainy route) | ⬜ | |
+| D2 | Find the seeds for the interception at the Greggs and for the scroll swap | ⬜ | |
+| D3 | Send the pre-sent messages on the night before the demo | ⬜ | Use the `main` clock world at 1×. |
+| D4 | Make a local `supabase start` stack with the seed data, as a backup | ⬜ | |
+| D5 | Record a 60-second screen capture, as a backup | ⬜ | |
+| D6 | Test the tracker page on a phone (390 px width) | ⬜ | |
+| D7 | Rehearse the demo script ([IDEA.md §6](IDEA.md)) | ⬜ | Same as task 12c. |
+| D8 | Prepare a phone hotspot as a second network | ⬜ | |
