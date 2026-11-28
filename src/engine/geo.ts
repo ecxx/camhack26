@@ -36,6 +36,11 @@ export function greatCirclePath(origin: LngLat, dest: LngLat, npoints = 64): Lng
   return path;
 }
 
+/** The point `km` away from `origin` on the compass bearing `bearing` (degrees). */
+export function pointAtBearing(origin: LngLat, bearing: number, km: number): LngLat {
+  return destination(origin, km, bearing, { units: 'kilometers' }).geometry.coordinates as LngLat;
+}
+
 /**
  * Scenic route: quadratic Bezier whose control point is the midpoint pushed
  * perpendicular by `offsetFrac` of the distance (side = +1 / -1). Hand-written

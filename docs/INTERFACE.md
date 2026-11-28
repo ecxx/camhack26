@@ -198,9 +198,31 @@ These functions use the engine and Open-Meteo. They do not touch the database. E
 | `planFlight(input)` | Builds a delivery flight. Gets the weather (fixture fallback). Calls `buildFlight`. | `sendMessage` | never rejects for a weather error |
 | `planReturnFlight(input)` | Builds a return flight on the reversed and sliced path of the parent. The seed is `hash(parent.id + 'return')`. | `ensureReturnFlight` | none |
 | `planInterceptFlight(input)` | Builds an intercept flight on the path of the target with `speedMult` 1.25. Calls `solveCatch` once. Sets `caughtAt` and `catchKm`. | `unsendMessage` | none |
+| `planWildFlight(input)` | Builds a wild flight. See section 7.2.1. | breadcrumb flow | none |
+| `wildPersonality(lureId)` | Pure. Gives the personality of a wild pigeon. | the landing of a wild pigeon | none |
+| `hatchPersonality(eggId, parentPersonality)` | Pure. Gives the personality of a chick. It is the personality of the parent with a probability of 80%. | the hatch of an egg | none |
 | `canIntercept(target, nowMs)` | Pure. `true` if the target is not landed, not lost and has no swap. Uses `UNSEND_CUTOFF_MS`. | `unsendMessage`, the unsend button | none |
 
 Input of `planFlight`: `{ id, pigeon: PigeonSpec, origin, dest, departsAt, chars, jetLagged? }`. The caller builds `PigeonSpec` with `pigeonSpecFromRow`.
+
+#### 7.2.1 Wild flights and eggs
+
+Input of `planWildFlight`: `{ id, ownerHome, departsAt }`. `ownerHome` is `[lng, lat]` of the loft.
+
+- The flight has `kind = 'wild'` and `pigeonId = null`.
+- The start is a random point 20 to 80 km from the loft. The RNG stream is `makeRng(id, 'wild')`.
+- The flight uses the normal engine, with events. It can be lost to a hawk.
+- Use the same uuid for the `lures` row and for the flight. Then the personality of the flight is `wildPersonality(lure id)`.
+- Set the meta of the flight: `toUser` = me, `fromUser` = `null`, `conversationId` = `null`, `createdBy` = me.
+
+Insert order for a breadcrumb lure:
+1. Call `spendSeeds('breadcrumbs', …)`.
+2. Insert the `wild` flight.
+3. Insert the `lures` row with `flight_id` set to the flight.
+
+`lures_insert` checks that the `wild` flight exists and that `to_user = auth.uid()`. The `flights_insert` policy needs `created_by = auth.uid()`, `to_user = auth.uid()` and `from_user` null for a `wild` flight. No migration is necessary.
+
+When the flight lands, create the pigeon with `source = 'wild'`, `lure_id` and `personality = wildPersonality(lure id)`. When an egg hatches, create the chick with `source = 'egg'`, `egg_id`, `parent_id` and `personality = hatchPersonality(egg id, parent personality)`.
 
 ### 7.3 Return flight values
 

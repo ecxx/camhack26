@@ -7,9 +7,12 @@ import {
   buildFlight,
   effectiveEnd,
   indexPath,
+  makeRng,
+  pointAtBearing,
   reversePath,
   slicePath,
   solveCatch,
+  wildPersonality,
   type Flight,
   type LngLat,
   type Town,
@@ -21,6 +24,7 @@ import type {
   PlanDeliveryInput,
   PlanInterceptInput,
   PlanReturnInput,
+  PlanWildInput,
 } from './contract';
 
 const TOWNS = towns as Town[];
@@ -110,6 +114,47 @@ export async function planInterceptFlightImpl(
   const hit = solveCatch(target, chaser);
   if (!hit) return chaser;
   return { ...chaser, caughtAt: Math.round(hit.t), catchKm: hit.km };
+}
+
+/** Pure. Where a wild pigeon starts: 20 to 80 km from the loft, random bearing (stream 'wild'). */
+export function wildStart(id: string, ownerHome: LngLat): LngLat {
+  const rng = makeRng(id, 'wild');
+  const km = rng.range(20, 80);
+  const bearing = rng.range(0, 360);
+  return pointAtBearing(ownerHome, bearing, km);
+}
+
+/**
+ * Pure and synchronous. A wild flight from a random point to the loft, with events.
+ * The personality comes from wildPersonality(id): U2 must use the flight id as the lure id.
+ */
+export function buildWildFlight(
+  input: PlanWildInput,
+  weather: WeatherPoint[] = [],
+): Flight {
+  return buildFlight({
+    id: input.id,
+    kind: 'wild',
+    pigeon: {
+      id: null,
+      personality: wildPersonality(input.id),
+      baseSpeedKmh: 80,
+      // Fed on departure: no hunger penalty.
+      fedAt: input.departsAt,
+    },
+    origin: wildStart(input.id, input.ownerHome),
+    dest: input.ownerHome,
+    departsAt: input.departsAt,
+    chars: 0,
+    weather,
+    weatherBaseMs: realNow(),
+    towns: TOWNS,
+  });
+}
+
+export async function planWildFlightImpl(input: PlanWildInput): Promise<Flight> {
+  const path = buildWildFlight(input).path;
+  return buildWildFlight(input, await weatherForPath(path));
 }
 
 /**

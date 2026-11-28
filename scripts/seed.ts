@@ -19,7 +19,7 @@
 //
 // Re-running is safe. The script first deletes the previous seed data of the 4 demo accounts
 // (and only theirs), then inserts the same rows again. All ids come from (world, label).
-// Not built yet, so not seeded: eggs, lures, wild pigeons, scroll swaps.
+// Not built yet, so not seeded: scroll swaps.
 import { readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_USERS } from './lib/demo';
@@ -91,6 +91,9 @@ function printSummary(sc: Scenario) {
       returns: byKind('return'),
       intercepts: byKind('intercept'),
       reads: sc.reads.length,
+      wild: byKind('wild'),
+      lures: sc.lures.length,
+      eggs: sc.eggs.length,
     },
   ]);
   for (const f of sc.facts) console.log('  -', f);
@@ -149,7 +152,7 @@ async function worldNow(sb: SupabaseClient, world: string): Promise<number> {
  * Reset: delete the previous seed data of the DEMO accounts only. The app never deletes rows (INTERFACE rule 5),
  * because Realtime does not filter DELETE events by RLS. A seed reset is different: it is an explicit
  * admin action, limited to the 4 demo accounts, and logged. Open browser tabs must be reloaded afterwards.
- * Not handled yet: eggs and lures (not built). If such rows exist, an FK error stops the reset before any insert.
+ * Eggs and lures of the demo accounts are deleted first (pigeons from eggs or lures first, then eggs, lures, wild flights).
  */
 async function resetDemoData(sb: SupabaseClient, userIds: string[]) {
   const demo = new Set(userIds);
@@ -171,12 +174,29 @@ async function resetDemoData(sb: SupabaseClient, userIds: string[]) {
     ? await must('select pigeon flights', sb.from('flights').select('id, pigeon_id').in('pigeon_id', demoPigeons))
     : [];
   const blocking = pigeonUse.filter((f) => !mineIds.has(f.id));
-  const eggs = await must('select eggs', sb.from('eggs').select('id').in('owner_id', userIds));
-  const lures = await must('select lures', sb.from('lures').select('id').in('user_id', userIds));
-  if (blocking.length || eggs.length || lures.length) {
+  const eggs = (await must('select eggs', sb.from('eggs').select('id, owner_id, parent_pigeon_id').in('owner_id', userIds))).map((e) => e.id);
+  const lures = (await must('select lures', sb.from('lures').select('id').in('user_id', userIds))).map((l) => l.id);
+  // Rows of other users that point at a demo pigeon, egg or lure would also block the delete.
+  const foreignEggs = demoPigeons.length
+    ? await must('select foreign eggs', sb.from('eggs').select('id, owner_id').in('parent_pigeon_id', demoPigeons))
+    : [];
+  const foreignChicks = eggs.length || lures.length
+    ? await must(
+        'select foreign chicks',
+        sb.from('pigeons').select('id, owner_id, egg_id, lure_id').or(
+          [eggs.length ? `egg_id.in.(${eggs.join(',')})` : '', lures.length ? `lure_id.in.(${lures.join(',')})` : '']
+            .filter(Boolean)
+            .join(','),
+        ),
+      )
+    : [];
+  const blockingEggs = foreignEggs.filter((e) => !demo.has(e.owner_id));
+  const blockingChicks = foreignChicks.filter((p) => !demo.has(p.owner_id));
+  if (blocking.length || blockingEggs.length || blockingChicks.length) {
     throw new Error(
       `Reset stopped before any delete: ${blocking.length} flights outside the demo set use demo pigeons ` +
-        `(${blocking.slice(0, 5).map((f) => f.id).join(', ')}), ${eggs.length} eggs, ${lures.length} lures. ` +
+        `(${blocking.slice(0, 5).map((f) => f.id).join(', ')}), ${blockingEggs.length} eggs of other users ` +
+        `and ${blockingChicks.length} pigeons of other users point at demo eggs or lures. ` +
         'Remove these rows by hand, then run the seed again.',
     );
   }
@@ -186,6 +206,12 @@ async function resetDemoData(sb: SupabaseClient, userIds: string[]) {
     for (const c of chunk(ids, 100)) await must(`delete ${kind} flights`, sb.from('flights').delete().in('id', c).select('id'));
     log(`${kind} flights`, ids.length);
   }
+  // Eggs and lures: break the circle pigeon -> egg/lure, then delete eggs and lures, then pigeons.
+  await must('detach chicks', sb.from('pigeons').update({ egg_id: null, lure_id: null }).in('owner_id', userIds).select('id'));
+  for (const c of chunk(eggs, 100)) await must('delete eggs', sb.from('eggs').delete().in('id', c).select('id'));
+  log('eggs', eggs.length);
+  for (const c of chunk(lures, 100)) await must('delete lures', sb.from('lures').delete().in('id', c).select('id'));
+  log('lures', lures.length);
   const pg = await must('delete pigeons', sb.from('pigeons').delete().in('owner_id', userIds).select('id'));
   log('pigeons', pg.length);
   const wild = mine.filter((f) => f.kind === 'wild').map((f) => f.id);
@@ -211,6 +237,7 @@ async function insertAll(sb: SupabaseClient, sc: Scenario) {
     console.log(`  inserted ${rows.length} ${table}`);
   };
   await ins('pigeons', sc.pigeons);
+  await ins('eggs', sc.eggs);
   await ins('conversations', sc.conversations);
   await ins('conversation_members', sc.members);
   await ins('messages', sc.messages);
@@ -218,6 +245,7 @@ async function insertAll(sb: SupabaseClient, sc: Scenario) {
   const order = { delivery: 0, intercept: 1, return: 2, wild: 3 } as const;
   const flights = [...sc.flights].sort((a, b) => order[a.flight.kind] - order[b.flight.kind]);
   await ins('flights', flights.map((f) => f.row), 8);
+  await ins('lures', sc.lures);
   await ins('flight_reads', sc.reads);
 }
 

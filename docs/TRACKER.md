@@ -84,7 +84,7 @@ Each person works on a separate branch and merges to `main` with a pull request.
 | 8 | Stale typing indicator | U2 | 2 | 🔄 | The code and the unit tests are complete. A test with two users is not done. |
 | 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | 🔄 | The code is complete: `planInterceptFlight`, `canIntercept` and the race camera (U1), and `unsendMessage` (U2). `src/api/planFallback.ts` is now dead code. Delete it. A live race is not tested. |
 | 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | 🔄 | The weight meter, the 280-character limit and the ETA are complete. The ETA does not use the wind yet. |
-| 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | 🔄 | Done: `rig-seeds.ts`, real fixtures, `seed.ts` (`--dry-run`, `--world`) and `npm run e2e` (a live test of the data flow). The seed script ran one time. ⛔ Wait: eggs, lures and swaps (tasks 16, 18, 19). |
+| 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | 🔄 | Done: `rig-seeds.ts`, real fixtures, `seed.ts` (`--dry-run`, `--world`) and `npm run e2e` (a live test of the data flow). The seed script ran one time. The seed has a wild pigeon, a lure and an egg. ⛔ Wait: swaps (task 16). |
 | 12 | Polish: sprites for each flight kind, sounds, toasts | Both | 3 | ⬜ | |
 | 12a | RLS policies, migrations, RPCs, Realtime publication | U2 | 4 | ✅ | Migrations `0001` to `0006` are on the live database. `npm run e2e` checks the RLS rules and the `find_or_create_direct` RPC. |
 | 12b | Integration and bug fixes | Both | 6 | 🔄 | `main` contains all of the U1 and U2 work (2026-11-28). The merge had one conflict, in this file. Two fixes went into `src/api/pigeons.ts` (a caught target pigeon is `waiting` from `caughtAt`). |
@@ -103,8 +103,8 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 | 16 | Mid-air gossip: swap detection, `flight_swaps`, delivery rules | U1 | 3 | ⬜ | Priority 2 |
 | 17 | Jet lag: time zone at signup, slow multiplier, body-clock timestamps | U2 | 1.5 | ⬜ | Priority 3. Onboarding already saves `tz`. The engine functions `offsetHoursBetween` and `jetlagUntil` are stubs. |
 | 20 | Scenic routes | U1 | 2 | ⬜ | Priority 4. `buildFlight` already makes one scenic detour, with the odds of each personality. TECH §4 asks for 1–3 waypoints. |
-| 18 | Seeds and breadcrumbs (wild pigeon flights) | U2 | 2 | ⬜ | Priority 5 |
-| 19 | Eggs and hatch | U2 | 1.5 | ⬜ | Priority 6 |
+| 18 | Seeds and breadcrumbs (wild pigeon flights) | U2 | 2 | ⬜ | Priority 5. U1 support is done: `planWildFlight` and `wildPersonality` (INTERFACE §7.2.1). The seed has a wild pigeon and a lure. |
+| 19 | Eggs and hatch | U2 | 1.5 | ⬜ | Priority 6. U1 support is done: `hatchPersonality`. The seed has an egg that hatches 10 minutes after now. |
 | | **Tier 1 total** | | **≈18** | | |
 
 ### 3.3 Stretch

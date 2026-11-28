@@ -26,6 +26,7 @@ import {
   planFlightImpl,
   planInterceptFlightImpl,
   planReturnFlightImpl,
+  planWildFlightImpl,
 } from './plan';
 
 export type { ClockRow };
@@ -665,6 +666,25 @@ export interface PlanInterceptInput {
 export function planInterceptFlight(_input: PlanInterceptInput): Promise<Flight> {
   return planInterceptFlightImpl(_input);
 }
+
+export interface PlanWildInput {
+  /** New uuid. Use the same uuid as the lure id: the personality comes from it. */
+  id: string;
+  /** [lng, lat] of the loft of the owner. */
+  ownerHome: LngLat;
+  /** Virtual ms, integer. Normally round(now()). */
+  departsAt: number;
+}
+
+/**
+ * Build a wild flight (kind 'wild', pigeonId null) from a random point 20 to 80 km away to the loft.
+ * U2 sets meta: toUser = me, fromUser null, conversationId null, createdBy = me (TECH 8.6).
+ */
+export function planWildFlight(_input: PlanWildInput): Promise<Flight> {
+  return planWildFlightImpl(_input);
+}
+
+export { wildPersonality, hatchPersonality } from '../engine';
 
 /**
  * Pure. true when an unsend is allowed for the flight at nowMs (TECH 8.3): not landed, not lost, no swap yet.
