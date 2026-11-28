@@ -99,7 +99,6 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 
 | # | Task | Owner | Hrs | Status | Notes |
 |---|---|---|---|---|---|
-| 13 | Compare-timelines view and desync score | U2 | 3 | ⬜ | Priority 1. The engine already has `desyncScore`. All group members can open the view from the group chat. Follow the settled rule in TECH §8.4: show a message only after all of its delivery flights ended. Do not show the body of a message that the viewer did not get. |
 | 14 | Parcel tracker page, town milestones, QR code | U1 | 3 | ✅ | `/track/:flightId` uses `getTracker`, with milestones, a progress bar, an ETA "(unless hawks)", an optional map and a QR code. It polls every 7 s. Not yet tested with a real flight. |
 | 15 | Weather damage: rain total, `smudge()`, rain labels | U1 | 2 | ✅ | `smudge()` is done. The rain label is "⛈️ Heavy rain over <town>". The rainy fixture gives damage 0.19. U2 part: `buildViewerMessages` sets `ViewerMessage.body`, `ViewerMessage.rain` and `Receipt.rain` (INTERFACE §8.2.1). The chat shows `ViewerMessage.body`. |
 | 16 | Mid-air gossip: swap detection, `flight_swaps`, delivery rules | U1 | 3 | 🔄 | U1 side done: `closestApproach`, `detectSwap`, `planSwap`, `carriedMessageId`, the map icon and the seed. The tracker shows the swap. RLS `can_swap_flights` is correct (no new migration). U2 side not started (no U1 dependency now):<br>• `sendMessage` and `unsendMessage` do not call `planSwap`. No app code inserts a `flight_swaps` row.<br>• `buildViewerMessages` does not use `carriedMessageId`.<br>• The contract has no hook that reads `flight_swaps`. Because of this, `Home.tsx` does not pass `swaps` to the map.<br>• Unsend is not disabled for a swapped flight. |
@@ -107,7 +106,7 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 | 20 | Scenic routes | U1 | 2 | ✅ | `buildFlight` draws 1–3 waypoints from the `scenic` stream. Each waypoint is offset up to 25% of the distance. A quadratic Bézier passes through each waypoint. The path has 150 points or fewer. The rig is re-run: 3 rigged seeds changed. |
 | 18 | Seeds and breadcrumbs (wild pigeon flights) | U2 | 2 | ⬜ | Priority 5. U1 support is done: `planWildFlight` and `wildPersonality` (INTERFACE §7.2.1). The seed has a wild pigeon and a lure. |
 | 19 | Eggs and hatch | U2 | 1.5 | ⬜ | Priority 6. U1 support is done: `hatchPersonality`. The seed has an egg that hatches 10 minutes after now. |
-| | **Tier 1 total** | | **≈18** | | |
+| | **Tier 1 total** | | **≈15** | | |
 
 ### 3.3 Stretch
 

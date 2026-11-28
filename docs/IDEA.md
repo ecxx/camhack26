@@ -52,7 +52,6 @@ Pigeons take different routes and fly at different speeds. Because of this, **co
    - If the chaser stops at a Greggs and loses, your friend gets the original message **and then** *"please ignore my last message"*.
 4. **Group chat desync.**
    - In a group, each member gets their own pigeon. Because of this, each member receives the messages in a different order and reads a different conversation.
-   - A **"compare timelines"** view shows the version of each person side by side. Lines that cross show where the orders are different.
 5. **Parcel-tracker updates.** Each flight has a tracking page that you can share. The page looks like the page of a courier site: *"Departed Cambridge loft → Passing Stevenage → ⚠️ Delayed: distracted by a Greggs → Out for delivery. Est. arrival 14:32 (unless hawks)."*
 6. **Payload weight.**
    - A longer message is heavier, so it flies slower.
@@ -122,7 +121,7 @@ Random events that cause delays, detours or lost messages:
 | Tier | Features |
 |---|---|
 | **MVP (must demo)** | Send → pigeon flies on live map → real distance + weather → out-of-order arrival → chaos events → shared time warp · round trips with **read receipts** · **stale typing** · **group chats** (each member has their own order) · **unsend interception** · **payload weight** · starter pigeons, feeding, personalities |
-| **Tier 1** | **Compare-timelines** view · **parcel tracker** page · **weather damage** · **mid-air gossip** · **jet lag** · breadcrumbs · eggs · scenic routes |
+| **Tier 1** | **Parcel tracker** page · **weather damage** · **mid-air gossip** · **jet lag** · breadcrumbs · eggs · scenic routes |
 | **Stretch** | Upgrades (battery pack, government drone) · real Greggs/turbine locations · windowsill strangers + strays · racing leagues · push notifications |
 
 For hour estimates and the order to cut features, see [TECH.md §11](TECH.md).
@@ -145,7 +144,7 @@ For hour estimates and the order to cut features, see [TECH.md §11](TECH.md).
    - Two pigeons race on the map.
    - The chaser catches the first pigeon while it is stopped at the Greggs.
 5. **Group desync (40s):**
-   - Open the 3-person group chat and the compare-timelines view.
+   - Open the 3-person group chat on two screens.
    - Each person saw a different conversation. Rain fell on the copy of Sam over Peterborough.
    - Show *"Alex was typing… (4 hours ago)"*.
 6. **Receipts (15s):** a pigeon arrives home with "Seen ✓✓". *"She read it at lunchtime. We've only just found out."*

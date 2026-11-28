@@ -9,7 +9,7 @@ This document tells the U1 developer (or the U1 agent) the state of the project 
 ### 1.1 What U1 owns and where it is
 | Area | Files | Status |
 |---|---|---|
-| Engine | `src/engine/*` | Done: timeline, wind, events, catch, feed, smudge, swap, jet lag, desync. No stub is left. |
+| Engine | `src/engine/*` | Done: timeline, wind, events, catch, feed, smudge, swap, jet lag. No stub is left. |
 | Planners | `src/api/plan.ts` (the contract calls it) | `planFlight`, `planReturnFlight`, `planInterceptFlight`, `planWildFlight`, `canIntercept`, `derivePigeonStatus` |
 | Tracker | `src/api/tracker.ts`, `src/tracker/*`, `src/pages/Tracker.tsx` | Done. The browser test is in progress. |
 | Map and director | `src/map/*`, `src/pages/Director.tsx` | Done. The director map renders with live data in a headless browser with WebGL. |

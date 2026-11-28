@@ -11,5 +11,4 @@ export * from './timeline';
 export * from './swap';
 export * from './smudge';
 export * from './jetlag';
-export * from './desync';
 export * from './feed';
