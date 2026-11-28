@@ -23,7 +23,7 @@ import {
 import { useNow } from "../clock";
 import { computeEta } from "../tracker/milestones";
 import { chaseToast, tookOffToast } from "../copy/templates";
-import { haversineKm, positionAt } from "../engine";
+import { haversineKm, hasDrone, positionAt } from "../engine";
 import MessageList from "../components/chat/MessageList";
 import TypingIndicator from "../components/chat/TypingIndicator";
 import type { AirInfo, LostInfo, SentExtras } from "../components/chat/types";
@@ -177,6 +177,7 @@ export default function Conversation() {
             // Not arrivesAt: for a flight lost to a hawk it is the loss time, which the sender must not see.
             etaText: eta ? `~${durText((eta.etaMs - nowMs) / 60_000)}` : "…",
             flying: pos.state === "flying",
+            drone: hasDrone(f),
           });
           if (kids.length === 0 && !swappedIds.has(f.id) && canIntercept(f, nowMs)) canUnsend = true;
         }
@@ -258,7 +259,7 @@ export default function Conversation() {
       const p = first?.pigeonId ? pigeonById.get(first.pigeonId) : undefined;
       if (first && p) {
         push({
-          icon: <Pigeon size={34} skin={skinOf(p)} personality={p.personality} flying />,
+          icon: <Pigeon size={34} skin={skinOf(p)} personality={p.personality} flying drone={hasDrone(first)} />,
           ...tookOffToast(p.name, Math.round(first.distanceKm)),
           tone: "sky",
         });

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { FlightRec, PigeonRow, UserRow } from '../../api/contract';
-import { feedWithOutcome, haversineKm, type FlightEnd, type FlightEndInfo, type Town } from '../../engine';
+import { feedWithOutcome, haversineKm, hasDrone, type FlightEnd, type FlightEndInfo, type Town } from '../../engine';
 import towns from '../../../fixtures/towns.json';
 import { chaseStatus, raceText } from '../../copy/templates';
 import { feedIcon, stripEmoji, textOfEvent } from '../../map/eventKinds';
@@ -53,7 +53,7 @@ export function FlightRow({ v, ctx, onPick }: { v: FlightView; ctx: SkyCtx; onPi
       className="flex w-full items-center gap-3 rounded-2xl border-2 border-ink bg-white p-2 text-left shadow-sticker-sm transition hover:-translate-y-0.5 hover:bg-sky-soft"
     >
       <span className="grid size-11 shrink-0 place-items-center rounded-full border-[3px] bg-paper" style={{ borderColor: col }}>
-        <Pigeon size={34} skin={pigeon ? skinOf(pigeon) : 'classic'} personality={pigeon?.personality} flying={!v.over && v.pos.state === 'flying'} />
+        <Pigeon size={34} skin={pigeon ? skinOf(pigeon) : 'classic'} personality={pigeon?.personality} flying={!v.over && v.pos.state === 'flying'} drone={hasDrone(flight)} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-display font-semibold">
@@ -95,7 +95,7 @@ export function Detail({ v, ctx, race, onClose }: { v: FlightView; ctx: SkyCtx; 
     <div className="animate-float-up space-y-4">
       <div className="flex items-start gap-3">
         <div className="grid size-16 shrink-0 place-items-center rounded-3xl border-2 border-ink bg-sky-soft shadow-sticker-sm">
-          <Pigeon size={54} skin={pigeon ? skinOf(pigeon) : 'classic'} personality={pigeon?.personality} flying={!v.over && v.pos.state === 'flying'} mood={v.over && v.end?.how === 'intercepted' ? 'dizzy' : 'happy'} />
+          <Pigeon size={54} skin={pigeon ? skinOf(pigeon) : 'classic'} personality={pigeon?.personality} flying={!v.over && v.pos.state === 'flying'} mood={v.over && v.end?.how === 'intercepted' ? 'dizzy' : 'happy'} drone={hasDrone(flight)} />
         </div>
         <div className="min-w-0 flex-1">
           <h2 className="text-2xl leading-tight font-bold">{name}</h2>
@@ -122,7 +122,7 @@ export function Detail({ v, ctx, race, onClose }: { v: FlightView; ctx: SkyCtx; 
           </span>
           <span className="font-display font-semibold tabular-nums">{Math.round(v.frac * 100)}%</span>
         </div>
-        <Meter value={v.frac} tone={kindTone(flight.kind)} rider={<Pigeon size={24} skin={pigeon ? skinOf(pigeon) : 'classic'} flying={!v.over && v.pos.state === 'flying'} />} className="my-2" label="Progress" />
+        <Meter value={v.frac} tone={kindTone(flight.kind)} rider={<Pigeon size={24} skin={pigeon ? skinOf(pigeon) : 'classic'} flying={!v.over && v.pos.state === 'flying'} drone={hasDrone(flight)} />} className="my-2" label="Progress" />
         {wind && (
           <p className="flex items-center gap-1.5 text-sm font-semibold">
             <Icon name="wind" size={16} /> {wind}
@@ -214,11 +214,11 @@ export function RaceBanner({ target, chaser, ctx }: { target: FlightRec; chaser:
         {text.line} {stall && !done && <Icon name={stall.icon} size={16} className="align-text-bottom" />}
       </p>
       <div className="mt-2 flex items-center gap-2">
-        <Pigeon size={30} skin={chaserPigeon ? skinOf(chaserPigeon) : 'classic'} personality={chaserPigeon?.personality} flying={!done} />
+        <Pigeon size={30} skin={chaserPigeon ? skinOf(chaserPigeon) : 'classic'} personality={chaserPigeon?.personality} flying={!done} drone={hasDrone(chaser.flight)} />
         <div className="relative h-3 flex-1 rounded-full border-2 border-ink bg-white">
           <div className="absolute inset-y-0 left-0 rounded-full bg-coral" style={{ width: `${progress * 100}%` }} />
         </div>
-        <Pigeon size={30} skin={targetPigeon ? skinOf(targetPigeon) : 'classic'} personality={targetPigeon?.personality} flying={tv.pos.state === 'flying'} mood={done ? 'dizzy' : 'happy'} />
+        <Pigeon size={30} skin={targetPigeon ? skinOf(targetPigeon) : 'classic'} personality={targetPigeon?.personality} flying={tv.pos.state === 'flying'} mood={done ? 'dizzy' : 'happy'} drone={hasDrone(target.flight)} />
       </div>
     </div>
   );

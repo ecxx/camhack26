@@ -44,8 +44,8 @@ export function BirdPin({ skin, personality, color, flip, flying, selected, dim,
             <Icon name="question" size={20} stroke={2.6} />
           </span>
         ) : drone ? (
-          <span className={flying ? 'animate-bob' : undefined} style={{ color }}>
-            <Icon name="drone" size={26} stroke={2.2} />
+          <span className={flying ? 'animate-bob' : undefined}>
+            <Pigeon drone size={32} flying={flying} flip={flip} />
           </span>
         ) : (
           <span className={flying ? 'animate-bob' : undefined}>

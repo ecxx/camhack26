@@ -21,10 +21,48 @@ export interface PigeonProps {
   mood?: 'happy' | 'sleepy' | 'hurt' | 'dizzy';
   className?: string;
   title?: string;
+  /** The flight has the government drone: draw the drone in place of the bird (skin, personality and mood do not apply). */
+  drone?: boolean;
+}
+
+/** The government drone. Same 64 x 64 box as the pigeon, so it fits every place that shows a pigeon. */
+export function Drone({ size = 64, flying, flip, className, title }: Pick<PigeonProps, 'size' | 'flying' | 'flip' | 'className' | 'title'>) {
+  const rotor = flying ? 'animate-rotor' : undefined;
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size} className={className} role={title ? 'img' : undefined} aria-hidden={title ? undefined : true} style={{ overflow: 'visible' }}>
+      {title && <title>{title}</title>}
+      <g transform={flip ? 'translate(64 0) scale(-1 1)' : undefined} stroke="#2d2552" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
+        {/* arms */}
+        <path d="M14 20 L26 28 M50 20 L38 28" fill="none" strokeWidth="3" />
+        {/* rotors */}
+        <g className={rotor} style={{ transformOrigin: '14px 18px', transformBox: 'view-box' }}>
+          <ellipse cx="14" cy="18" rx="11" ry="3" fill="#c9d2e3" fillOpacity="0.85" />
+        </g>
+        <g className={rotor} style={{ transformOrigin: '50px 18px', transformBox: 'view-box' }}>
+          <ellipse cx="50" cy="18" rx="11" ry="3" fill="#c9d2e3" fillOpacity="0.85" />
+        </g>
+        <path d="M14 18 v3 M50 18 v3" />
+        {/* body */}
+        <rect x="20" y="25" width="24" height="16" rx="5" fill="#3b3f57" />
+        <path d="M24 30 h16" stroke="#5d6688" />
+        {/* landing legs */}
+        {!flying && <path d="M24 41 L21 49 M40 41 L43 49 M18 49 h6 M40 49 h6" fill="none" />}
+        {/* camera */}
+        <circle cx="32" cy="43" r="5" fill="#23263b" />
+        <circle cx="33.5" cy="41.5" r="1.4" fill="#8fd0fb" stroke="none" />
+        {/* the light that is definitely not recording */}
+        <circle cx="39" cy="29" r="1.8" fill="#ff6b5e" stroke="none" className="animate-blink" />
+      </g>
+    </svg>
+  );
 }
 
 /** The CrossedWings mascot. One SVG, many outfits. */
-export default function Pigeon({ skin = 'classic', personality, size = 64, flying, flip, mood = 'happy', className, title }: PigeonProps) {
+export default function Pigeon({ drone, ...props }: PigeonProps) {
+  return drone ? <Drone {...props} /> : <Bird {...props} />;
+}
+
+function Bird({ skin = 'classic', personality, size = 64, flying, flip, mood = 'happy', className, title }: Omit<PigeonProps, 'drone'>) {
   const c = SKINS[skin];
   const gid = useId().replace(/:/g, '');
   const sleepy = mood === 'sleepy';
@@ -88,7 +126,7 @@ export default function Pigeon({ skin = 'classic', personality, size = 64, flyin
         )}
         {/* wing (flaps while flying) */}
         <g
-          className={flying ? 'animate-flap' : undefined}
+          className={flying ? 'animate-rotor' : undefined}
           style={{ transformOrigin: '95% 92%', transformBox: 'fill-box' }}
         >
           <path d={flying ? 'M37 32 Q26 6 10 14 Q18 26 37 35 Z' : 'M14 34 Q27 23 40 33 Q31 45 15 41 Z'} fill={c.wing} />

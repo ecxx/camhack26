@@ -148,7 +148,7 @@ export default function MessageBubble({ item, senderName, names, isGroup, nowMs,
               <Meter
                 value={lead.progress}
                 tone="sky"
-                rider={<Pigeon size={26} skin={lead.skin} personality={lead.personality} flying={lead.flying} />}
+                rider={<Pigeon size={26} skin={lead.skin} personality={lead.personality} flying={lead.flying} drone={lead.drone} />}
                 className="mx-2 my-2"
                 label="Flight progress"
               />

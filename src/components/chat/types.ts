@@ -15,6 +15,8 @@ export interface AirInfo {
   /** Naive ETA text ("~1h 05m"). Never the true arrival time. */
   etaText: string;
   flying: boolean;
+  /** The flight carries the government drone. */
+  drone?: boolean;
 }
 
 /** A delivery that was lost. Only set once the return pigeon landed. */

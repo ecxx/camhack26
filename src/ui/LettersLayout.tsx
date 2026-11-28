@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useConversations, useMyFlights, usePigeons, useSession, useUsers, type ConversationSummary, type FlightRec, type PigeonRow, type UserRow } from '../api/contract';
 import { useNow } from '../clock';
-import { positionAt, type EventKind } from '../engine';
+import { hasDrone, positionAt, type EventKind } from '../engine';
 import { eventText } from '../copy/templates';
 import { computeEta } from '../tracker/milestones';
 import { TEXT_KIND } from '../components/letters/helpers';
@@ -48,7 +48,7 @@ export function AirCard({ rec, pigeon, nowMs, fromLabel, toLabel, className }: A
     >
       <div className="flex items-center gap-2">
         <div className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-ink bg-sky-soft">
-          {pigeon ? <Pigeon size={40} skin={skinOf(pigeon)} personality={pigeon.personality} flying={p.state === 'flying'} /> : <Icon name="bird" size={24} />}
+          {pigeon ? <Pigeon size={40} skin={skinOf(pigeon)} personality={pigeon.personality} flying={p.state === 'flying'} drone={hasDrone(flight)} /> : <Icon name="bird" size={24} />}
         </div>
         <div className="min-w-0">
           <p className="truncate font-display font-semibold leading-tight">{pigeon?.name ?? 'A pigeon'}</p>
