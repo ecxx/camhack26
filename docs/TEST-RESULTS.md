@@ -262,4 +262,6 @@ Setup: `npm run seed -- --swap-now` inserted one new swapped pair (`bri` and `ed
 
 - **Problem:** a pigeon pin has `z-index: 1`. The swap marker has no z-index. When a pigeon is on the swap point (for example, a stall just after the swap), the pin covers the swap icon.
 - **File:** `src/map/MultiFlightMap.tsx` (the swap markers).
-- **Fix options:** give the swap marker a z-index above the pins that are not selected, or move the icon a small distance from the path. The team must decide. The fix is not done.
+- **Fix options:** give the swap marker a z-index above the pins that are not selected, or move the icon a small distance from the path.
+- **Fix (2026-11-28):** the swap marker has `z-index: 5`. This is above the pins that are not selected (1) and below the selected pin (10). Branch `u1/swap-icon-z`.
+- **Check:** the same headless script ran again for `bri` and `edi`. Each swap marker has `z-index: 5`, and no console error occurred. Irn had moved away from the swap point, so the test did not see the old overlap again.
