@@ -387,6 +387,13 @@ export const BREADCRUMB_COST_SEEDS = 10;
 export const EGG_MILESTONE_DELIVERIES = 5;
 /** An egg hatches this long (virtual ms) after it is laid (TECH 8.6). */
 export const EGG_HATCH_MS = 4 * 3_600_000;
+/**
+ * A delivery can end in a marriage (event 'married') only when the loft of the sender has at least this
+ * many pigeons that are not retired, so a loft never drops below 2 pigeons (TECH 7).
+ */
+export const MARRIAGE_MIN_PIGEONS = 3;
+/** eggs.milestone of the egg that a married pigeon sends home. Not a delivery milestone (TECH 8.6). */
+export const MARRIAGE_EGG_MILESTONE = 1000;
 /** The recipient has this long (virtual ms) to read a message before the pigeon flies home (TECH 8.1). */
 export const RETURN_WAIT_MS = 2 * 3_600_000;
 /** An unsend is not possible in the last 60 virtual seconds before arrival (TECH 8.3). */
@@ -492,7 +499,8 @@ export { searchUsers } from './auth';
 // Pigeons (owner U2; derivePigeonStatus is owner U1) - TECH 2.4, 3, 8.6
 // ---------------------------------------------------------------------------------------------
 
-export type PigeonStatus = 'home' | 'outbound' | 'waiting' | 'returning' | 'incoming';
+/** 'retired': the pigeon married on a delivery (event 'married') and does not come back. */
+export type PigeonStatus = 'home' | 'outbound' | 'waiting' | 'returning' | 'incoming' | 'retired';
 
 export interface PigeonWithStatus {
   pigeon: PigeonRow;
@@ -590,6 +598,7 @@ export type ReceiptState =
   | 'seen' // the return landed and carries a receipt (read_at <= return.departsAt)
   | 'delivered' // the return landed without a receipt
   | 'lost' // the delivery was lost; the pigeon limped home
+  | 'married' // the pigeon married on the way and retired (no return flight); known at the marriage time
   | 'intercepted'; // the delivery was caught by an interceptor
 
 export interface Receipt {
@@ -614,6 +623,8 @@ export interface RainDamage {
   damage: number;
   /** The first rain label of the timeline, e.g. "⛈️ Heavy rain over Peterborough, message getting soggy". */
   label: string | null;
+  /** The pigeon dropped part of the scroll on the way (event 'dropped'), so some of the damage is lost words. */
+  dropped: boolean;
 }
 
 export interface ViewerMessage {
@@ -732,6 +743,8 @@ export interface PlanDeliveryInput {
   chars: number;
   /** Sender is jet lagged (TECH 8.10). Optional in milestone 1 and 2. */
   jetLagged?: boolean;
+  /** The pigeon can marry and retire on this flight (see MARRIAGE_MIN_PIGEONS). Default false. */
+  canMarry?: boolean;
 }
 
 /** Build a delivery flight: fetch weather (fixture fallback), call buildFlight. Never rejects on a weather error. */

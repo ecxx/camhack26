@@ -119,6 +119,18 @@ export default function Pigeon({ skin = 'classic', personality, size = 64, flyin
           </g>
         )}
         {personality === 'chaotic' && <path d="M40 12 L38 5 M44 11 L45 3 M48 12 L52 6" fill="none" />}
+        {personality === 'fussy' && (
+          <g>
+            <path d="M34 9 Q44 -1 54 9 Z" fill="#7cc4ff" />
+            <path d="M44 9 L44 13" fill="none" />
+          </g>
+        )}
+        {personality === 'disorganised' && (
+          <g>
+            <path d="M40 6 Q40 1 44 1 Q48 1 48 4 Q48 6.5 44.5 7.5" fill="none" strokeWidth="1.6" />
+            <circle cx="44.5" cy="10" r="0.9" fill="#2d2552" stroke="none" />
+          </g>
+        )}
         {mood === 'hurt' && <rect x="38" y="13" width="9" height="4" rx="1.5" fill="#fff2bd" transform="rotate(-25 42 15)" />}
       </g>
     </svg>

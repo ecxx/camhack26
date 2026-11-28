@@ -1,15 +1,17 @@
 // Eggs (owner U2). TECH.md §8.6, HANDOFF-U2 §3.4.
 // A pigeon lays an egg at each 5 delivered deliveries. The egg hatches 4 virtual hours later.
+// A pigeon that marries on a delivery (event 'married') sends one egg home (milestone MARRIAGE_EGG_MILESTONE).
 // useEggSweeper() (shell) lays the eggs and hatches the chicks. The DB keeps one egg for each
 // (parent, milestone) and one chick for each egg, so tabs that race collide harmlessly (23505).
 
 import { useEffect, useRef, useState } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { now, realNow, useClock } from '../clock';
-import { flightEndInfo, hatchPersonality, type Flight } from '../engine';
+import { effectiveEnd, flightEndInfo, hatchPersonality, isMarried, type Flight } from '../engine';
 import {
   EGG_HATCH_MS,
   EGG_MILESTONE_DELIVERIES,
+  MARRIAGE_EGG_MILESTONE,
   ContractError,
   newId,
   toVirtualMs,
@@ -69,8 +71,35 @@ export function eggsToLay(
   for (const parent of pigeons) {
     const milestone = Math.floor((counts.get(parent.id) ?? 0) / EGG_MILESTONE_DELIVERIES);
     if (milestone < 1) continue;
-    if (eggs.some((e) => e.parent_pigeon_id === parent.id && e.milestone >= milestone)) continue;
+    const done = (e: EggRow) => e.parent_pigeon_id === parent.id && e.milestone !== MARRIAGE_EGG_MILESTONE && e.milestone >= milestone;
+    if (eggs.some(done)) continue;
     out.push({ parent, milestone });
+  }
+  return out;
+}
+
+/**
+ * Marriage eggs to lay now: one for each of my pigeons whose married delivery (not caught first) ended by
+ * `nowMs`, when that pigeon has no marriage egg yet (TECH 7, 8.6).
+ */
+export function marriageEggsToLay(
+  pigeons: readonly PigeonRow[],
+  flights: readonly Flight[],
+  eggs: readonly EggRow[],
+  nowMs: number,
+): { parent: PigeonRow; milestone: number }[] {
+  const out: { parent: PigeonRow; milestone: number }[] = [];
+  for (const parent of pigeons) {
+    if (eggs.some((e) => e.parent_pigeon_id === parent.id && e.milestone === MARRIAGE_EGG_MILESTONE)) continue;
+    const wed = flights.some(
+      (f) =>
+        f.kind === 'delivery' &&
+        f.pigeonId === parent.id &&
+        isMarried(f) &&
+        f.arrivesAt <= nowMs &&
+        effectiveEnd(f, flights) >= f.arrivesAt,
+    );
+    if (wed) out.push({ parent, milestone: MARRIAGE_EGG_MILESTONE });
   }
   return out;
 }
@@ -220,7 +249,9 @@ export function useEggSweeper(opts?: { onHatched?: (chick: PigeonRow, parent: Pi
     // Lay.
     const mine = pigeons.data.filter((p) => p.owner_id === userId);
     const counts = deliveryCounts(flights.data, mine.map((p) => p.id), nowMs);
-    for (const { parent, milestone } of eggsToLay(mine, counts, eggs.data)) {
+    const flightList = flights.data.map((r) => r.flight);
+    const toLay = [...eggsToLay(mine, counts, eggs.data), ...marriageEggsToLay(mine, flightList, eggs.data, nowMs)];
+    for (const { parent, milestone } of toLay) {
       attempt(`egg:${parent.id}:${milestone}`, async () => {
         await insertRow('eggs', eggInsert(parent, milestone, now()), 'lay egg');
         notifyEggsChanged();
@@ -252,7 +283,8 @@ export function useEggSweeper(opts?: { onHatched?: (chick: PigeonRow, parent: Pi
     const ids = new Set(mine.map((p) => p.id));
     for (const { flight } of flights.data) {
       if (flight.kind !== 'delivery' || !flight.pigeonId || !ids.has(flight.pigeonId)) continue;
-      if (flight.outcome === 'delivered' && flight.arrivesAt > nowMs) {
+      // A delivered landing can reach a multiple of 5; a marriage sends an egg home.
+      if ((flight.outcome === 'delivered' || isMarried(flight)) && flight.arrivesAt > nowMs) {
         nextAt = nextAt == null ? flight.arrivesAt : Math.min(nextAt, flight.arrivesAt);
       }
     }

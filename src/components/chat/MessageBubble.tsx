@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useSession, type ViewerMessage } from '../../api/contract';
 import { useState } from 'react';
-import { inFlightLine, lostCard, stampCopy, swapCard } from '../../copy/templates';
+import { inFlightLine, lostCard, marriedCard, stampCopy, swapCard } from '../../copy/templates';
 import Icon from '../../ui/Icon';
 import Pigeon from '../../ui/Pigeon';
 import { Avatar, Meter, cx } from '../../ui/kit';
@@ -93,6 +93,8 @@ export default function MessageBubble({ item, senderName, names, isGroup, nowMs,
   const flying = air.length > 0;
   const lead = air[0];
   const soggy = mine ? Object.entries(item.receipts).filter(([, r]) => r.rain).map(([id]) => id) : item.rain ? [message.sender_id] : [];
+  // Part of the scroll fell off on the way (event 'dropped'): some words are gone, not only wet.
+  const holey = mine ? Object.values(item.receipts).some((r) => r.rain?.dropped) : !!item.rain?.dropped;
   const arrivedAt = !mine && item.flight ? item.flight.flight.arrivesAt : null;
 
   return (
@@ -136,7 +138,7 @@ export default function MessageBubble({ item, senderName, names, isGroup, nowMs,
           )}
           {soggy.length > 0 && (
             <p className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-sky-deep">
-              <Icon name="drop" size={12} stroke={2.4} /> arrived a bit soggy
+              <Icon name={holey ? 'question' : 'drop'} size={12} stroke={2.4} /> {holey ? 'arrived with bits missing' : 'arrived a bit soggy'}
               {mine && isGroup && ` (${soggy.map((id) => names[id] ?? 'Someone').join(', ')})`}
             </p>
           )}
@@ -183,7 +185,11 @@ export default function MessageBubble({ item, senderName, names, isGroup, nowMs,
       {item.swap?.own && <SystemCard card={swapCard()} tone="sun" />}
       {mine &&
         extras?.lost.map((l) => (
-          <SystemCard key={l.key} card={lostCard(l.person, l.town, l.pigeon)} to={l.followFlightId ? `/sky?flight=${l.followFlightId}` : '/sky'} />
+          <SystemCard
+            key={l.key}
+            card={l.married ? marriedCard(l.person, l.town, l.pigeon) : lostCard(l.person, l.town, l.pigeon)}
+            to={l.married ? '/loft' : l.followFlightId ? `/sky?flight=${l.followFlightId}` : '/sky'}
+          />
         ))}
     </div>
   );

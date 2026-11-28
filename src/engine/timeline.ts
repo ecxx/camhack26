@@ -40,6 +40,11 @@ export interface BuildInput {
   jetLagged?: boolean;
   /** Flight-level tuning of all event probabilities (there is no global loss cap). */
   eventMult?: number;
+  /**
+   * The pigeon can meet someone, marry and retire (the flight ends with outcome 'lost' and event 'married').
+   * Only for deliveries from a loft with at least MARRIAGE_MIN_PIGEONS pigeons. Default false.
+   */
+  canMarry?: boolean;
   parentFlightId?: string | null;
   bucketKm?: number;
 }
@@ -47,10 +52,37 @@ export interface BuildInput {
 const BASE_AIRSPEED = 80;
 const MIN = 60_000;
 
-// Per-bucket base probabilities (TECH.md section 7).
-const P = { greggs: 0.06, bread: 0.04, turbine: 0.03, hawk: 0.02, rival: 0.03 };
+/**
+ * Per-bucket base probabilities (TECH.md section 7). The totals are fixed, so more kinds of event do not
+ * mean more events: the stall group (x stallMult) sums to 0.10 and the other events sum to 0.08.
+ * `married` + the hawk loss (0.0002 + 0.015 x 0.04) keep the loss rate of the old hawk table (0.02 x 0.04).
+ */
+export const EVENT_P = {
+  // stall group: 0.10
+  greggs: 0.045,
+  bread: 0.03,
+  spoons: 0.025,
+  // other events: 0.08
+  turbine: 0.015,
+  hawk: 0.015,
+  rival: 0.02,
+  tree: 0.01,
+  roundabout: 0.01,
+  plane: 0.005,
+  dropped: 0.0048,
+  married: 0.0002,
+} as const;
+const P = EVENT_P;
 // Fraction of hawk events that lose the pigeon (TECH 7). Measured loss rates are in events.test.ts.
 const HAWK_LOSS = 0.04;
+/** Cruising speed of a 747, for the hitchhike hop. */
+const PLANE_KMH = 800;
+
+/** True when the flight ended because the pigeon married and retired (event 'married'). */
+export function isMarried(f: Pick<Flight, 'outcome' | 'timeline'>): boolean {
+  if (f.outcome !== 'lost' || !f.timeline?.length) return false;
+  return f.timeline[f.timeline.length - 1].event === 'married';
+}
 
 /**
  * 1 to 3 waypoints, evenly spaced along the track, each offset up to 25% of the distance.
@@ -73,6 +105,15 @@ export function buildFlight(input: BuildInput): Flight {
   const weather = input.weather ?? [];
   const baseMs = input.weatherBaseMs ?? input.departsAt;
   const where = (p: LngLat) => (towns.length ? ` ${placeLabel(towns, p)}` : '');
+  const townOf = (p: LngLat) => (towns.length ? (nearestTown(towns, p)?.town.name ?? null) : null);
+  const inTown = (p: LngLat) => {
+    const t = townOf(p);
+    return t ? ` in ${t}` : '';
+  };
+  const nearTown = (p: LngLat) => {
+    const t = townOf(p);
+    return t ? ` near ${t}` : '';
+  };
 
   // --- path (scenic roll uses its own stream so a weather fallback never shifts it) ---
   const rngScenic = makeRng(seed, 'scenic');
@@ -102,12 +143,17 @@ export function buildFlight(input: BuildInput): Flight {
   const evMult = mods.eventMult * (input.eventMult ?? 1);
   const stallMult = mods.stallMult * (input.jetLagged ? 2 : 1);
   const rng = makeRng(seed, 'events');
+  // Own stream, so a wrong turn never shifts the rolls of the other events.
+  const rngTurn = makeRng(seed, 'wrongturn');
+  // The newer events have their own stream, so they never shift the draws of the first five (see the rig).
+  const rngMore = makeRng(seed, 'events-more');
 
   const timeline: Segment[] = [];
   let km = 0;
   let elapsedMs = 0;
   let postSpeed = 1;
   let rainMm = 0;
+  let droppedDamage = 0;
   let stormCooldownKm = 0;
   let prevRainy = false;
   let pendingLabel: { label: string; event: EventKind } | null = null;
@@ -130,12 +176,22 @@ export function buildFlight(input: BuildInput): Flight {
 
     // Fixed draw order per bucket so stream position never depends on outcomes of earlier rolls.
     const u = { greggs: rng.next(), bread: rng.next(), turbine: rng.next(), hawk: rng.next(), rival: rng.next() };
+    const turn = { roll: rngTurn.next(), km: rngTurn.range(10, 30) };
+    const v = {
+      spoons: rngMore.next(),
+      tree: rngMore.next(),
+      roundabout: rngMore.next(),
+      plane: rngMore.next(),
+      dropped: rngMore.next(),
+      married: rngMore.next(),
+    };
 
     // ground speed for this bucket (needed for time-only detour penalties)
     const rainy = wx.precipMm >= 2;
-    const air = airBase * postSpeed * (rainy ? 0.6 : 1);
+    const air = airBase * postSpeed * (rainy ? mods.rainSpeed : 1);
     const wind = windEffect(air, wx.windKmh, wx.windDirFrom, mid.bearing);
     const groundKmh = wind.groundKmh;
+    let hop = false;
 
     if (overLand) {
       if (u.greggs < P.greggs * stallMult * evMult * scale) {
@@ -145,8 +201,25 @@ export function buildFlight(input: BuildInput): Flight {
         addStall('stalled', rng.range(10, 30) * MIN, `\u{1F35E} Toddler with bread${where(midPt)}`, 'bread');
         postSpeed *= 0.97;
       }
+      if (v.spoons < P.spoons * stallMult * evMult * scale) {
+        addStall('stalled', rngMore.range(30, 120) * MIN, `Stopped at a Wetherspoons beer garden${inTown(midPt)}`, 'spoons');
+      }
       if (u.turbine < P.turbine * evMult * scale) {
         addStall('detour', (5 / groundKmh) * HOUR_MS, `\u{1F32C}️ Dodged a wind turbine, +5 km${where(midPt)}`, 'turbine');
+      }
+      if (v.tree < P.tree * evMult * scale) {
+        addStall('stalled', rngMore.range(5, 15) * MIN, `Flew into a tree${nearTown(midPt)}. Shook it off.`, 'tree');
+      }
+      if (v.roundabout < P.roundabout * evMult * scale) {
+        // The label never says "lost": that word means a lost flight in the feed and the tracker.
+        const extra = rngMore.range(8, 25);
+        const laps = rngMore.int(3, 9);
+        const town = townOf(midPt);
+        const label =
+          town === 'Swindon'
+            ? `Went round the Magic Roundabout in Swindon ${laps} times, +${Math.round(extra)} km. Nobody knows the way out.`
+            : `Took a wrong turn at a roundabout${inTown(midPt)}. Went round ${laps} times, +${Math.round(extra)} km. Practice for Swindon.`;
+        addStall('detour', (extra / groundKmh) * HOUR_MS, label, 'roundabout');
       }
       if (u.rival < P.rival * mods.rivalMult * evMult * scale) {
         if (rng.chance(0.5)) {
@@ -156,7 +229,12 @@ export function buildFlight(input: BuildInput): Flight {
           pendingLabel = { label: `\u{1F3E2} Beat corporate pigeons, +5% speed${where(midPt)}`, event: 'rival' };
         }
       }
-      if (u.hawk < P.hawk * evMult * scale) {
+      // Only a delivery carries a message that can lose words.
+      if (v.dropped < P.dropped * evMult * scale && input.kind === 'delivery') {
+        droppedDamage += rngMore.range(0.1, 0.25);
+        addStall('stalled', rngMore.range(5, 15) * MIN, `Dropped part of the scroll${nearTown(midPt)}. Some words are gone.`, 'dropped');
+      }
+      if (u.hawk < P.hawk * mods.hawkMult * evMult * scale) {
         if (rng.chance(HAWK_LOSS)) {
           // Flies part of the bucket, then is lost. Timeline is truncated here.
           const part = len * rng.range(0.2, 0.9);
@@ -169,12 +247,25 @@ export function buildFlight(input: BuildInput): Flight {
           addStall('detour', (extra / groundKmh) * HOUR_MS, `\u{1F985} Scared by a hawk, detour +${Math.round(extra)} km`, 'hawk');
         }
       }
+      if (!lost && turn.roll < mods.wrongTurnP * evMult * scale) {
+        addStall('detour', (turn.km / groundKmh) * HOUR_MS, `\u{1F9ED} Took a wrong turn${where(midPt)}, +${Math.round(turn.km)} km`, 'wrongturn');
+      }
+      if (!lost && input.canMarry && v.married < P.married * evMult * scale) {
+        // Flies part of the bucket, meets someone and retires. Timeline is truncated here, like a hawk loss.
+        const part = len * rngMore.range(0.2, 0.9);
+        pushFlying(part);
+        const at = positionAtKm(idx, km);
+        addStall('stalled', 1, `Met someone special${nearTown([at.lng, at.lat])}. Married, retired, not coming back.`, 'married');
+        lost = true;
+      }
+      hop = v.plane < P.plane * evMult * scale;
     }
     if (lost) break;
 
-    // Grounded by storms (weather driven, no rng draws).
-    if (wx.precipMm >= 8 && km >= stormCooldownKm) {
-      addStall('stalled', HOUR_MS, `⛈️ Grounded by a storm${where(midPt)}`, 'storm');
+    // Grounded by storms (weather driven, no rng draws). A fussy pigeon (stormMm < 8) also stops for heavy rain.
+    if (wx.precipMm >= mods.stormMm && km >= stormCooldownKm) {
+      const label = wx.precipMm >= 8 ? `⛈️ Grounded by a storm${where(midPt)}` : `☔ Refused to fly in this rain${where(midPt)}`;
+      addStall('stalled', HOUR_MS, label, 'storm');
       stormCooldownKm = km + 60;
     }
 
@@ -191,6 +282,24 @@ export function buildFlight(input: BuildInput): Flight {
     pushFlying(len);
     // rain_mm = precipitation (mm/h) x hours spent in this bucket, stalls included (a bird that sits in the rain gets wet).
     rainMm += wx.precipMm * ((elapsedMs - bucketStartElapsed) / HOUR_MS);
+
+    // Hitched a ride on a 747: a fast hop further along the path. It never reaches the destination.
+    if (hop) {
+      const hopKm = Math.min(rngMore.range(40, 150), (totalKm - km) * 0.7);
+      if (hopKm >= 5) {
+        const durMs = Math.max(1, Math.round((hopKm / PLANE_KMH) * HOUR_MS));
+        timeline.push({
+          durMs,
+          kmPerMs: hopKm / durMs,
+          state: 'flying',
+          startKm: km,
+          label: `Hitched a ride on a 747${nearTown(midPt)}, +${Math.round(hopKm)} km`,
+          event: 'plane',
+        });
+        elapsedMs += durMs;
+        km += hopKm;
+      }
+    }
 
     function pushFlying(lenKm: number) {
       const durMs = Math.max(1, Math.round((lenKm / groundKmh) * HOUR_MS));
@@ -227,7 +336,7 @@ export function buildFlight(input: BuildInput): Flight {
     distanceKm: totalKm,
     payloadMult: pMult,
     rainMm,
-    damage: Math.min(Math.max(rainMm * 0.04, 0), 0.4),
+    damage: Math.min(Math.max(rainMm * 0.04 + droppedDamage, 0), 0.4),
     parentFlightId: input.parentFlightId ?? null,
   };
 }

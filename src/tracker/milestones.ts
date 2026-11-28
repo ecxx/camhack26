@@ -75,7 +75,7 @@ export function buildMilestones({ flight: f, children = [], now, towns, fromLabe
   // Timeline events and the end. feedWithOutcome only holds entries with atMs <= now.
   for (const e of feedWithOutcome(f, now, children, towns)) {
     if (!e.event || !e.label) continue;
-    const isEnd = e.event === 'delivered' || e.event === 'intercepted' || e.event === 'caught' || e.event === 'lost';
+    const isEnd = e.event === 'delivered' || e.event === 'intercepted' || e.event === 'caught' || e.event === 'lost' || e.event === 'married';
     out.push({ atMs: e.atMs, label: stripEmoji(e.label), kind: isEnd ? 'end' : 'event', event: e.event });
   }
   return out.filter((m) => m.atMs <= now).sort((a, b) => a.atMs - b.atMs);

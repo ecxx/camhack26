@@ -1,13 +1,27 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { Personality } from '../../engine';
+import towns from '../../../fixtures/towns.json';
+import { ALL_PERSONALITIES, buildFlight, type EventKind, type LngLat, type Personality, type Town } from '../../engine';
 import { PERSONALITY, STATUS, SKINS as SKIN_LIST, FLIGHT_COLOR, FLIGHT_LABEL, type Skin } from '../../ui/meta';
-import { eggHatchedToast, letterLandedToast, lostCard, lureLostToast, pigeonHomeToast, wildArrivedToast } from '../../copy/templates';
-import { EGG_HATCH_MS, type EggRow, type FlightRec, type PigeonRow } from '../../api/contract';
+import {
+  eggHatchedToast,
+  eventText,
+  letterLandedToast,
+  lostCard,
+  lureLostToast,
+  marriedCard,
+  pigeonHomeToast,
+  pigeonNote,
+  wildArrivedToast,
+} from '../../copy/templates';
+import { EGG_HATCH_MS, MARRIAGE_EGG_MILESTONE, type EggRow, type FlightRec, type PigeonRow } from '../../api/contract';
 import type { Flight } from '../../engine';
 import { useNow } from '../../clock';
 import { EggCard } from '../../components/loft/EggCard';
 import { LureCard } from '../../components/loft/LureCard';
+import { PigeonCard } from '../../components/loft/PigeonCard';
+import { BirdPin } from '../../map/BirdPin';
+import { TEXT_KIND, stripEmoji } from '../../map/eventKinds';
 import Icon, { type IconName } from '../../ui/Icon';
 import Pigeon from '../../ui/Pigeon';
 import { useToast } from '../../ui/Shell';
@@ -43,16 +57,130 @@ const RECEIPTS: { icon: IconName; text: string; note?: string; cls: string }[] =
   { icon: 'check', text: 'delivered, not read', cls: 'text-ink-soft' },
   { icon: 'checks', text: 'Seen', note: 'read at 11:02, you found out at 13:40', cls: 'text-mint' },
   { icon: 'hawk', text: 'lost', note: 'the pigeon is limping home', cls: 'text-coral' },
+  { icon: 'heart', text: 'lost (eloped)', note: 'the pigeon married and retired', cls: 'text-coral' },
   { icon: 'target', text: 'intercepted', cls: 'text-lilac' },
 ];
 
+// ---------------------------------------------------------------- flight events
+
+/** Events added in task 25 (TECH 7). */
+const NEW_EVENTS = new Set<EventKind>(['spoons', 'tree', 'roundabout', 'plane', 'dropped', 'married']);
+/** Events that only the weather gives. The kit has no weather, so they show the template text only. */
+const WEATHER_EVENTS = new Set<EventKind>(['rain', 'storm']);
+const ALL_EVENTS = Object.keys(TEXT_KIND) as EventKind[];
+/** Cambridge -> Edinburgh, and Bristol -> London (past Swindon, for the Magic Roundabout). */
+const SAMPLE_ROUTES: [LngLat, LngLat][] = [
+  [
+    [0.1218, 52.2053],
+    [-3.1883, 55.9533],
+  ],
+  [
+    [-2.5879, 51.4545],
+    [-0.1276, 51.5072],
+  ],
+];
+
+/**
+ * Real engine labels: build fake flights (no weather, high event rate) until each event has a label.
+ * Pure and local. Nothing touches the database.
+ */
+function sampleEventLabels(): Partial<Record<EventKind, string[]>> {
+  const out: Partial<Record<EventKind, string[]>> = {};
+  const want = ALL_EVENTS.filter((e) => !WEATHER_EVENTS.has(e));
+  const done = () => want.every((e) => (out[e]?.length ?? 0) >= 2);
+  for (let i = 0; i < 600 && !done(); i++) {
+    const [origin, dest] = SAMPLE_ROUTES[i % SAMPLE_ROUTES.length];
+    const f = buildFlight({
+      id: `kit-events-${i}`,
+      kind: 'delivery',
+      pigeon: { id: null, personality: 'chaotic', baseSpeedKmh: 80, fedAt: 0 },
+      origin,
+      dest,
+      departsAt: 0,
+      chars: 100,
+      towns: towns as Town[],
+      canMarry: true,
+      eventMult: 8,
+    });
+    for (const seg of f.timeline) {
+      if (!seg.event || !seg.label) continue;
+      const list = (out[seg.event] ??= []);
+      const label = stripEmoji(seg.label);
+      // Keep a Swindon roundabout if one turns up: it has its own text.
+      if (list.length < 2 && !list.includes(label)) list.push(label);
+      else if (seg.event === 'roundabout' && /Magic Roundabout/.test(label) && !list.some((l) => /Magic/.test(l))) list[1] = label;
+    }
+  }
+  return out;
+}
+
+/** Every timeline event: icon, map bubble, the engine feed label and the card text. New events are marked. */
+function FlightEvents() {
+  const samples = useMemo(sampleEventLabels, []);
+  return (
+    <ul className="grid gap-4 md:grid-cols-2">
+      {ALL_EVENTS.map((ev) => {
+        const t = eventText({ kind: TEXT_KIND[ev], town: 'Swindon' });
+        const feed = samples[ev];
+        return (
+          <li key={ev} className="list-none">
+            <Card className="flex h-full gap-4 p-4">
+              <div className="flex w-16 shrink-0 flex-col items-center pt-8">
+                <BirdPin skin="classic" personality="chaotic" color={FLIGHT_COLOR.delivery} bubble={t.bubble ? { icon: t.icon, text: t.bubble } : undefined} />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5 text-sm">
+                <p className="flex flex-wrap items-center gap-2">
+                  <Icon name={t.icon} size={20} />
+                  <span className="font-mono text-xs font-bold">{ev}</span>
+                  {NEW_EVENTS.has(ev) && <Chip tone="sun">new</Chip>}
+                  {WEATHER_EVENTS.has(ev) && <Chip tone="sky">weather only</Chip>}
+                </p>
+                {feed?.map((l) => (
+                  <p key={l}>
+                    <span className="font-bold text-ink-soft">Feed: </span>
+                    {l}
+                  </p>
+                ))}
+                <p>
+                  <span className="font-bold text-ink-soft">Card: </span>
+                  {t.label}
+                </p>
+                {t.why && (
+                  <p className="text-ink-soft italic">
+                    <span className="font-bold not-italic">Stall: </span>Dave has stopped {t.why}
+                  </p>
+                )}
+                {!t.bubble && <p className="text-xs text-ink-soft">No map bubble (not a stall).</p>}
+              </div>
+            </Card>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 // Fake rows for the loft card previews. Nothing here touches the database.
 const FAKE_PARENT = { id: 'fake-parent', name: 'Gordon', personality: 'loyal' } as PigeonRow;
-const fakeEgg = (id: string, laidAt: number): EggRow => ({
+const FAKE_RETIRED: PigeonRow = {
+  id: 'fake-retired',
+  owner_id: 'fake-owner',
+  name: 'Pidge',
+  personality: 'showoff',
+  base_speed_kmh: 80,
+  fed_at: 0,
+  source: 'starter',
+  parent_id: null,
+  skin: null,
+  egg_id: null,
+  lure_id: null,
+  created_at: '2026-11-28T10:00:00Z',
+};
+const fakeEgg = (id: string, laidAt: number, milestone = 1, parent = FAKE_PARENT.id): EggRow => ({
   id,
   owner_id: 'fake-owner',
-  parent_pigeon_id: FAKE_PARENT.id,
-  milestone: 1,
+  parent_pigeon_id: parent,
+  milestone,
   laid_at: laidAt,
   hatch_at: laidAt + EGG_HATCH_MS,
 });
@@ -79,6 +207,21 @@ function LoftCards() {
       </li>
       <LureCard view={fakeLure('fake-lure-1', t0 - 0.3 * H, t0 + 2 * H, 'delivered')} nowMs={t} />
       <LureCard view={fakeLure('fake-lure-2', t0 - 3 * H, t0 - H, 'lost')} nowMs={t} />
+      <li className="list-none">
+        <EggCard egg={fakeEgg('fake-egg-wed', t0 - H, MARRIAGE_EGG_MILESTONE, FAKE_RETIRED.id)} parent={FAKE_RETIRED} deliveries={0} nowMs={t} />
+      </li>
+      <PigeonCard
+        pigeon={FAKE_RETIRED}
+        status="retired"
+        hunger={0}
+        jetlag={false}
+        deliveries={7}
+        note={pigeonNote({ name: FAKE_RETIRED.name, personality: FAKE_RETIRED.personality, status: 'retired', lostOver: 'Swindon' })}
+        busy={false}
+        canFeed={false}
+        onFeed={() => undefined}
+        onRename={async () => undefined}
+      />
     </ul>
   );
 }
@@ -180,8 +323,9 @@ export default function SecretsKit() {
           <div className="flex flex-wrap items-end gap-4">
             {SKINS.map((s, i) => (
               <div key={s} className="text-center">
-                <Pigeon size={80} skin={s} personality={(['lazy', 'showoff', 'loyal', 'chaotic'] as Personality[])[i % 4]} flying={i === 3} />
+                <Pigeon size={80} skin={s} personality={ALL_PERSONALITIES[i % ALL_PERSONALITIES.length]} flying={i === 3} />
                 <p className="text-xs font-bold text-ink-soft">{s}</p>
+                <p className="text-[10px] text-ink-soft">{PERSONALITY[ALL_PERSONALITIES[i % ALL_PERSONALITIES.length]].label}</p>
               </div>
             ))}
             <div className="text-center">
@@ -193,13 +337,16 @@ export default function SecretsKit() {
               <p className="text-xs font-bold text-ink-soft">sleepy</p>
             </div>
           </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(Object.keys(PERSONALITY) as Personality[]).map((k) => (
-              <div key={k} className="rounded-2xl border-2 border-ink/15 p-3">
-                <Chip tone={PERSONALITY[k].tone}>
-                  <Icon name={PERSONALITY[k].icon} size={14} /> {PERSONALITY[k].label}
-                </Chip>
-                <p className="mt-2 text-sm text-ink-soft">{PERSONALITY[k].blurb}</p>
+              <div key={k} className="flex items-start gap-3 rounded-2xl border-2 border-ink/15 p-3">
+                <Pigeon size={56} skin="classic" personality={k} />
+                <div className="min-w-0">
+                  <Chip tone={PERSONALITY[k].tone}>
+                    <Icon name={PERSONALITY[k].icon} size={14} /> {PERSONALITY[k].label}
+                  </Chip>
+                  <p className="mt-2 text-sm text-ink-soft">{PERSONALITY[k].blurb}</p>
+                </div>
               </div>
             ))}
           </div>
@@ -257,6 +404,12 @@ export default function SecretsKit() {
               <Icon name="swap" size={13} stroke={2.4} /> swapped scroll
             </span>
             <span className="smudge font-semibold">Brighton ███████</span>
+            <span className="flex items-center gap-1 text-[11px] font-bold text-sky-deep">
+              <Icon name="drop" size={12} stroke={2.4} /> arrived a bit soggy
+            </span>
+            <span className="flex items-center gap-1 text-[11px] font-bold text-sky-deep">
+              <Icon name="question" size={12} stroke={2.4} /> arrived with bits missing
+            </span>
           </div>
         </Card>
       </Block>
@@ -272,6 +425,13 @@ export default function SecretsKit() {
           <Button tone="coral" size="sm" onClick={() => push({ icon: <Icon name="hawk" size={26} />, title: lostCard('Mum', 'Swindon', 'Dave').text, body: lostCard('Mum', 'Swindon', 'Dave').sub, tone: 'coral' })}>
             Lost
           </Button>
+          <Button
+            tone="bubblegum"
+            size="sm"
+            onClick={() => push({ icon: <Icon name="heart" size={26} />, title: marriedCard('Mum', 'Swindon', 'Pidge').text, body: marriedCard('Mum', 'Swindon', 'Pidge').sub, tone: 'coral' })}
+          >
+            Married
+          </Button>
           <Button tone="sun" size="sm" onClick={() => push({ icon: <Icon name="egg" size={26} />, ...eggHatchedToast('Dave', 'Loyal'), tone: 'sun' })}>
             Egg
           </Button>
@@ -284,7 +444,11 @@ export default function SecretsKit() {
         </div>
       </Block>
 
-      <Block title="Loft: eggs and breadcrumbs (fake data)">
+      <Block title="Flight events (real engine labels, fake flights)">
+        <FlightEvents />
+      </Block>
+
+      <Block title="Loft: eggs, breadcrumbs and a retired pigeon (fake data)">
         <LoftCards />
       </Block>
 
