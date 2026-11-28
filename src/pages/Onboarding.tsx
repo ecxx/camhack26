@@ -353,7 +353,6 @@ export default function Onboarding() {
               </Card>
             )}
             {/* TODO(port): the design picks the loft on an SVG map and shows the two starter pigeons in a third step. signUpWithPassword creates the flock in the same call, so there is no flock to show before sign-up. */}
-            <p className="text-center text-xs text-ink-soft">You get two starter pigeons. We keep the town and the time zone, nothing more.</p>
           </section>
         )}
 
