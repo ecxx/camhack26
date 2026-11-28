@@ -6,11 +6,12 @@ import {
   nearestTown,
   placeLabel,
   positionAtKm,
-  scenicPath,
+  type ScenicWaypoint,
+  scenicRoute,
 } from './geo';
 import { payloadMult } from './payload';
 import { HOUR_MS, PERSONALITIES, hungerSpeedMult } from './personality';
-import { makeRng } from './rng';
+import { makeRng, type Rng } from './rng';
 import type { EventKind, Flight, FlightKind, LngLat, PigeonSpec, Segment, Town, WeatherPoint } from './types';
 import { weatherAt, weatherTimeMs } from './weather';
 import { windEffect } from './wind';
@@ -51,6 +52,19 @@ const P = { greggs: 0.06, bread: 0.04, turbine: 0.03, hawk: 0.02, rival: 0.03 };
 // Fraction of hawk events that lose the pigeon (TECH 7). Measured loss rates are in events.test.ts.
 const HAWK_LOSS = 0.04;
 
+/**
+ * 1 to 3 waypoints, evenly spaced along the track, each offset up to 25% of the distance.
+ * All draws are unconditional, so the stream position does not depend on the scenic roll.
+ */
+export function drawScenicWaypoints(rng: Rng): ScenicWaypoint[] {
+  const n = rng.int(1, 3);
+  const wps: ScenicWaypoint[] = [];
+  for (let i = 0; i < n; i++) {
+    wps.push({ t: (i + 1) / (n + 1), frac: rng.range(0.05, 0.25), side: rng.chance(0.5) ? 1 : -1 });
+  }
+  return wps;
+}
+
 export function buildFlight(input: BuildInput): Flight {
   const seed = input.seed ?? input.id;
   const mods = PERSONALITIES[input.pigeon.personality];
@@ -63,13 +77,12 @@ export function buildFlight(input: BuildInput): Flight {
   // --- path (scenic roll uses its own stream so a weather fallback never shifts it) ---
   const rngScenic = makeRng(seed, 'scenic');
   const scenic = rngScenic.chance(mods.scenicProb);
-  const frac = rngScenic.range(0.1, 0.25);
-  const side = rngScenic.chance(0.5) ? 1 : -1;
+  const wps = drawScenicWaypoints(rngScenic);
   const path =
     input.path ??
     decimate(
       scenic && input.kind !== 'return'
-        ? scenicPath(input.origin, input.dest, frac, side)
+        ? scenicRoute(input.origin, input.dest, wps)
         : greatCirclePath(input.origin, input.dest),
     );
   const idx = indexPath(path);

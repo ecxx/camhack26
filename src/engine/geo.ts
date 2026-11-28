@@ -36,27 +36,67 @@ export function greatCirclePath(origin: LngLat, dest: LngLat, npoints = 64): Lng
   return path;
 }
 
+export interface ScenicWaypoint {
+  /** Position along the great circle, 0 to 1 (exclusive). */
+  t: number;
+  /** Perpendicular offset as a fraction of the origin-destination distance (up to 0.25). */
+  frac: number;
+  /** +1 = right of the track, -1 = left. */
+  side: 1 | -1;
+}
+
 /**
- * Scenic route: quadratic Bezier whose control point is the midpoint pushed
- * perpendicular by `offsetFrac` of the distance (side = +1 / -1). Hand-written
- * because turf.bezierSpline overshoots and its `resolution` is not a spacing.
+ * Scenic route: offset waypoints perpendicular from the great circle, then a hand-written
+ * quadratic Bezier per leg so the curve passes through every waypoint. The control point of a
+ * leg is the mean of the two Catmull-Rom tangent handles. Hand-written because
+ * turf.bezierSpline overshoots and its `resolution` is not a spacing.
+ * Returns at most `legs * samplesPerLeg + 1` points (default 4 * 30 + 1 = 121).
  */
-export function scenicPath(origin: LngLat, dest: LngLat, offsetFrac: number, side: 1 | -1, samples = 60): LngLat[] {
-  const base = greatCirclePath(origin, dest, 3);
-  const mid = base[Math.floor(base.length / 2)];
+export function scenicRoute(origin: LngLat, dest: LngLat, wps: ScenicWaypoint[], samplesPerLeg = 30): LngLat[] {
   const dist = haversineKm(origin, dest);
-  const perp = (bearingDeg(origin, dest) + 90 * side + 360) % 360;
-  const ctrl = destination(mid, dist * offsetFrac, perp, { units: 'kilometers' }).geometry.coordinates as number[];
-  const out: LngLat[] = [];
-  for (let i = 0; i <= samples; i++) {
-    const t = i / samples;
-    const u = 1 - t;
-    out.push([
-      u * u * origin[0] + 2 * u * t * ctrl[0] + t * t * dest[0],
-      u * u * origin[1] + 2 * u * t * ctrl[1] + t * t * dest[1],
-    ]);
+  const base = greatCirclePath(origin, dest, 128);
+  const sorted = [...wps].sort((x, y) => x.t - y.t);
+  const pts: LngLat[] = [origin];
+  for (const w of sorted) {
+    const on = base[Math.round(w.t * (base.length - 1))];
+    const perp = (bearingDeg(on, dest) + 90 * w.side + 360) % 360;
+    const c = destination(on, dist * w.frac, perp, { units: 'kilometers' }).geometry.coordinates as number[];
+    pts.push([c[0], c[1]]);
   }
+  pts.push(dest);
+  const n = pts.length;
+  const tan = (i: number): LngLat => {
+    const a = pts[Math.max(i - 1, 0)];
+    const b = pts[Math.min(i + 1, n - 1)];
+    const k = i === 0 || i === n - 1 ? 1 : 0.5;
+    return [(b[0] - a[0]) * k, (b[1] - a[1]) * k];
+  };
+  const out: LngLat[] = [origin];
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    const t0 = tan(i);
+    const t1 = tan(i + 1);
+    const ctrl: LngLat = [
+      (p0[0] + t0[0] / 2 + p1[0] - t1[0] / 2) / 2,
+      (p0[1] + t0[1] / 2 + p1[1] - t1[1] / 2) / 2,
+    ];
+    for (let j = 1; j <= samplesPerLeg; j++) {
+      const t = j / samplesPerLeg;
+      const u = 1 - t;
+      out.push([
+        u * u * p0[0] + 2 * u * t * ctrl[0] + t * t * p1[0],
+        u * u * p0[1] + 2 * u * t * ctrl[1] + t * t * p1[1],
+      ]);
+    }
+  }
+  out[out.length - 1] = dest;
   return out;
+}
+
+/** One-waypoint scenic route (detour at the midpoint). */
+export function scenicPath(origin: LngLat, dest: LngLat, offsetFrac: number, side: 1 | -1, samples = 60): LngLat[] {
+  return scenicRoute(origin, dest, [{ t: 0.5, frac: offsetFrac, side }], samples);
 }
 
 /** Reduce a polyline to at most `max` points (uniform index decimation, endpoints kept). */
