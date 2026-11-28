@@ -263,7 +263,10 @@ export const pigeonHomeToast = (pigeon: string, person: string, seen: boolean, r
 });
 export const letterLandedToast = (person: string, sentAgo: string) => ({ title: `A letter from ${person} just landed`, body: `${person} sent it ${sentAgo}.` });
 export const tookOffToast = (pigeon: string, km: number) => ({ title: `${pigeon} took off`, body: `${km.toLocaleString('en-GB')} km to go. Fingers crossed.` });
-export const eggHatchedToast = (parent: string, personalityLabel: string) => ({ title: 'The egg hatched', body: `Meet ${parent} Jr. ${personalityLabel}, like the parent.` });
+export const eggHatchedToast = (parent: string, personalityLabel: string, likeParent = true) => ({
+  title: 'The egg hatched',
+  body: likeParent ? `Meet ${parent} Jr. ${personalityLabel}, like the parent.` : `Meet ${parent} Jr. ${personalityLabel}, which is news to the parent.`,
+});
 export const fedToast = (pigeon: string, cost: number) => ({ title: `${pigeon} ate the lot`, body: `−${cost} seeds. Full tummy, quicker wings.` });
 export const breadcrumbsToast = () => ({ title: 'Crumbs are out', body: 'A wild pigeon might turn up in the next few hours.' });
 
@@ -288,3 +291,9 @@ export function listOf(names: string[]): string {
   if (names.length <= 1) return names[0] ?? 'they';
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
+
+// ---------------------------------------------------------------- breadcrumbs (wild pigeons)
+
+export const lureLostLine = () => 'A hawk got there first. The crumbs went to waste.';
+export const lureLostToast = () => ({ title: 'No pigeon came', body: 'A hawk got there first. The seeds are gone.' });
+export const wildArrivedToast = (pigeon: string) => ({ title: `${pigeon} followed the crumbs`, body: 'A wild pigeon just moved into your loft.' });

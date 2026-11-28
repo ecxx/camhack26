@@ -1,8 +1,13 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Personality } from '../../engine';
 import { PERSONALITY, STATUS, SKINS as SKIN_LIST, FLIGHT_COLOR, FLIGHT_LABEL, type Skin } from '../../ui/meta';
-import { eggHatchedToast, letterLandedToast, lostCard, pigeonHomeToast } from '../../copy/templates';
+import { eggHatchedToast, letterLandedToast, lostCard, lureLostToast, pigeonHomeToast, wildArrivedToast } from '../../copy/templates';
+import { EGG_HATCH_MS, type EggRow, type FlightRec, type PigeonRow } from '../../api/contract';
+import type { Flight } from '../../engine';
+import { useNow } from '../../clock';
+import { EggCard } from '../../components/loft/EggCard';
+import { LureCard } from '../../components/loft/LureCard';
 import Icon, { type IconName } from '../../ui/Icon';
 import Pigeon from '../../ui/Pigeon';
 import { useToast } from '../../ui/Shell';
@@ -40,6 +45,43 @@ const RECEIPTS: { icon: IconName; text: string; note?: string; cls: string }[] =
   { icon: 'hawk', text: 'lost', note: 'the pigeon is limping home', cls: 'text-coral' },
   { icon: 'target', text: 'intercepted', cls: 'text-lilac' },
 ];
+
+// Fake rows for the loft card previews. Nothing here touches the database.
+const FAKE_PARENT = { id: 'fake-parent', name: 'Gordon', personality: 'loyal' } as PigeonRow;
+const fakeEgg = (id: string, laidAt: number): EggRow => ({
+  id,
+  owner_id: 'fake-owner',
+  parent_pigeon_id: FAKE_PARENT.id,
+  milestone: 1,
+  laid_at: laidAt,
+  hatch_at: laidAt + EGG_HATCH_MS,
+});
+const fakeLure = (id: string, placedAt: number, arrivesAt: number, outcome: Flight['outcome']) => ({
+  lure: { id, user_id: 'fake-owner', placed_at: placedAt, flight_id: id },
+  flight: { flight: { id, kind: 'wild', departsAt: placedAt, arrivesAt, outcome } as Flight } as FlightRec,
+});
+
+/** Egg and lure cards of /loft, with fake rows. Laid or placed relative to the time the page opened. */
+function LoftCards() {
+  const t = useNow(1000);
+  const [t0] = useState(t);
+  const H = 3_600_000;
+  return (
+    <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <li className="list-none">
+        <EggCard egg={fakeEgg('fake-egg-1', t0 - 1.5 * H)} parent={FAKE_PARENT} deliveries={5} nowMs={t} />
+      </li>
+      <li className="list-none">
+        <EggCard egg={fakeEgg('fake-egg-2', t0 - EGG_HATCH_MS)} parent={FAKE_PARENT} deliveries={10} nowMs={t} />
+      </li>
+      <li className="list-none">
+        <EggCard egg={fakeEgg('fake-egg-3', t0 - 0.5 * H)} parent={undefined} deliveries={5} nowMs={t} />
+      </li>
+      <LureCard view={fakeLure('fake-lure-1', t0 - 0.3 * H, t0 + 2 * H, 'delivered')} nowMs={t} />
+      <LureCard view={fakeLure('fake-lure-2', t0 - 3 * H, t0 - H, 'lost')} nowMs={t} />
+    </ul>
+  );
+}
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -233,7 +275,17 @@ export default function SecretsKit() {
           <Button tone="sun" size="sm" onClick={() => push({ icon: <Icon name="egg" size={26} />, ...eggHatchedToast('Dave', 'Loyal'), tone: 'sun' })}>
             Egg
           </Button>
+          <Button tone="lilac" size="sm" onClick={() => push({ icon: <Icon name="bread" size={26} />, ...wildArrivedToast('Norman'), tone: 'lilac' })}>
+            Wild pigeon
+          </Button>
+          <Button tone="coral" size="sm" onClick={() => push({ icon: <Icon name="hawk" size={26} />, ...lureLostToast(), tone: 'coral' })}>
+            Lure lost
+          </Button>
         </div>
+      </Block>
+
+      <Block title="Loft: eggs and breadcrumbs (fake data)">
+        <LoftCards />
       </Block>
 
       <Block title="Tone tokens">

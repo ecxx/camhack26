@@ -2,6 +2,8 @@
 // Drives the real src/api functions against the LIVE Supabase project, as the demo users cam and edi
 // and as anon. Anon key only: no service role, no deletes, no clock changes. It writes a few rows
 // (a message, a delivery flight, a second message, a system message, an interceptor) for the demo accounts.
+// The breadcrumbs and eggs checks (step 2b) write nothing: a write that is allowed is a duplicate (23505).
+// `npm run e2e -- --scatter` also scatters breadcrumbs as cam: it spends 10 seeds and a wild pigeon lands later.
 // Env: .env.local (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) and .env.seed.local (DEMO_PASSWORD only, for cam).
 // edi signs in with its username as the password (the seed rule).
 import { readFileSync } from 'node:fs';
@@ -27,6 +29,8 @@ import { markRead, ensureReturnFlight, returnTiming } from '../src/api/receipts'
 import { unsendMessage, UNSEND_BODY } from '../src/api/unsend';
 import { createStarterFlock, pigeonStatuses } from '../src/api/pigeons';
 import { getSeedBalance } from '../src/api/seeds';
+import { scatterBreadcrumbs } from '../src/api/lures';
+import { BREADCRUMB_COST_SEEDS, type EggRow, type LureRow } from '../src/api/contract';
 
 function loadEnv(file: string) {
   try {
@@ -116,6 +120,65 @@ async function main() {
     return `username ${ediProfile.username}`;
   });
   if (!camProfile || !ediProfile) return;
+
+  // 2b: breadcrumbs and eggs (tasks 18, 19). RLS refusals and unique rules only, no new rows.
+  step = '2b lures and eggs';
+  as(camC);
+  const camLures = ((await camC.from('lures').select('*').eq('user_id', camProfile.id)).data ?? []) as LureRow[];
+  const camEggs = ((await camC.from('eggs').select('*').eq('owner_id', camProfile.id)).data ?? []) as EggRow[];
+  await check('cam can read own lures and eggs; each lure has a wild flight to cam', async () => {
+    for (const l of camLures) {
+      const f = (await camC.from('flights').select('*').eq('id', l.flight_id).maybeSingle()).data as FlightRow | null;
+      must(f && f.kind === 'wild' && f.to_user === camProfile.id && f.from_user === null, `lure ${l.id}: bad flight`);
+    }
+    return `${camLures.length} lures, ${camEggs.length} eggs`;
+  });
+  await check('RLS refuses a lure without a wild flight of mine', async () => {
+    const id = crypto.randomUUID();
+    const r = await camC.from('lures').insert({ id, user_id: camProfile.id, placed_at: Math.round(now()), flight_id: id });
+    must(r.error, 'insert succeeded');
+    return `code ${r.error.code}`;
+  });
+  await check('RLS refuses an egg of a pigeon of another user', async () => {
+    const other = ((await camC.from('pigeons').select('id').eq('owner_id', ediProfile.id).limit(1)).data ?? [])[0] as { id: string } | undefined;
+    must(other, 'edi has no pigeon');
+    const t = Math.round(now());
+    const r = await camC.from('eggs').insert({ owner_id: camProfile.id, parent_pigeon_id: other.id, milestone: 999, laid_at: t, hatch_at: t + 1 });
+    must(r.error, 'insert succeeded');
+    return `code ${r.error.code}`;
+  });
+  if (camLures[0]) {
+    await check('a second lure for the same wild flight gives 23505', async () => {
+      const l = camLures[0];
+      const r = await camC.from('lures').insert({ id: crypto.randomUUID(), user_id: camProfile.id, placed_at: l.placed_at, flight_id: l.flight_id });
+      must(r.error?.code === '23505', `got ${r.error?.code ?? 'success'}`);
+    });
+  } else record('a second lure for the same wild flight gives 23505', true, 'SKIP: cam has no lure');
+  if (camEggs[0]) {
+    await check('a second egg for the same (parent, milestone) gives 23505', async () => {
+      const e = camEggs[0];
+      const r = await camC.from('eggs').insert({ owner_id: camProfile.id, parent_pigeon_id: e.parent_pigeon_id, milestone: e.milestone, laid_at: e.laid_at, hatch_at: e.hatch_at });
+      must(r.error?.code === '23505', `got ${r.error?.code ?? 'success'}`);
+    });
+  } else record('a second egg for the same (parent, milestone) gives 23505', true, 'SKIP: cam has no egg');
+  if (process.argv.includes('--scatter')) {
+    await check('scatterBreadcrumbs: seed_spend, wild flight and lure (same id)', async () => {
+      const before = await getSeedBalance();
+      if (before < BREADCRUMB_COST_SEEDS) return `SKIP: balance ${before}`;
+      const { lure, flight } = await scatterBreadcrumbs();
+      ids.flights.push(flight.flight.id);
+      must(lure.id === flight.flight.id && lure.flight_id === flight.flight.id, 'lure id is not the flight id');
+      must(flight.flight.kind === 'wild' && flight.flight.pigeonId === null, 'not a wild flight');
+      must(flight.meta.toUser === camProfile.id && flight.meta.fromUser === null && flight.meta.conversationId === null, 'bad meta');
+      const km = haversineKm(flight.meta.origin, [camProfile.home_lng, camProfile.home_lat]);
+      must(km >= 15 && km <= 85, `origin ${km.toFixed(1)} km from home`);
+      const row = (await camC.from('lures').select('*').eq('id', lure.id).maybeSingle()).data as LureRow | null;
+      must(row, 'lure row not readable');
+      const after = await getSeedBalance();
+      must(after === before - BREADCRUMB_COST_SEEDS, `balance ${before} -> ${after}`);
+      return `lure ${lure.id}, ${km.toFixed(1)} km, lands ${new Date(flight.flight.arrivesAt).toISOString()} (virtual)`;
+    });
+  }
 
   // 3: pick a sender with 2 home pigeons (the test sends one message and chases it with a second pigeon).
   step = '3 pigeons';
