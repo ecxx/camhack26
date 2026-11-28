@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { indexPath, positionAt, slicePath, type Flight } from '../engine';
@@ -28,23 +28,35 @@ export function FlightMap({ flight, onFrame }: FlightMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const flightRef = useRef(flight);
   const onFrameRef = useRef(onFrame);
+  const [mapError, setMapError] = useState<string | null>(null);
   flightRef.current = flight;
   onFrameRef.current = onFrame;
 
   useEffect(() => {
     if (!container.current) return;
     const f0 = flightRef.current;
-    const map = new maplibregl.Map({
-      container: container.current,
-      style: MAP_STYLE,
-      center: f0.path[0],
-      zoom: 5,
-    });
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: container.current,
+        style: MAP_STYLE,
+        center: f0.path[0],
+        zoom: 5,
+      });
+    } catch (e) {
+      // No WebGL (old phones, some headless browsers): keep the rest of the page alive.
+      setMapError(e instanceof Error ? e.message : String(e));
+      return;
+    }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
+    // MapLibre positions the marker by writing `transform` on the element it is given, so the
+    // flip/opacity must go on an inner element or every frame would overwrite the position.
     const el = document.createElement('div');
-    el.className = 'select-none text-3xl leading-none drop-shadow';
-    el.textContent = '\u{1F54A}️';
+    const bird = document.createElement('div');
+    bird.className = 'select-none text-3xl leading-none drop-shadow transition-transform';
+    bird.textContent = '\u{1F54A}️';
+    el.appendChild(bird);
     const marker = new maplibregl.Marker({ element: el }).setLngLat(f0.path[0]).addTo(map);
 
     let ready = false;
@@ -74,8 +86,9 @@ export function FlightMap({ flight, onFrame }: FlightMapProps) {
       const t = now();
       const p = positionAt(f, t);
       marker.setLngLat([p.lng, p.lat]);
-      el.style.transform = p.bearing > 180 ? 'scaleX(-1)' : '';
-      el.style.opacity = p.state === 'waiting' ? '0.5' : '1';
+      // The dove emoji faces left (west); mirror it when the bird heads east.
+      bird.style.transform = p.bearing > 0 && p.bearing < 180 ? 'scaleX(-1)' : '';
+      bird.style.opacity = p.state === 'waiting' ? '0.5' : '1';
 
       if (ready) {
         const idx = indexPath(f.path);
@@ -103,5 +116,12 @@ export function FlightMap({ flight, onFrame }: FlightMapProps) {
     };
   }, []);
 
+  if (mapError) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6 text-center text-sm text-slate-600">
+        The map cannot start on this device (no WebGL). The flight still runs: see the panel.
+      </div>
+    );
+  }
   return <div ref={container} className="h-full w-full" />;
 }

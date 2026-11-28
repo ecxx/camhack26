@@ -46,7 +46,7 @@ Do these tasks before the build starts. Most of them are manual tasks in the Sup
 | S7 | Install the Supabase CLI. Then do `supabase login` and `supabase link` | ✅ | |
 | S8 | Apply the migrations (`supabase db push`) | ✅ | The three migrations are on the remote database. |
 | S9 | Add the team members to the Supabase organization | ✅ | |
-| S10 | Add the demo director account to the `directors` table | ⬜ | The seed script does this. It makes the `cam` account the director. Add `DEMO_PASSWORD` to `.env.seed.local`. Then run `npm run seed`. |
+| S10 | Add the demo director account to the `directors` table | ✅ | The seed script made the `cam` account the director. |
 | S11 | Make sure that the Email provider is on (Authentication → Sign In / Providers) | ✅ | The demo accounts use an email and a password. The provider is on by default. |
 | S12 | Make sure that each team member has Node 22 LTS | ✅ | |
 | S13 | Make the first commit and push it to GitHub (`ecxx/camhack26`) | ✅ | The first commit is on `main`. |

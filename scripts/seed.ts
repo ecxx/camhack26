@@ -73,7 +73,8 @@ async function ensureUser(u: (typeof DEMO_USERS)[number]): Promise<string> {
 
 async function main() {
   // Virtual "now" comes from the clock row (never Date.now()) so flights are laid out relative to it.
-  const { data: clock } = await sb.rpc('now_virtual');
+  const { data: clock, error: cErr } = await sb.rpc('now_virtual');
+  if (cErr) throw cErr;
   console.log('virtual now:', clock);
 
   const ids: Record<string, string> = {};
