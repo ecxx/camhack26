@@ -41,6 +41,7 @@
   --animate-float-up: float-up 0.5s ease-out both;
   --animate-blink: blink 1.4s steps(1) infinite;
   --animate-dash: dash 1.2s linear infinite;
+  --animate-rotor: rotor 0.12s linear infinite alternate;
 
   @keyframes flap {
     from { transform: rotate(-28deg); }
@@ -66,6 +67,10 @@
   @keyframes float-up {
     from { transform: translateY(12px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes rotor {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0.35); }
   }
   @keyframes blink {
     0%, 60% { opacity: 1; }
@@ -136,4 +141,14 @@ h4 {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+/* The satellite feed of the classified tracker: the map image goes black, with grey roads.
+   Only the canvas and the controls get the filter, so the pins keep their colours. */
+.night-vision canvas {
+  filter: grayscale(1) invert(1) brightness(1.2) contrast(1.25) sepia(0.25) hue-rotate(80deg) saturate(1.2);
+}
+.night-vision .maplibregl-ctrl-group,
+.night-vision .maplibregl-ctrl-attrib {
+  filter: invert(1) hue-rotate(180deg);
 }

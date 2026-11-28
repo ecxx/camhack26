@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { FlightRec, PigeonRow, UserRow } from '../../api/contract';
-import { positionAt } from '../../engine';
+import { hasDrone, positionAt } from '../../engine';
 import Pigeon from '../../ui/Pigeon';
 import { Avatar, Meter } from '../../ui/kit';
 import { FLIGHT_LABEL, flightColorKey, skinOf } from '../../ui/meta';
@@ -58,7 +58,7 @@ export default function InfoRail({ others, kmByUser, flights, pigeonById, nowMs 
                 <li key={f.id}>
                   <Link to={`/sky?flight=${f.id}`} className="block rounded-2xl border-2 border-ink bg-white p-2.5 shadow-sticker-sm transition hover:-translate-y-0.5">
                     <div className="flex items-center gap-2">
-                      <Pigeon size={32} skin={pigeon ? skinOf(pigeon) : undefined} personality={pigeon?.personality} flying={p.state === 'flying'} />
+                      <Pigeon size={32} skin={pigeon ? skinOf(pigeon) : undefined} personality={pigeon?.personality} flying={p.state === 'flying'} drone={hasDrone(f)} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-display leading-tight font-semibold">{pigeon?.name ?? 'A pigeon'}</p>
                         <p className="truncate text-xs font-bold text-ink-soft">

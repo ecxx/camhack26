@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { FlightRec, PigeonRow, PigeonWithStatus } from '../../api/contract';
 import { unsendFailLine, unsendTargetLine } from '../../copy/templates';
-import { positionAt } from '../../engine';
+import { hasDrone, positionAt } from '../../engine';
 import Icon from '../../ui/Icon';
 import Pigeon from '../../ui/Pigeon';
 import { Button, Card, Chip, cx } from '../../ui/kit';
@@ -110,7 +110,7 @@ export default function UnsendSheet({ body, targets, chasers, nowMs, onClose, on
           <Card tone="sky" className="mt-4 p-3">
             <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">Chasing</p>
             <div className="mt-1 flex items-center gap-3">
-              <Pigeon size={44} skin={lead.pigeon ? skinOf(lead.pigeon) : undefined} personality={lead.pigeon?.personality} flying={pos.state === 'flying'} />
+              <Pigeon size={44} skin={lead.pigeon ? skinOf(lead.pigeon) : undefined} personality={lead.pigeon?.personality} flying={pos.state === 'flying'} drone={hasDrone(lead.rec.flight)} />
               <div className="min-w-0">
                 <p className="font-display font-semibold">
                   {lead.pigeon?.name ?? 'Your pigeon'} · {Math.round(targetSpeed)} km/h

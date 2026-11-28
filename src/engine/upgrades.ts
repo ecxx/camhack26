@@ -61,6 +61,11 @@ export const POWERLINE_P = 0.04;
 export const POWERLINE_BOOST = 1.1;
 export const POWERLINE_MAX_BOOST = 1.3;
 
+/** The flight has the government drone: show the drone in place of the bird. */
+export function hasDrone(f: { upgrades?: readonly string[] | null } | null | undefined): boolean {
+  return f?.upgrades?.includes('gov_drone') ?? false;
+}
+
 export function isUpgradeKind(s: string): s is UpgradeKind {
   return (ALL_UPGRADES as readonly string[]).includes(s);
 }

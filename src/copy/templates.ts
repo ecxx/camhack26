@@ -436,3 +436,47 @@ export const droneRevealCopy = {
   close: 'Understood',
   closeLabel: 'Close the document',
 } as const;
+
+// The parcel tracker of a flight with the government drone: a classified version of the same page.
+// ---------------------------------------------------------------------------------------------
+
+export const classifiedTrackerCopy = {
+  brand: 'CrossedWings',
+  brandTail: 'Express',
+  tagline: 'Parcel tracking · need-to-know basis',
+  stamp: 'TOP SECRET',
+  numberLabel: 'Tracking number (classified)',
+  headline: {
+    waiting: 'Awaiting clearance',
+    flying: 'In transit. Do not look up.',
+    stalled: 'Holding pattern. Routine.',
+    detour: 'Rerouted for reasons',
+    delivered: 'Delivered. This never happened.',
+    lost: 'Lost. Nothing was lost.',
+    intercepted: 'Intercepted by persons unknown',
+  },
+  etaLabel: 'Est. arrival',
+  etaNote: '(no hawk would dare)',
+  distanceLabel: 'Distance to target',
+  courierLabel: 'Operative',
+  courierName: (name: string | null) => (name ? `Agent ${name.slice(0, 1).toUpperCase()}.` : 'Agent ?'),
+  clearance: 'Clearance level',
+  toGo: (dur: string) => `T-minus ${dur}. Nothing will go wrong.`,
+  contents: 'Contents:',
+  contentsTail: 'Sealed by order.',
+  mapShow: 'Request satellite feed',
+  mapHide: 'End the satellite feed',
+  mapLoading: 'Establishing a secure link...',
+  mapFailed: 'The satellite is busy elsewhere.',
+  logTitle: 'Flight log (redacted)',
+  logEmpty: 'Not collected yet. The drone is charging.',
+  collected: 'Package acquired from',
+  collectedNoFrom: 'Package acquired',
+  departed: 'Lift-off authorised',
+  passing: 'Sighted over',
+  outForDelivery: 'Approaching target. Window located.',
+  delivered: 'Package delivered. This never happened.',
+  qrTitle: 'Burn after scanning',
+  smallPrintTitle: 'The small print',
+  smallPrint: 'CrossedWings Express has no drone programme. The object above your house is a large pigeon. Please stop looking up.',
+} as const;
