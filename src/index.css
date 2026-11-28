@@ -142,3 +142,13 @@ h4 {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* The satellite feed of the classified tracker: the map image goes black, with grey roads.
+   Only the canvas and the controls get the filter, so the pins keep their colours. */
+.night-vision canvas {
+  filter: grayscale(1) invert(1) brightness(1.2) contrast(1.25) sepia(0.25) hue-rotate(80deg) saturate(1.2);
+}
+.night-vision .maplibregl-ctrl-group,
+.night-vision .maplibregl-ctrl-attrib {
+  filter: invert(1) hue-rotate(180deg);
+}
