@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildFlight } from '../timeline';
-import type { Flight, Town } from '../types';
+import type { Flight, Town, WeatherPoint } from '../types';
 import { combineUpgrades, normalizeUpgrades, POWERLINE_MAX_BOOST, type UpgradeKind } from '../upgrades';
 import rigged from '../../../scripts/rigged-seeds.json';
 import towns from '../../../fixtures/towns.json';
@@ -33,14 +33,29 @@ describe('combineUpgrades', () => {
       hawkMult: 1,
       greggsMult: 1,
       breadMult: 1,
+      eventMult: 1,
       ignoreHunger: false,
+      ignoreJetLag: false,
+      ignorePayload: false,
+      weatherproof: false,
       powerLines: false,
     });
   });
 
   it('combines the drone and the battery pack', () => {
     const m = combineUpgrades(['battery_pack', 'gov_drone']);
-    expect(m).toMatchObject({ speed: 1.5, hawkMult: 0.5, greggsMult: 0, breadMult: 0, ignoreHunger: true, powerLines: true });
+    expect(m).toMatchObject({
+      speed: 3,
+      hawkMult: 0,
+      greggsMult: 0,
+      breadMult: 0,
+      eventMult: 0,
+      ignoreHunger: true,
+      ignoreJetLag: true,
+      ignorePayload: true,
+      weatherproof: true,
+      powerLines: true,
+    });
   });
 
   it('normalizes: sorted, unique, known kinds only', () => {
@@ -79,18 +94,40 @@ describe('buildFlight with upgrades', () => {
     expect(greggsWithout).toBeGreaterThan(50);
   });
 
-  it('the drone halves the hawk events', () => {
-    const count = (ups: UpgradeKind[] | undefined) => {
-      let n = 0;
-      for (let i = 0; i < 1500; i++) {
-        n += fly(`hawk-${i}`, ups).timeline.filter((s) => s.event === 'hawk' || s.event === 'lost').length;
+  it('a drone flight has no random events, is never lost, and is about 3x faster (500 seeds)', () => {
+    for (let i = 0; i < 500; i++) {
+      const plain = fly(`drone-ev-${i}`, undefined, { pigeon: pigeon('loyal'), chars: 0 });
+      const drone = fly(`drone-ev-${i}`, ['gov_drone'], { pigeon: pigeon('loyal'), chars: 0 });
+      expect(drone.outcome).toBe('delivered');
+      expect(drone.timeline.every((s) => s.state === 'flying' && !s.event)).toBe(true);
+      // No weather and no events: pure flying time at 3x the airspeed.
+      const flyingMs = plain.timeline.filter((s) => s.state === 'flying' && s.event !== 'plane').reduce((t, s) => t + s.durMs, 0);
+      if (plain.outcome === 'delivered' && !plain.timeline.some((s) => s.event === 'plane' || s.event === 'rival' || s.event === 'bread')) {
+        expect((drone.arrivesAt - drone.departsAt) / flyingMs).toBeCloseTo(1 / 3, 3);
       }
-      return n;
-    };
-    const plain = count(undefined);
-    const drone = count(['gov_drone']);
-    expect(drone / plain).toBeGreaterThan(0.35);
-    expect(drone / plain).toBeLessThan(0.65);
+    }
+  });
+
+  it('the drone ignores the rain, the jet lag and the payload', () => {
+    const storm: WeatherPoint[] = [{ lng: -1.5, lat: 54, startMs: T0, windKmh: [0], windDirFrom: [0], precipMm: [12] }];
+    const base = { chars: 280, weather: storm, weatherBaseMs: T0, jetLagged: true };
+    const wet = fly('drone-wx', ['gov_drone'], base);
+    const dry = fly('drone-wx', ['gov_drone'], { chars: 0 });
+    expect(wet.rainMm).toBe(0);
+    expect(wet.damage).toBe(0);
+    expect(wet.payloadMult).toBe(1);
+    expect(wet.timeline.some((s) => s.event === 'storm' || s.event === 'rain')).toBe(false);
+    expect(wet.arrivesAt).toBe(dry.arrivesAt);
+    // Without the drone, the same inputs give a storm stop and a soggy scroll.
+    const plain = fly('drone-wx', undefined, base);
+    expect(plain.rainMm).toBeGreaterThan(0);
+    expect(plain.timeline.some((s) => s.event === 'storm')).toBe(true);
+  });
+
+  it('a drone with a battery pack still stops at power lines', () => {
+    let stops = 0;
+    for (let i = 0; i < 50; i++) stops += fly(`drone-bp-${i}`, ['battery_pack', 'gov_drone']).timeline.filter((s) => s.event === 'powerline').length;
+    expect(stops).toBeGreaterThan(20);
   });
 
   it('the drone ignores hunger', () => {

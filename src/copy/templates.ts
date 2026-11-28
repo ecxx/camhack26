@@ -398,7 +398,7 @@ export const upgradeCopy = {
   },
   drone: {
     name: 'Government drone',
-    description: 'Airspeed x1.5. Hawks are half as keen. No Greggs, no toddlers. Hunger does not slow it down.',
+    description: 'Three times the speed. Hawks, Greggs, toddlers and roundabouts are not a factor. Rain, hunger, jet lag and long letters do not slow it down. It is not a bird.',
     badge: 'Government drone',
     classifiedName: 'CLASSIFIED',
     bars: '███████████',

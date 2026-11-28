@@ -238,7 +238,7 @@ Compute `bearing` for each path segment, because it changes along a great circle
 | Toddler with bread | 3% | stall 10–30 min, -3% speed after | stall group |
 | Wetherspoons beer garden | 2.5% | stall 30–120 min | stall group |
 | Wind turbine dodge | 1.5% | detour: stall worth +5 km of flight | |
-| Hawk / falconer | 1.5% | **lost** (4%), else scared detour: stall worth +20–60 km | gov_drone halves, fussy ×0.3 |
+| Hawk / falconer | 1.5% | **lost** (4%), else scared detour: stall worth +20–60 km | gov_drone: none, fussy ×0.3 |
 | Rival corporate pigeons | 2% | race: lose → delay, win → bonus | showoff ×3 |
 | Flew into a tree | 1% | stall 5–15 min | |
 | Roundabout (Swindon joke) | 1% | detour: stall worth +8–25 km | |
@@ -463,7 +463,7 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
 | Kind | Price | Effect |
 |---|---|---|
 | `battery_pack` | 40 seeds | Power line event. Each 15 km bucket over land has a 4% chance. The pigeon stops for 5 to 10 min. Each stop makes the airspeed 10% faster from the next bucket. The total bonus stops at +30%. |
-| `gov_drone` | 500 seeds | Airspeed ×1.5. Hawk chance ×0.5. No Greggs events and no toddler events. Hunger does not make it slower. |
+| `gov_drone` | 500 seeds | Airspeed ×3, and the ground speed cap is ×3 too. No random events, so no hawk loss. Rain, hunger, jet lag and the payload do not make it slower. The wind still counts. A battery pack still adds the power line stops. |
 
 - The power line event uses its own RNG stream, `upgrades`. A pigeon with a battery pack draws two values in each bucket, also over the sea. Thus a battery pack does not change the other events of a seed.
 - The drone is a mystery upgrade. The shop hides its name and price until the first flight with the drone departs. `droneRevealed(pigeonId, flights, nowMs)` derives this state. The database has no "revealed" flag.

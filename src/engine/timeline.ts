@@ -15,7 +15,7 @@ import { makeRng, type Rng } from './rng';
 import { combineUpgrades, normalizeUpgrades, POWERLINE_BOOST, POWERLINE_MAX_BOOST, POWERLINE_P, type UpgradeKind } from './upgrades';
 import type { EventKind, Flight, FlightKind, LngLat, PigeonSpec, Segment, Town, WeatherPoint } from './types';
 import { weatherAt, weatherTimeMs } from './weather';
-import { windEffect } from './wind';
+import { MAX_GROUND_KMH, windEffect } from './wind';
 
 export interface BuildInput {
   id: string;
@@ -135,19 +135,22 @@ export function buildFlight(input: BuildInput): Flight {
   const totalKm = idx.totalKm;
 
   // --- airspeed ---
-  const pMult = payloadMult(input.chars ?? 0);
+  const pMult = up.ignorePayload ? 1 : payloadMult(input.chars ?? 0);
+  const jetLagged = !!input.jetLagged && !up.ignoreJetLag;
   const airBase =
     (input.pigeon.baseSpeedKmh || BASE_AIRSPEED) *
     pMult *
     mods.speed *
     (up.ignoreHunger ? 1 : hungerSpeedMult(input.departsAt, input.pigeon.fedAt)) *
     up.speed *
-    (input.jetLagged ? 0.7 : 1) *
+    (jetLagged ? 0.7 : 1) *
     (input.speedMult ?? 1) *
     (input.kind === 'return' ? mods.returnSpeed : 1);
 
-  const evMult = mods.eventMult * (input.eventMult ?? 1);
-  const stallMult = mods.stallMult * (input.jetLagged ? 2 : 1);
+  // A faster upgrade raises the ground speed cap by the same factor, so the cap does not eat the buff.
+  const maxGround = MAX_GROUND_KMH * Math.max(up.speed, 1);
+  const evMult = mods.eventMult * (input.eventMult ?? 1) * up.eventMult;
+  const stallMult = mods.stallMult * (jetLagged ? 2 : 1);
   const rng = makeRng(seed, 'events');
   // Own stream, so a wrong turn never shifts the rolls of the other events.
   const rngTurn = makeRng(seed, 'wrongturn');
@@ -180,7 +183,9 @@ export function buildFlight(input: BuildInput): Flight {
     const mid = positionAtKm(idx, km + len / 2);
     const midPt: LngLat = [mid.lng, mid.lat];
     const bucketStartElapsed = elapsedMs;
-    const wx = weatherAt(weather, midPt, weatherTimeMs(baseMs, elapsedMs));
+    const wxRaw = weatherAt(weather, midPt, weatherTimeMs(baseMs, elapsedMs));
+    // Weatherproof (drone): the rain is not there for this pigeon. The wind still counts.
+    const wx = up.weatherproof ? { ...wxRaw, precipMm: 0 } : wxRaw;
     const overLand = !towns.length || nearestTown(towns, midPt) != null;
 
     // Fixed draw order per bucket so stream position never depends on outcomes of earlier rolls.
@@ -200,7 +205,7 @@ export function buildFlight(input: BuildInput): Flight {
     // ground speed for this bucket (needed for time-only detour penalties)
     const rainy = wx.precipMm >= 2;
     const air = airBase * postSpeed * batteryBoost * (rainy ? mods.rainSpeed : 1);
-    const wind = windEffect(air, wx.windKmh, wx.windDirFrom, mid.bearing);
+    const wind = windEffect(air, wx.windKmh, wx.windDirFrom, mid.bearing, maxGround);
     const groundKmh = wind.groundKmh;
     let hop = false;
 
