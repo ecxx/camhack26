@@ -2,7 +2,7 @@
 
 **Core idea:** each flight is a pure function of `(route, departsAt, pigeon, seed)`. The system computes the whole timeline once, when it creates the flight, and stores it. Clients only interpolate from timestamps. There is no simulation server and no cron job that moves pigeons.
 
-**Everything is a flight.** These flights use the same flight engine and the same map display: message deliveries, return trips (that carry read receipts), interceptors, and wild pigeons that answer breadcrumbs. Build it once.
+**Everything is a flight.** These flights use the same flight engine: message deliveries, return trips (that carry read receipts), interceptors, and wild pigeons that answer breadcrumbs. The map shows all of them, except wild flights (§8.6). Build it once.
 
 > **Revised after [TECH-REVIEW.md](TECH-REVIEW.md).** Flights are insert-only. When one user changes the data of another user, the change goes through an append-only table or a `security definer` RPC. Demo rehearsals use a separate clock "world". The scaffold is at the repo root. See [README.md](../README.md).
 
@@ -180,7 +180,7 @@ Notes:
   - Use a MapLibre `Marker` with a DOM element (an emoji or a 2-frame CSS flap).
   - Rotate it by `turf.bearing(pos, posAhead)`. Update it in `requestAnimationFrame` from `positionAt(flight, now())`.
   - Draw the flown part of the path as a solid line and the rest as a dashed line.
-  - Use a different tint for each flight kind: delivery, return (carries ✓✓), interceptor (red, "urgent"), wild.
+  - Use a different tint for each flight kind: delivery, return (carries ✓✓) and interceptor (red, "urgent"). The map does not show wild flights (§8.6).
 - Camera: a "follow pigeon" toggle with `map.easeTo`. "Watch the race" frames the chaser and the target automatically.
 - Keep the rAF logic out of React state (use refs). This prevents many re-renders. Use one GeoJSON symbol layer when there are more than ~20 pigeons.
 
@@ -361,7 +361,8 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
 - **Seeds:** the system derives them and does not store them. The value is `Σ ceil(distance_km / 10)` over the landed return flights of the user, minus the `seed_spend` ledger. Food costs 2 seeds. Breadcrumbs cost ~10 seeds.
 - **Breadcrumbs (wild pigeons):**
   - Insert a `seed_spend` row, a `lures` row, and a `kind='wild'` flight. The flight goes from a random point 20–80 km away to the loft of the user and departs at `now()`.
-  - It uses the flight engine, the map and the events in full. The work takes ~2h.
+  - It uses the flight engine and the events in full. The work takes ~2h.
+  - The map does not show the wild flight. A wild pigeon is not the pigeon of the user until it lands. Before it lands, the user sees only the status `incoming` ("Breadcrumbs out"). The user does not see its position, its route or its events.
   - When the flight lands, the client of the owner creates the pigeon with `lure_id` set. The column is unique, so this can happen only once.
   - The personality comes from `hash(lure_id)`.
   - Until the pigeon lands, the status is `incoming`. The system derives it from the lure.
@@ -406,7 +407,8 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
 - **Why a separate table:** the client that creates a flight cannot update the flight of another user under RLS. Because of this, the swap is on its own row. Allow **a maximum of one swap for each flight** (unique on both columns). This keeps the logic simple.
 - **Resolution:** `carriedMessage(f) = swap && swap.at < f.arrives_at ? other(swap).message_id : f.message_id`. The pigeons keep their routes. Only the scrolls change hands. The smudge uses the damage of the flight that delivers the message.
 - **What users see:**
-  - The recipient gets the message of someone else. The label is *"🔀 This pigeon seems to have swapped scrolls with another over Peterborough"*.
+  - The recipient gets the message of someone else. The label is *"🔀 This pigeon seems to have swapped scrolls with another pigeon"*.
+  - The label does not give the place of the swap. The recipient must not learn the route of a pigeon of another user.
   - The intended recipient never gets the message.
   - The return pigeon still brings back "Seen ✓✓", for a message that the friend of the sender never saw.
 - **1:1 crossings:** a question and its reply fly along the same line in opposite directions. They are the most probable pair to swap. In this case, each person gets **their own message back**. This is funny. It is also the reason that the probability is low.
