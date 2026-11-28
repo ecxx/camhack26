@@ -7,6 +7,9 @@ import {
   deriveReceipt,
   estimateEta,
   pickTypingIndicator,
+  rainDamage,
+  routeSamplePoints,
+  routeTailKmh,
   trackFirstSeen,
   typingVisibleAt,
   weightLabel,
@@ -149,6 +152,118 @@ describe('buildViewerMessages', () => {
     expect(buildInterceptTeasers({ viewerId: me, flights, towns, nowMs: H - 1 })).toEqual([]);
     const t = buildInterceptTeasers({ viewerId: me, flights, towns, nowMs: H });
     expect(t[0].text).toBe('A message to you was intercepted near Stevenage.');
+  });
+});
+
+describe('rain damage (task 15)', () => {
+  const me = 'me';
+  const sam = 'sam';
+  const ali = 'ali';
+  const body = 'Fancy a pint later at the Eagle on Bene\'t Street tonight?';
+  const wet = (id: string, seed: string, damage = 0.4) =>
+    flight({
+      id,
+      seed,
+      damage,
+      rainMm: damage / 0.04,
+      timeline: [
+        { durMs: H / 2, kmPerMs: 111 / H, state: 'flying', startKm: 0 },
+        { durMs: H / 2, kmPerMs: 111 / H, state: 'flying', startKm: 55.5, label: '⛈️ Heavy rain over Ely, message getting soggy', event: 'rain' },
+      ],
+    });
+
+  it('rainDamage: null when dry, the smudged copy and the first rain label when wet', () => {
+    expect(rainDamage(body, flight({ id: 'dry' }))).toBeNull();
+    const r = rainDamage(body, wet('w', 'seed-1'));
+    expect(r).not.toBeNull();
+    expect(r!.body).not.toBe(body);
+    expect(r!.body.length).toBe(body.length);
+    expect(r!.damage).toBe(0.4);
+    expect(r!.label).toBe('⛈️ Heavy rain over Ely, message getting soggy');
+    // Pure: the same flight gives the same copy.
+    expect(rainDamage(body, wet('w', 'seed-1'))).toEqual(r);
+  });
+
+  it('a received copy shows the damage of my flight; each member gets a different copy', () => {
+    const m = msg('m', sam, 0, { body });
+    const flights = [rec(wet('d-me', 'seed-me'), sam, me, 'm'), rec(wet('d-ali', 'seed-ali'), sam, ali, 'm')];
+    const memberIds = [me, sam, ali];
+    const mine = buildViewerMessages({ viewerId: me, reads: [], memberIds, messages: [m], flights, nowMs: H })[0];
+    const alis = buildViewerMessages({ viewerId: ali, reads: [], memberIds, messages: [m], flights, nowMs: H })[0];
+    expect(mine.body).toBe(rainDamage(body, flights[0].flight)!.body);
+    expect(mine.rain?.label).toContain('Ely');
+    expect(alis.body).toBe(rainDamage(body, flights[1].flight)!.body);
+    expect(mine.body).not.toBe(alis.body);
+    // The row is never changed.
+    expect(mine.message.body).toBe(body);
+  });
+
+  it('a dry received copy has rain null and the plain body', () => {
+    const m = msg('m', sam, 0, { body });
+    const v = buildViewerMessages({
+      viewerId: me,
+      reads: [],
+      memberIds: [me, sam],
+      messages: [m],
+      flights: [rec(flight({ id: 'd' }), sam, me, 'm')],
+      nowMs: H,
+    })[0];
+    expect(v.body).toBe(body);
+    expect(v.rain).toBeNull();
+  });
+
+  it('the sender sees the damaged copy only after the return lands', () => {
+    const m = msg('m', me, 0, { body });
+    const d = wet('d', 'seed-d');
+    const r = flight({ id: 'r', kind: 'return', parentFlightId: 'd', departsAt: H, arrivesAt: 2 * H });
+    const flights = [rec(d, me, sam, 'm'), rec(r, sam, me, null)];
+    const at = (nowMs: number) =>
+      buildViewerMessages({ viewerId: me, reads: [], memberIds: [me, sam], messages: [m], flights, nowMs })[0];
+    expect(at(H + 1).receipts[sam].rain).toBeUndefined();
+    const landed = at(2 * H);
+    expect(landed.receipts[sam].state).toBe('delivered');
+    expect(landed.receipts[sam].rain?.body).toBe(rainDamage(body, d)!.body);
+    // My own bubble keeps the clean text.
+    expect(landed.body).toBe(body);
+    expect(landed.rain).toBeNull();
+  });
+});
+
+describe('compose wind (task 10)', () => {
+  const cam: LngLat = [0.12, 52.2];
+  const edi: LngLat = [-3.19, 55.95];
+  const wx = (windKmh: number, windDirFrom: number) =>
+    routeSamplePoints(cam, edi).map(([lng, lat]) => ({
+      lng,
+      lat,
+      startMs: 0,
+      windKmh: [windKmh],
+      windDirFrom: [windDirFrom],
+      precipMm: [0],
+    }));
+
+  it('samples 5 points from origin to destination', () => {
+    const pts = routeSamplePoints(cam, edi);
+    expect(pts).toHaveLength(5);
+    expect(pts[0]).toEqual(cam);
+    expect(pts[4]).toEqual(edi);
+  });
+
+  it('a south wind is a tailwind to Edinburgh, a north wind is a headwind, no weather is calm', () => {
+    // Cambridge -> Edinburgh flies about north-north-west.
+    const tail = routeTailKmh(cam, edi, wx(30, 160), 0);
+    const head = routeTailKmh(cam, edi, wx(30, 340), 0);
+    expect(tail).toBeGreaterThan(25);
+    expect(head).toBeLessThan(-25);
+    expect(routeTailKmh(cam, edi, [], 0)).toBe(0);
+    expect(routeTailKmh(cam, cam, wx(30, 160), 0)).toBe(0);
+  });
+
+  it('feeds estimateEta: a headwind makes the ETA longer', () => {
+    const base = { distanceKm: 500, chars: 10, baseSpeedKmh: 80, fedAt: 0, nowMs: 0 };
+    const calm = estimateEta(base).etaMs;
+    const windy = estimateEta({ ...base, tailKmh: routeTailKmh(cam, edi, wx(30, 340), 0) }).etaMs;
+    expect(windy).toBeGreaterThan(calm);
   });
 });
 

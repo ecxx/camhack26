@@ -15,7 +15,7 @@ import {
   type PigeonWithStatus,
 } from './contract';
 import { useMyFlights } from './flights';
-import { requireClient, requireUserId, toContractError, unwrap, useLive, useSessionState } from './internal';
+import { requireClient, requireUserId, toContractError, uniqueIds, unwrap, useLive, useSessionState } from './internal';
 
 export const STARTER_SPEED_KMH = 80;
 export const PERSONALITY_LIST: readonly Personality[] = ['lazy', 'showoff', 'loyal', 'chaotic'];
@@ -148,6 +148,35 @@ export function usePigeons(ownerId?: string): Live<PigeonRow[]> {
     refetchOn: onPigeonsChanged,
   });
   if (!owner && session.loading) return { ...live, loading: true };
+  return live;
+}
+
+async function selectPigeonsByIds(client: SupabaseClient, ids: readonly string[]): Promise<PigeonRow[]> {
+  if (ids.length === 0) return [];
+  const res = await client.from('pigeons').select('*').in('id', ids as string[]);
+  return (unwrap(res, 'load pigeons by id') as PigeonRow[] | null) ?? [];
+}
+
+/** Pigeons by id, of any owner (RLS lets a signed-in user read all pigeons). Unknown ids are absent. */
+export async function getPigeons(ids: readonly string[]): Promise<PigeonRow[]> {
+  const list = uniqueIds(ids);
+  if (list.length === 0) return [];
+  return selectPigeonsByIds(requireClient(), list);
+}
+
+/**
+ * Live form of getPigeons, for the map labels (e.g. the ids of useMyFlights()). A new array with the
+ * same ids does not fetch again. Fetches again after notifyPigeonsChanged().
+ */
+export function usePigeonsByIds(ids: readonly string[]): Live<PigeonRow[]> {
+  const session = useSessionState();
+  const key = uniqueIds(ids).join(',');
+  const live = useLive((client) => selectPigeonsByIds(client, key ? key.split(',') : []), [key], {
+    initial: NO_PIGEONS,
+    enabled: key.length > 0 && !!session.userId,
+    refetchOn: onPigeonsChanged,
+  });
+  if (key && !session.userId && session.loading) return { ...live, loading: true };
   return live;
 }
 

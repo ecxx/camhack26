@@ -88,6 +88,9 @@ let channelSeq = 0;
  * supabase.channel(name) returns the EXISTING channel when the name is in use. Two hooks with the
  * same name would then share (and remove) one channel. Use this for every per-hook channel.
  */
+/** Pure. Distinct, non-empty ids in a stable order (a good hook dependency key). */
+export const uniqueIds = (ids: readonly string[]): string[] => [...new Set(ids.filter(Boolean))].sort();
+
 export function uniqueChannelName(base: string): string {
   channelSeq += 1;
   return `${base}:${channelSeq}`;
