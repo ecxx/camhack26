@@ -3,10 +3,12 @@
 
 import { now } from '../clock';
 import {
+  canIntercept,
   ContractError,
   flightFromRow,
   newId,
   pigeonSpecFromRow,
+  planInterceptFlight,
   toVirtualMs,
   type FlightRow,
   type MessageRow,
@@ -20,7 +22,6 @@ import { createFlights } from './flights';
 import { requireClient, requireUserId, toContractError, unwrap } from './internal';
 import { pigeonStatuses } from './pigeons';
 import { fetchSwapsFor, storeSwaps } from './swaps';
-import { getPlanners } from './planFallback';
 
 /** Exact body of the system message (INTERFACE §9). */
 export const UNSEND_BODY = 'please ignore my last message';
@@ -70,7 +71,6 @@ export async function unsendMessage(input: UnsendInput): Promise<UnsendResult> {
   }
 
   // Step 1: checks.
-  const { canIntercept, planInterceptFlight } = getPlanners();
   const nowMs = now();
   const plan = targets.map((t) => {
     const row = targetRows.find((r) => r.id === t.deliveryFlightId);

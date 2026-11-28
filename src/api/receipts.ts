@@ -17,6 +17,7 @@ import {
   flightRecFromRow,
   newId,
   pigeonSpecFromRow,
+  planReturnFlight,
   RETURN_WAIT_MS,
   toVirtualMs,
   type FlightReadRow,
@@ -33,7 +34,6 @@ import {
   unwrap,
   useSessionState,
 } from './internal';
-import { planReturn } from './returnFallback';
 
 // ---------------------------------------------------------------------------------------------
 // Pure decisions (tested without React or a client)
@@ -252,7 +252,7 @@ async function ensureReturnFlightOnce(parentFlightId: string): Promise<FlightRec
   const pigeonRow = unwrap(pigeonRes, 'load pigeon') as PigeonRow | null;
   if (!pigeonRow) throw new ContractError('forbidden', 'the pigeon of the flight is not visible');
 
-  const planned = await planReturn({
+  const planned = await planReturnFlight({
     id: newId(),
     parent: parent.flight,
     pigeon: pigeonSpecFromRow(pigeonRow),

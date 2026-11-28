@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pathLengthKm, type Flight, type LngLat } from '../../engine';
 import {
   ContractError,
-  UNSEND_CUTOFF_MS,
   type FlightInsert,
   type FlightRow,
   type MessageRow,
@@ -12,8 +11,21 @@ import {
 } from '../contract';
 import { resetFlightStoreForTests } from '../flights';
 import { setClientForTests } from '../internal';
-import { fallbackCanIntercept, fallbackPlanInterceptFlight, setPlannersForTests } from '../planFallback';
+import { canInterceptImpl, planInterceptFlightImpl } from '../plan';
 import { UNSEND_BODY, unsendMessage } from '../unsend';
+
+// Replace only the planners. contract.ts re-exports unsendMessage from unsend.ts (a circular import),
+// so a mock of '../contract' does not reach unsend.ts. Mock the implementations in '../plan' instead.
+vi.mock('../plan', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../plan')>();
+  return {
+    ...mod,
+    canInterceptImpl: vi.fn(mod.canInterceptImpl),
+    planInterceptFlightImpl: vi.fn(mod.planInterceptFlightImpl),
+  };
+});
+const canInterceptMock = vi.mocked(canInterceptImpl);
+const planInterceptMock = vi.mocked(planInterceptFlightImpl);
 import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from './fakeSupabase';
 
 const ME = 'me-1';
@@ -145,7 +157,8 @@ function setup(opts: { target?: FlightRow; children?: FlightRow[]; message?: Mes
   setClientForTests(fake.client);
   const plan = vi.fn(async (input: PlanInterceptInput) => chaserOf(input));
   const can = vi.fn(() => true);
-  setPlannersForTests({ planInterceptFlight: plan, canIntercept: can });
+  planInterceptMock.mockImplementation(plan);
+  canInterceptMock.mockImplementation(can);
   return { ...fake, plan, can };
 }
 
@@ -157,7 +170,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   setClientForTests(undefined);
-  setPlannersForTests(undefined);
+  planInterceptMock.mockReset();
+  canInterceptMock.mockReset();
   vi.restoreAllMocks();
 });
 
@@ -250,58 +264,5 @@ describe('unsendMessage', () => {
     const err = await unsendMessage(input).catch((e) => e);
     expect(err.code).toBe('forbidden');
     expect(err.cause).toMatchObject({ systemMessageId: expect.any(String) });
-  });
-});
-
-describe('fallback planners (TEMPORARY)', () => {
-  it('fallbackCanIntercept: not lost, not landed, not inside the cutoff', () => {
-    const t = targetRow({}, 0);
-    const flight = {
-      id: t.id,
-      kind: t.kind,
-      pigeonId: t.pigeon_id,
-      seed: t.seed,
-      path: t.path,
-      timeline: t.timeline,
-      departsAt: t.departs_at,
-      arrivesAt: t.arrives_at,
-      outcome: t.outcome,
-      distanceKm: t.distance_km,
-      payloadMult: 1,
-      rainMm: 0,
-      damage: 0,
-    } satisfies Flight;
-    expect(fallbackCanIntercept(flight, HOUR)).toBe(true);
-    expect(fallbackCanIntercept(flight, flight.arrivesAt - UNSEND_CUTOFF_MS)).toBe(false);
-    expect(fallbackCanIntercept({ ...flight, outcome: 'lost' }, HOUR)).toBe(false);
-  });
-
-  it('fallbackPlanInterceptFlight: same path, parent set, catches a stalled target', async () => {
-    const t = targetRow({}, 0);
-    const target: Flight = {
-      id: t.id,
-      kind: 'delivery',
-      pigeonId: t.pigeon_id,
-      seed: t.seed,
-      path: t.path,
-      timeline: t.timeline,
-      departsAt: t.departs_at,
-      arrivesAt: t.arrives_at,
-      outcome: 'delivered',
-      distanceKm: t.distance_km,
-      payloadMult: 1,
-      rainMm: 0,
-      damage: 0,
-    };
-    const chaser = await fallbackPlanInterceptFlight({
-      id: 'chase-1',
-      target,
-      pigeon: { id: 'p-free', personality: 'loyal', baseSpeedKmh: 80, fedAt: HOUR },
-      departsAt: HOUR,
-    });
-    expect(chaser).toMatchObject({ id: 'chase-1', kind: 'intercept', parentFlightId: 'f-target', path: PATH });
-    expect(chaser.caughtAt).toEqual(expect.any(Number));
-    expect(chaser.caughtAt!).toBeLessThan(target.arrivesAt);
-    expect(chaser.catchKm).toBeCloseTo(50, 0);
   });
 });
