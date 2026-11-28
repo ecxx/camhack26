@@ -13,7 +13,7 @@ This document tells the U2 developer (or the U2 agent) the state of the project 
 | `npm run e2e` (live database) | 27 checks pass |
 
 - All of the functions in `src/api/contract.ts` have a body. No stub is left.
-- Migrations `0001` to `0008` are on the live database. The demo accounts are `cam`, `edi`, `bri` and `nyc`.
+- Migrations `0001` to `0009` are on the live database. The demo accounts are `cam`, `edi`, `bri` and `nyc`.
 - Tasks 18 and 19 (breadcrumbs and eggs) are on `main`. Section 6 gives their open points.
 
 ## 2. Rules
