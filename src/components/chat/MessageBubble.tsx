@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import type { ViewerMessage } from '../../api/contract';
-import { inFlightLine, lostCard, swapCard } from '../../copy/templates';
+import { useSession, type ViewerMessage } from '../../api/contract';
+import { useState } from 'react';
+import { inFlightLine, lostCard, stampCopy, swapCard } from '../../copy/templates';
 import Icon from '../../ui/Icon';
 import Pigeon from '../../ui/Pigeon';
 import { Avatar, Meter, cx } from '../../ui/kit';
@@ -8,22 +9,38 @@ import { clockText } from '../../ui/time';
 import { toneOf } from '../../ui/LettersLayout';
 import ReceiptTicks from './ReceiptTicks';
 import SystemCard from './SystemCard';
+import { formatSentAt, stampView } from './stamp';
 import type { SentExtras } from './types';
 
-/** "14:05" in the timezone of the sender (the pigeon's body clock). Adds the day when it is not the same day now. */
-export function formatSentAt(sentAtMs: number, tz: string, nowMs: number): string {
-  const opts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
-  const day: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
-  const fmt = (o: Intl.DateTimeFormatOptions, zone: string) => new Intl.DateTimeFormat('en-GB', { ...o, timeZone: zone }).format(sentAtMs);
-  const sameDay = (zone: string) => new Intl.DateTimeFormat('en-GB', { ...day, timeZone: zone }).format(nowMs) === fmt(day, zone);
-  for (const zone of [tz, 'UTC']) {
-    try {
-      return sameDay(zone) ? fmt(opts, zone) : `${fmt(day, zone)}, ${fmt(opts, zone)}`;
-    } catch {
-      // unknown zone: try UTC
-    }
+export { formatSentAt };
+
+/** The time zone of the viewer: the profile tz, else the zone of the browser (one laptop can sign in as nyc). */
+function viewerTimeZone(profileTz: string | null | undefined): string {
+  if (profileTz) return profileTz;
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
   }
-  return clockText(sentAtMs);
+}
+
+/** The sent time. It has a tap action only when the body clock and the local clock differ. */
+function SentStamp({ sentAt, tz, nowMs }: { sentAt: number; tz: string; nowMs: number }) {
+  const [local, setLocal] = useState(false);
+  const { profile } = useSession();
+  const view = stampView(sentAt, tz, viewerTimeZone(profile?.tz), nowMs, local);
+  if (!view.differs) return <>sent {view.text}</>;
+  return (
+    <button
+      type="button"
+      onClick={() => setLocal((v) => !v)}
+      aria-label={view.label}
+      title={view.label}
+      className="cursor-pointer font-semibold"
+    >
+      sent {view.text} {stampCopy.marker}
+    </button>
+  );
 }
 
 /** Product copy of the swap label (TECH 8.9). The place of the swap is never shown to the recipient. */
@@ -109,7 +126,7 @@ export default function MessageBubble({ item, senderName, names, isGroup, nowMs,
             <Body text={item.body} smudged={!mine && !!item.rain} />
           </p>
           <p className={cx('mt-1 text-[11px] font-semibold', mine && !flying ? 'text-ink/70' : 'text-ink-soft')}>
-            sent {formatSentAt(message.sent_at, message.sender_tz, nowMs)}
+            <SentStamp sentAt={message.sent_at} tz={message.sender_tz} nowMs={nowMs} />
             {arrivedAt != null && ` · landed ${clockText(arrivedAt)}`}
           </p>
           {item.swap && (

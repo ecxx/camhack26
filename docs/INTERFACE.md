@@ -244,7 +244,7 @@ If the insert gives `23505`, `storeSwaps` ignores it. A swap error never fails a
 
 Input of `planFlight`: `{ id, pigeon: PigeonSpec, origin, dest, departsAt, chars, jetLagged? }`. The caller builds `PigeonSpec` with `pigeonSpecFromRow`.
 
-`planReturnFlight` and `planInterceptFlight` also accept the optional `jetLagged?` (same meaning). The caller calls `isPigeonJetLagged` for the pigeon and passes the result. A jet-lagged flight has 0.7 times the speed and twice the stall rate.
+`planReturnFlight` and `planInterceptFlight` also accept the optional `jetLagged?` (same meaning). The caller calls `isPigeonJetLagged` for the pigeon and passes the result. A jet-lagged flight has 0.7 times the speed and twice the stall rate. The flows get the value from `pigeonJetLagged(pigeonId, departsAt, known)` in `src/api/jetlag.ts`. This helper loads the latest delivered deliveries of the pigeon and the `tz` of their users. A failed request gives `false`.
 
 #### 7.2.1 Wild flights and eggs
 

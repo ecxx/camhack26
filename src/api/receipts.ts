@@ -34,6 +34,7 @@ import {
   unwrap,
   useSessionState,
 } from './internal';
+import { pigeonJetLagged } from './jetlag';
 
 // ---------------------------------------------------------------------------------------------
 // Pure decisions (tested without React or a client)
@@ -252,6 +253,9 @@ async function ensureReturnFlightOnce(parentFlightId: string): Promise<FlightRec
   const pigeonRow = unwrap(pigeonRes, 'load pigeon') as PigeonRow | null;
   if (!pigeonRow) throw new ContractError('forbidden', 'the pigeon of the flight is not visible');
 
+  // The parent delivery is usually the flight that crossed the time zones, so the return is usually
+  // jet lagged (TECH 8.10). Never rejects: a failed check gives false.
+  const jetLagged = await pigeonJetLagged(pigeonId, decision.departsAt, [parent]);
   const planned = await planReturnFlight({
     id: newId(),
     parent: parent.flight,
@@ -259,6 +263,7 @@ async function ensureReturnFlightOnce(parentFlightId: string): Promise<FlightRec
     departsAt: decision.departsAt,
     fromKm: decision.fromKm,
     limping: decision.limping,
+    jetLagged,
   });
   const flight: Flight = { ...planned, kind: 'return', parentFlightId: parent.flight.id };
   // The other party may have created the return while we planned (a cross-user race). Look again: a

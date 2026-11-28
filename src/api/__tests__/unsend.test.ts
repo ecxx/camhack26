@@ -11,6 +11,7 @@ import {
 } from '../contract';
 import { resetFlightStoreForTests } from '../flights';
 import { setClientForTests } from '../internal';
+import { pigeonJetLagged } from '../jetlag';
 import { canInterceptImpl, planInterceptFlightImpl } from '../plan';
 import { UNSEND_BODY, unsendMessage } from '../unsend';
 
@@ -26,6 +27,9 @@ vi.mock('../plan', async (importOriginal) => {
 });
 const canInterceptMock = vi.mocked(canInterceptImpl);
 const planInterceptMock = vi.mocked(planInterceptFlightImpl);
+// The jet lag check is tested in jetlag.test.ts. Here it only gives an answer.
+vi.mock('../jetlag', () => ({ pigeonJetLagged: vi.fn(async () => false) }));
+const jetLagMock = vi.mocked(pigeonJetLagged);
 import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from './fakeSupabase';
 
 const ME = 'me-1';
@@ -172,6 +176,7 @@ afterEach(() => {
   setClientForTests(undefined);
   planInterceptMock.mockReset();
   canInterceptMock.mockReset();
+  jetLagMock.mockClear();
   vi.restoreAllMocks();
 });
 
@@ -246,6 +251,19 @@ describe('unsendMessage', () => {
     const err = await unsendMessage(input).catch((e) => e);
     expect(err).toBeInstanceOf(ContractError);
     expect(calls.some((c) => c.op === 'insert')).toBe(false);
+  });
+
+  it('asks the jet lag of the interceptor before the first insert and passes it to the planner', async () => {
+    const { calls, plan } = setup();
+    let insertsAtCheck = -1;
+    jetLagMock.mockImplementationOnce(async () => {
+      insertsAtCheck = calls.filter((c) => c.op === 'insert').length;
+      return true;
+    });
+    await unsendMessage(input);
+    expect(insertsAtCheck).toBe(0);
+    expect(jetLagMock).toHaveBeenCalledWith('p-free', plan.mock.calls[0][0].departsAt);
+    expect(plan.mock.calls[0][0].jetLagged).toBe(true);
   });
 
   it('plans the chaser before the first insert', async () => {

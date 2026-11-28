@@ -13,6 +13,7 @@ import {
 } from '../contract';
 import { resetFlightStoreForTests } from '../flights';
 import { setClientForTests } from '../internal';
+import { pigeonJetLagged } from '../jetlag';
 import { planFlightImpl } from '../plan';
 import { failedMessageId, retryDeliveries, sameViewerMessages, sendMessage, validateBody } from '../messages';
 import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from './fakeSupabase';
@@ -24,6 +25,9 @@ vi.mock('../plan', async (importOriginal) => {
   return { ...mod, planFlightImpl: vi.fn(mod.planFlightImpl) };
 });
 const planFlightMock = vi.mocked(planFlightImpl);
+// The jet lag check is tested in jetlag.test.ts. Here it only gives an answer.
+vi.mock('../jetlag', () => ({ pigeonJetLagged: vi.fn(async () => false) }));
+const jetLagMock = vi.mocked(pigeonJetLagged);
 
 const ME = 'me-1';
 const BOB = 'bob-2';
@@ -117,6 +121,7 @@ beforeEach(() => {
 afterEach(() => {
   setClientForTests(undefined);
   planFlightMock.mockReset();
+  jetLagMock.mockClear();
   vi.restoreAllMocks();
 });
 
@@ -219,6 +224,17 @@ describe('sendMessage', () => {
     const msg = calls.find((c) => c.table === 'messages' && c.op === 'insert')!.payload as MessageRow;
     expect(failedMessageId(err)).toBe(msg.id);
     expect(err.cause).toMatchObject({ messageId: msg.id });
+  });
+
+  it('asks the jet lag of each pigeon and passes it to the planner', async () => {
+    const { plan } = setup();
+    jetLagMock.mockImplementation(async (pigeonId) => pigeonId === 'p2');
+    await sendMessage({ conversationId: CONV, body: 'hi', pigeonByRecipient: { [BOB]: 'p1', [CAROL]: 'p2' } });
+    const byPigeon = Object.fromEntries(plan.mock.calls.map(([i]) => [i.pigeon.id, i.jetLagged]));
+    expect(byPigeon).toEqual({ p1: false, p2: true });
+    const departsAt = plan.mock.calls[0][0].departsAt;
+    expect(jetLagMock).toHaveBeenCalledWith('p2', departsAt);
+    jetLagMock.mockImplementation(async () => false);
   });
 
   it('keeps the message id in cause when the planner fails', async () => {
