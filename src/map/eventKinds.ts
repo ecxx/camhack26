@@ -12,6 +12,7 @@ export const TEXT_KIND: Record<EventKind, TextKind> = {
   rain: 'rain',
   storm: 'rain',
   lost: 'hawk',
+  wrongturn: 'wrongturn',
 };
 
 /** Template text of an engine event. */

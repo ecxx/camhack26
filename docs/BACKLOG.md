@@ -36,6 +36,10 @@ These suggestions are not in the current scope. The team has not planned any of 
 15. **A "Sync" button.** When the user pushes it, the state gets worse (it scrambles the order and launches a confused pigeon). This gives an easy laugh in the pitch.
 16. **Sound design.** Coos, wing flaps, and a sad trombone when a message is lost.
     - *Partly adopted:* sounds are in the MVP polish task (TECH.md §11, #12).
+17. **More personalities.** The game has `fussy` and `disorganised` (TRACKER #25). These three are not in the scope:
+    - *Timid:* fast, but more hawk scares and diversions, and it gets hungry sooner. Only add more hawk scares, not more hawk losses. Hunger is the same for all personalities now, so this needs a new modifier.
+    - *Prepared:* rarely gets lost, but slow in bad weather and bad at races. This is too close to `fussy`.
+    - *Dedicated:* fast, but it gets hungry sooner and hits more wind turbines. This is too close to `loyal`.
 
 ---
 

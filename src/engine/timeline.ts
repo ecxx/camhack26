@@ -102,6 +102,8 @@ export function buildFlight(input: BuildInput): Flight {
   const evMult = mods.eventMult * (input.eventMult ?? 1);
   const stallMult = mods.stallMult * (input.jetLagged ? 2 : 1);
   const rng = makeRng(seed, 'events');
+  // Own stream, so a wrong turn never shifts the rolls of the other events.
+  const rngTurn = makeRng(seed, 'wrongturn');
 
   const timeline: Segment[] = [];
   let km = 0;
@@ -130,10 +132,11 @@ export function buildFlight(input: BuildInput): Flight {
 
     // Fixed draw order per bucket so stream position never depends on outcomes of earlier rolls.
     const u = { greggs: rng.next(), bread: rng.next(), turbine: rng.next(), hawk: rng.next(), rival: rng.next() };
+    const turn = { roll: rngTurn.next(), km: rngTurn.range(10, 30) };
 
     // ground speed for this bucket (needed for time-only detour penalties)
     const rainy = wx.precipMm >= 2;
-    const air = airBase * postSpeed * (rainy ? 0.6 : 1);
+    const air = airBase * postSpeed * (rainy ? mods.rainSpeed : 1);
     const wind = windEffect(air, wx.windKmh, wx.windDirFrom, mid.bearing);
     const groundKmh = wind.groundKmh;
 
@@ -156,7 +159,7 @@ export function buildFlight(input: BuildInput): Flight {
           pendingLabel = { label: `\u{1F3E2} Beat corporate pigeons, +5% speed${where(midPt)}`, event: 'rival' };
         }
       }
-      if (u.hawk < P.hawk * evMult * scale) {
+      if (u.hawk < P.hawk * mods.hawkMult * evMult * scale) {
         if (rng.chance(HAWK_LOSS)) {
           // Flies part of the bucket, then is lost. Timeline is truncated here.
           const part = len * rng.range(0.2, 0.9);
@@ -169,12 +172,16 @@ export function buildFlight(input: BuildInput): Flight {
           addStall('detour', (extra / groundKmh) * HOUR_MS, `\u{1F985} Scared by a hawk, detour +${Math.round(extra)} km`, 'hawk');
         }
       }
+      if (!lost && turn.roll < mods.wrongTurnP * evMult * scale) {
+        addStall('detour', (turn.km / groundKmh) * HOUR_MS, `\u{1F9ED} Took a wrong turn${where(midPt)}, +${Math.round(turn.km)} km`, 'wrongturn');
+      }
     }
     if (lost) break;
 
-    // Grounded by storms (weather driven, no rng draws).
-    if (wx.precipMm >= 8 && km >= stormCooldownKm) {
-      addStall('stalled', HOUR_MS, `⛈️ Grounded by a storm${where(midPt)}`, 'storm');
+    // Grounded by storms (weather driven, no rng draws). A fussy pigeon (stormMm < 8) also stops for heavy rain.
+    if (wx.precipMm >= mods.stormMm && km >= stormCooldownKm) {
+      const label = wx.precipMm >= 8 ? `⛈️ Grounded by a storm${where(midPt)}` : `☔ Refused to fly in this rain${where(midPt)}`;
+      addStall('stalled', HOUR_MS, label, 'storm');
       stormCooldownKm = km + 60;
     }
 

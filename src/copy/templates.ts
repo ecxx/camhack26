@@ -30,6 +30,7 @@ export type EventKind =
   | 'rain'
   | 'nap'
   | 'scenic'
+  | 'wrongturn'
   | 'ocean'
   | 'nearly_there'
   | 'nearly_home'
@@ -103,6 +104,8 @@ export function eventText(e: EventInput): EventText {
       return { label: `Napping on ${pick(NAP_SPOTS, e.variant)}${near}`, icon: e.variant === 1 ? 'anchor' : 'zzz', bubble: 'zzz', why: `for a nap on ${pick(NAP_SPOTS, e.variant)}${near}` };
     case 'scenic':
       return { label: `Took the scenic route${over}`, icon: 'mountain' };
+    case 'wrongturn':
+      return { label: `Took a wrong turn${near}`, icon: 'question', bubble: 'Oops', why: `after a wrong turn${near}` };
     case 'ocean':
       return { label: 'Over the Atlantic. Very wet down there.', icon: 'wave' };
     case 'nearly_there':
@@ -161,12 +164,16 @@ const HOME_BY_PERSONALITY: Record<Personality, (n: string) => string> = {
   showoff: () => 'Preening in the window, in case anyone looks.',
   loyal: () => 'By the door, ready to go.',
   chaotic: () => 'Somewhere in the loft. Probably.',
+  fussy: () => 'Checking the forecast. Again.',
+  disorganised: (n) => `Looking for the door. ${n} has been here for years.`,
 };
 const OUT_BY_PERSONALITY: Record<Personality, string> = {
   lazy: ', in no particular hurry',
   showoff: ', showing off the whole way',
   loyal: ', no stops planned',
   chaotic: ', more or less',
+  fussy: ', if the weather holds',
+  disorganised: ', probably the right way',
 };
 
 export function pigeonNote(p: PigeonNoteInput): string {

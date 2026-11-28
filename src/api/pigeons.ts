@@ -18,7 +18,7 @@ import { useMyFlights } from './flights';
 import { requireClient, requireUserId, toContractError, uniqueIds, unwrap, useLive, useSessionState } from './internal';
 
 export const STARTER_SPEED_KMH = 80;
-export const PERSONALITY_LIST: readonly Personality[] = ['lazy', 'showoff', 'loyal', 'chaotic'];
+export const PERSONALITY_LIST: readonly Personality[] = ['lazy', 'showoff', 'loyal', 'chaotic', 'fussy', 'disorganised'];
 export const STARTER_NAMES: readonly string[] = [
   'Gregory Peck',
   'Pidge',

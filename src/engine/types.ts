@@ -5,7 +5,7 @@
 export type LngLat = [lng: number, lat: number];
 
 export type FlightKind = 'delivery' | 'return' | 'intercept' | 'wild';
-export type Personality = 'lazy' | 'showoff' | 'loyal' | 'chaotic';
+export type Personality = 'lazy' | 'showoff' | 'loyal' | 'chaotic' | 'fussy' | 'disorganised';
 
 /** Stored outcome of the flight on its own. 'intercepted' is derived (see effectiveEnd). */
 export type FlightOutcome = 'delivered' | 'lost';
@@ -20,7 +20,8 @@ export type EventKind =
   | 'rival'
   | 'rain'
   | 'storm'
-  | 'lost';
+  | 'lost'
+  | 'wrongturn';
 
 export interface Segment {
   durMs: number;
