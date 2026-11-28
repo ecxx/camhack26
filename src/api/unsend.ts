@@ -1,0 +1,134 @@
+// Interception (owner U2 for the DB steps; planning is U1). INTERFACE.md §9.
+// Nothing updates the target flight: the interceptor stores caughtAt, and effectiveEnd reads it.
+
+import { now } from '../clock';
+import {
+  ContractError,
+  flightFromRow,
+  newId,
+  pigeonSpecFromRow,
+  toVirtualMs,
+  type FlightRow,
+  type MessageRow,
+  type PigeonRow,
+  type UnsendInput,
+  type UnsendResult,
+  type UserRow,
+} from './contract';
+import { notifyConversationsChanged } from './conversations';
+import { createFlights } from './flights';
+import { requireClient, requireUserId, toContractError, unwrap } from './internal';
+import { pigeonStatuses } from './pigeons';
+import { getPlanners } from './planFallback';
+
+/** Exact body of the system message (INTERFACE §9). */
+export const UNSEND_BODY = 'please ignore my last message';
+
+/**
+ * Unsend: check canIntercept and a home pigeon for each target, insert ONE system message, plan
+ * one intercept flight per target, insert them with ONE createFlights call.
+ * 'invalid' when a check fails, 'forbidden' when the message is not mine.
+ */
+export async function unsendMessage(input: UnsendInput): Promise<UnsendResult> {
+  const targets = input.targets;
+  if (targets.length === 0) throw new ContractError('invalid', 'pick at least one flight to chase');
+  const targetIds = targets.map((t) => t.deliveryFlightId);
+  const pigeonIds = targets.map((t) => t.pigeonId);
+  if (new Set(targetIds).size !== targetIds.length) throw new ContractError('invalid', 'a flight is in the list twice');
+  if (pigeonIds.some((p) => !p) || new Set(pigeonIds).size !== pigeonIds.length) {
+    throw new ContractError('invalid', 'pick one different home pigeon for each chase');
+  }
+
+  const client = requireClient();
+  const me = await requireUserId(client);
+
+  const original = unwrap(
+    await client.from('messages').select('*').eq('id', input.messageId).maybeSingle(),
+    'load message',
+  ) as MessageRow | null;
+  if (!original || original.sender_id !== me) throw new ContractError('forbidden', 'not my message, or no such message');
+  if (original.is_system) throw new ContractError('invalid', 'a system message cannot be unsent');
+
+  const [targetRes, childRes, pigeonRes, pigeonFlightRes, meRes] = await Promise.all([
+    client.from('flights').select('*').in('id', targetIds),
+    client.from('flights').select('*').in('parent_flight_id', targetIds),
+    client.from('pigeons').select('*').in('id', pigeonIds),
+    client.from('flights').select('*').in('pigeon_id', pigeonIds),
+    client.from('users').select('*').eq('id', me).maybeSingle(),
+  ]);
+  const targetRows = (unwrap(targetRes, 'load targets') as FlightRow[] | null) ?? [];
+  const children = (unwrap(childRes, 'load intercepts') as FlightRow[] | null) ?? [];
+  const pigeons = ((unwrap(pigeonRes, 'load pigeons') as PigeonRow[] | null) ?? []).filter((p) => p.owner_id === me);
+  const pigeonFlights = ((unwrap(pigeonFlightRes, 'load pigeon flights') as FlightRow[] | null) ?? []).map(flightFromRow);
+  const profile = unwrap(meRes, 'load profile') as UserRow | null;
+  if (!profile) throw new ContractError('not_signed_in', 'finish onboarding first (no profile)');
+
+  // Step 1: checks.
+  const { canIntercept, planInterceptFlight } = getPlanners();
+  const nowMs = now();
+  const plan = targets.map((t) => {
+    const row = targetRows.find((r) => r.id === t.deliveryFlightId);
+    if (!row || row.kind !== 'delivery' || row.message_id !== original.id || row.from_user !== me || !row.to_user) {
+      throw new ContractError('invalid', `flight ${t.deliveryFlightId} is not a delivery of this message`);
+    }
+    if (children.some((c) => c.kind === 'intercept' && c.parent_flight_id === row.id)) {
+      throw new ContractError('invalid', 'this flight already has an interceptor');
+    }
+    const target = flightFromRow(row);
+    if (!canIntercept(target, nowMs)) throw new ContractError('invalid', 'too late to unsend this flight');
+    const pigeon = pigeons.find((p) => p.id === t.pigeonId);
+    if (!pigeon) throw new ContractError('invalid', 'a picked pigeon is not one of my pigeons');
+    return { row, target, pigeon };
+  });
+  const away = pigeonStatuses(pigeons, pigeonFlights, nowMs).filter((s) => s.status !== 'home');
+  if (away.length > 0) throw new ContractError('invalid', `pigeon ${away[0].pigeon.name} is not home (${away[0].status})`);
+
+  // Step 2: one system message.
+  const systemMessage = unwrap(
+    await client
+      .from('messages')
+      .insert({
+        id: newId(),
+        conversation_id: original.conversation_id,
+        sender_id: me,
+        body: UNSEND_BODY,
+        reply_to: original.id,
+        sent_at: toVirtualMs(now()),
+        sender_tz: profile.tz,
+        is_system: true,
+      })
+      .select('*')
+      .single(),
+    'insert system message',
+  ) as MessageRow;
+  notifyConversationsChanged();
+
+  // Steps 3 and 4: plan the chasers, insert them in one call.
+  try {
+    const departsAt = toVirtualMs(now());
+    const items = await Promise.all(
+      plan.map(async ({ row, target, pigeon }) => {
+        const flight = await planInterceptFlight({
+          id: newId(),
+          target,
+          pigeon: pigeonSpecFromRow(pigeon),
+          departsAt,
+        });
+        return {
+          flight: { ...flight, kind: 'intercept' as const, parentFlightId: target.id },
+          extra: {
+            conversationId: original.conversation_id,
+            messageId: systemMessage.id,
+            fromUser: me,
+            toUser: row.to_user,
+          },
+        };
+      }),
+    );
+    const intercepts = await createFlights(items);
+    return { systemMessage, intercepts };
+  } catch (e) {
+    const inner = toContractError(e, 'send interceptors');
+    throw new ContractError(inner.code, inner.message, { cause: { systemMessageId: systemMessage.id, error: e } });
+  }
+}
