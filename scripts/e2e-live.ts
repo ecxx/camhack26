@@ -175,6 +175,7 @@ async function main() {
   let msg1: MessageRow | undefined;
   let flight1: Flight | undefined;
   let flight1Rec: FlightRec | undefined;
+  let interceptFlight: Flight | undefined;
   await check('sendMessage -> message + one delivery flight', async () => {
     const r = await sendMessage({
       conversationId: convId,
@@ -267,6 +268,7 @@ async function main() {
     must(r.systemMessage.reply_to === m1.id, 'reply_to wrong');
     must(r.intercepts.length === 1, `${r.intercepts.length} intercepts`);
     const ic = r.intercepts[0].flight;
+    interceptFlight = ic;
     ids.flights.push(ic.id);
     must(ic.kind === 'intercept' && ic.parentFlightId === flightId, 'intercept shape wrong');
     must(ic.pigeonId === homes[1].id, 'chaser pigeon wrong');
@@ -292,11 +294,25 @@ async function main() {
 
   // 10
   step = '10 pure';
-  await check('derivePigeonStatus: both pigeons are outbound', async () => {
+  await check('derivePigeonStatus: outbound until the catch, then waiting', async () => {
+    const ic = interceptFlight;
+    must(ic, 'no intercept flight (step 8 failed)');
     const fl = (((await sender.c.from('flights').select('*')).data ?? []) as FlightRow[]).map(flightFromRow);
-    const a = derivePigeonStatus(homes[0].id, fl, now());
-    const b = derivePigeonStatus(homes[1].id, fl, now());
-    must(a === 'outbound' && b === 'outbound', `statuses ${a}, ${b}`);
+    const t = now();
+    const a = derivePigeonStatus(homes[0].id, fl, t);
+    const b = derivePigeonStatus(homes[1].id, fl, t);
+    const caught = ic.caughtAt != null && t >= ic.caughtAt;
+    const want = caught ? 'waiting' : 'outbound';
+    must(a === want && b === want, `statuses ${a}, ${b}; wanted ${want}; caughtAt ${ic.caughtAt}`);
+    // Time-independent check of the state just before the catch.
+    const t0 = (ic.caughtAt ?? ic.departsAt) - 1;
+    if (t0 >= ic.departsAt) {
+      const a0 = derivePigeonStatus(homes[0].id, fl, t0);
+      const b0 = derivePigeonStatus(homes[1].id, fl, t0);
+      must(a0 === 'outbound' && b0 === 'outbound', `before the catch: statuses ${a0}, ${b0}; wanted outbound; caughtAt ${ic.caughtAt}`);
+      return `${a}, ${b} (outbound before the catch)`;
+    }
+    return `${a}, ${b} (caught at departure, pre-catch check skipped)`;
   });
   await check('feedWithOutcome has no entry after now', async () => {
     const t = now();
