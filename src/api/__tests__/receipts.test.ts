@@ -4,8 +4,13 @@ import { buildFlight, type Flight } from '../../engine';
 import { flightToInsert, RETURN_WAIT_MS, type FlightInsert, type FlightReadRow, type FlightRow } from '../contract';
 import { resetFlightStoreForTests } from '../flights';
 import { setClientForTests } from '../internal';
+import { pigeonJetLagged } from '../jetlag';
 import { ensureReturnFlight, markRead, returnDue, returnTiming, sweepPlan, realDelayUntil } from '../receipts';
 import { fakeClient, filterValue, pgError, type FakeCall } from './fakeSupabase';
+
+// The jet lag check is tested in jetlag.test.ts. Here it only gives an answer.
+vi.mock('../jetlag', () => ({ pigeonJetLagged: vi.fn(async () => false) }));
+const jetLagMock = vi.mocked(pigeonJetLagged);
 
 const SENDER = 'aaaaaaaa-0000-4000-8000-000000000001';
 const RECIPIENT = 'bbbbbbbb-0000-4000-8000-000000000002';
@@ -250,6 +255,20 @@ describe('ensureReturnFlight', () => {
     });
     expect(rec?.flight.kind).toBe('return');
     expect(rec?.meta.toUser).toBe(SENDER);
+  });
+
+  it('jet lag: asks with the parent in known, and a jet lagged return is slower (x0.7)', async () => {
+    const parent = landed('d-jet', 60_000);
+    const readAt = Math.round(parent.arrivesAt + 1_000);
+    const read = { flight_id: parent.id, reader_id: RECIPIENT, read_at: readAt };
+    const normal = setup({ parent: toRow(parent), read });
+    await ensureReturnFlight(parent.id);
+    expect(jetLagMock).toHaveBeenLastCalledWith(PIGEON, readAt, [expect.objectContaining({ flight: expect.objectContaining({ id: parent.id }) })]);
+    jetLagMock.mockResolvedValueOnce(true);
+    const lagged = setup({ parent: toRow(parent), read });
+    await ensureReturnFlight(parent.id);
+    const dur = (r: FlightInsert) => r.arrives_at - r.departs_at;
+    expect(dur(lagged.inserts[0])).toBeGreaterThan(dur(normal.inserts[0]));
   });
 
   it('timeout: due after arrivesAt + RETURN_WAIT_MS, departs at the timeout', async () => {

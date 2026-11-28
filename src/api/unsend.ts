@@ -20,6 +20,7 @@ import {
 import { notifyConversationsChanged } from './conversations';
 import { createFlights } from './flights';
 import { requireClient, requireUserId, toContractError, unwrap } from './internal';
+import { pigeonJetLagged } from './jetlag';
 import { pigeonStatuses } from './pigeons';
 import { fetchSwapsFor, storeSwaps } from './swaps';
 
@@ -97,11 +98,14 @@ export async function unsendMessage(input: UnsendInput): Promise<UnsendResult> {
   try {
     items = await Promise.all(
       plan.map(async ({ row, target, pigeon }) => {
+        // Never rejects: a failed jet lag check gives false (TECH 8.10).
+        const jetLagged = await pigeonJetLagged(pigeon.id, departsAt);
         const flight = await planInterceptFlight({
           id: newId(),
           target,
           pigeon: pigeonSpecFromRow(pigeon),
           departsAt,
+          jetLagged,
         });
         return {
           flight: { ...flight, kind: 'intercept' as const, parentFlightId: target.id },

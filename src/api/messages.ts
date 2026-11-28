@@ -32,6 +32,7 @@ import {
 import { notifyConversationsChanged, useConversation } from './conversations';
 import { buildInterceptTeasers, buildViewerMessages, type InterceptTeaser } from './derive';
 import { createFlights, onFlightInsert, useConversationFlights } from './flights';
+import { pigeonJetLagged } from './jetlag';
 import { pigeonStatuses } from './pigeons';
 import { storeSwaps, useSwaps } from './swaps';
 import { requireClient, requireUserId, toContractError, uniqueChannelName, unwrap, useLive, useSessionState } from './internal';
@@ -137,14 +138,18 @@ async function planAndInsertDeliveries(
     recipients.map(async (to) => {
       const dest = users.get(to);
       if (!dest) throw new ContractError('invalid', `recipient ${to} has no profile`);
+      const pigeon = pigeons.get(to)!;
+      // Never rejects: a failed jet lag check gives false (TECH 8.10).
+      const jetLagged = await pigeonJetLagged(pigeon.id, departsAt);
       // The flight id is set before planning: the engine uses it as the default seed.
       const flight = await planFlight({
         id: newId(),
-        pigeon: pigeonSpecFromRow(pigeons.get(to)!),
+        pigeon: pigeonSpecFromRow(pigeon),
         origin: [me.home_lng, me.home_lat],
         dest: [dest.home_lng, dest.home_lat],
         departsAt,
         chars,
+        jetLagged,
       });
       return {
         flight: { ...flight, kind: 'delivery' as const },

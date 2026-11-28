@@ -8,7 +8,7 @@ export interface FakeCall {
   payload?: unknown;
   /** select() after insert()/update(): the call returns rows. */
   returning: boolean;
-  filters: { kind: 'eq' | 'in' | 'ilike'; column: string; value: unknown }[];
+  filters: { kind: 'eq' | 'in' | 'ilike' | 'lte'; column: string; value: unknown }[];
   single: 'single' | 'maybe' | null;
   order: { column: string; ascending: boolean } | null;
   limit: number | null;
@@ -54,6 +54,10 @@ function builder(table: string, handler: FakeHandler, calls: FakeCall[]) {
     },
     ilike(column: string, value: unknown) {
       call.filters.push({ kind: 'ilike', column, value });
+      return b;
+    },
+    lte(column: string, value: unknown) {
+      call.filters.push({ kind: 'lte', column, value });
       return b;
     },
     order(column: string, opts?: { ascending?: boolean }) {
