@@ -6,6 +6,8 @@
 // `npm run e2e -- --scatter` also scatters breadcrumbs as cam: it spends 10 seeds and a wild pigeon lands later.
 // `npm run e2e -- --signup` also makes a new account `e2e<random>` (password sign-up), logs out and signs in again.
 //   It needs "Confirm email" off in Supabase (task S20). The default run makes no account.
+// `npm run e2e -- --upgrades` also runs the checks of migration 0010 (step 11, task 21). Run it AFTER `supabase db push`.
+//   It needs seeds: seed the demo accounts with `npm run seed -- --rich`. It buys a battery pack (40 seeds) for a pigeon of edi.
 // Env: .env.local (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) and .env.seed.local (DEMO_PASSWORD only, for cam).
 // edi signs in with its username as the password (the seed rule).
 import { readFileSync } from 'node:fs';
@@ -31,6 +33,7 @@ import { markRead, ensureReturnFlight, returnTiming } from '../src/api/receipts'
 import { unsendMessage, UNSEND_BODY } from '../src/api/unsend';
 import { createStarterFlock, pigeonStatuses } from '../src/api/pigeons';
 import { getSeedBalance } from '../src/api/seeds';
+import { buyUpgrade, UPGRADE_CATALOG } from '../src/api/upgrades';
 import { scatterBreadcrumbs } from '../src/api/lures';
 import { BREADCRUMB_COST_SEEDS, type EggRow, type LureRow } from '../src/api/contract';
 
@@ -274,6 +277,10 @@ async function main() {
     });
   }
 
+  // 11: upgrades (migration 0010, task 21). Off by default. It runs before step 3, because it needs
+  // no home pigeons and a SKIP in step 3 stops the run.
+  if (process.argv.includes('--upgrades')) await upgradeChecks(ediC, camC, anonC);
+
   // 3: pick a sender with 2 home pigeons (the test sends one message and chases it with a second pigeon).
   step = '3 pigeons';
   type Side = { name: string; c: SupabaseClient; profile: UserRow };
@@ -481,6 +488,106 @@ async function main() {
   await check('fetchMessages sees the message and the system message', async () => {
     const rows = await fetchMessages(sender.c, convId);
     must(rows.some((r) => r.body === `${TAG} #1`) && rows.some((r) => r.is_system && r.reply_to === m1.id), 'missing');
+  });
+}
+
+/** Step 11. Needs migration 0010 and `npm run seed -- --rich`. Buys a battery pack for one pigeon of edi (permanent). */
+async function upgradeChecks(ediClient: SupabaseClient, camClient: SupabaseClient, anonClient: SupabaseClient) {
+  step = '11 upgrades';
+  as(ediClient);
+  // pigeons_select is `using (true)`: filter by owner, or the list has the pigeons of all users.
+  const ediId = (await ediClient.auth.getSession()).data.session?.user.id;
+  if (!ediId) {
+    record('edi is signed in', false, 'no session');
+    return;
+  }
+  const mine = (
+    ((await ediClient.from('pigeons').select('id').eq('owner_id', ediId).order('id')).data ?? []) as { id: string }[]
+  ).map((p) => p.id);
+  const rows = async () =>
+    (((await ediClient.from('pigeon_upgrades').select('pigeon_id, kind, spend_id')).data ?? []) as { pigeon_id: string; kind: string; spend_id: number }[]);
+  const spends = async () =>
+    (((await ediClient.from('seed_spend').select('id').eq('kind', 'upgrade')).data ?? []) as { id: number }[]).length;
+  let bought: string | undefined;
+
+  await check('the prices in buy_upgrade (migration 0010) are the same as UPGRADE_CATALOG', () => {
+    const sql = readFileSync('supabase/migrations/0010_upgrades.sql', 'utf8');
+    for (const info of Object.values(UPGRADE_CATALOG)) {
+      const m = sql.match(new RegExp(`when '${info.kind}' then (\\d+)`));
+      must(m, `no price for ${info.kind} in the RPC`);
+      must(Number(m[1]) === info.price, `${info.kind}: RPC ${m[1]}, catalog ${info.price}`);
+    }
+  });
+  await check('a purchase with enough seeds makes one spend row and one upgrade row', async () => {
+    const have = await rows();
+    const pid = mine.find((id) => !have.some((r) => r.pigeon_id === id && r.kind === 'battery_pack'));
+    must(pid, 'every pigeon of edi has a battery pack already (nothing to buy)');
+    const balance = await getSeedBalance();
+    must(balance >= UPGRADE_CATALOG.battery_pack.price, `balance ${balance}: run npm run seed -- --rich`);
+    const s0 = await spends();
+    await buyUpgrade(pid, 'battery_pack');
+    bought = pid;
+    const s1 = await spends();
+    const after = await rows();
+    must(s1 === s0 + 1, `spend rows ${s0} -> ${s1}`);
+    must(after.length === have.length + 1 && after.some((r) => r.pigeon_id === pid && r.kind === 'battery_pack'), 'no upgrade row');
+    return `balance ${balance} -> ${await getSeedBalance()}`;
+  });
+  await check('a second purchase of the same kind gives conflict (23505) and no new spend row', async () => {
+    must(bought, 'no purchase in the previous check');
+    const s0 = await spends();
+    const bal0 = await getSeedBalance();
+    try {
+      await buyUpgrade(bought, 'battery_pack');
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      must(code === 'conflict', `code ${code}`);
+      must((await spends()) === s0 && (await getSeedBalance()) === bal0, 'the spend was not rolled back');
+      return 'conflict, spend rolled back';
+    }
+    throw new Error('second purchase succeeded');
+  });
+  await check('a purchase with too few seeds gives invalid (23514)', async () => {
+    const pid = mine.find((id) => id !== bought) ?? mine[0];
+    must(pid, 'edi has no pigeon');
+    const balance = await getSeedBalance();
+    if (balance >= UPGRADE_CATALOG.gov_drone.price) return `skipped: balance ${balance} is enough for the drone (a purchase would be permanent)`;
+    try {
+      await buyUpgrade(pid, 'gov_drone');
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      must(code === 'invalid', `code ${code}`);
+      return `balance ${balance}: invalid`;
+    }
+    throw new Error('purchase with too few seeds succeeded');
+  });
+  await check('a purchase for a pigeon of another user gives forbidden (42501)', async () => {
+    as(camClient);
+    const pid = mine[0];
+    try {
+      await buyUpgrade(pid, 'battery_pack');
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      must(code === 'forbidden', `code ${code}`);
+      return 'forbidden';
+    } finally {
+      as(ediClient);
+    }
+    throw new Error('cam bought an upgrade for a pigeon of edi');
+  });
+  await check('another user (cam) and anon cannot read the pigeon_upgrades rows of edi', async () => {
+    const ids = (await rows()).map((r) => r.pigeon_id);
+    must(ids.length > 0, 'edi sees no upgrade rows');
+    const seen = async (c: SupabaseClient) => ((await c.from('pigeon_upgrades').select('id').in('pigeon_id', ids)).data ?? []).length;
+    const a = await seen(camClient);
+    const b = await seen(anonClient);
+    must(a === 0 && b === 0, `cam sees ${a}, anon sees ${b}`);
+  });
+  await check('an authenticated user cannot insert into seed_grants', async () => {
+    const me = (await ediClient.auth.getSession()).data.session?.user.id;
+    const res = await ediClient.from('seed_grants').insert({ user_id: me, amount: 1, reason: 'e2e', at: 0 });
+    must(res.error, 'insert succeeded');
+    return `rejected: ${res.error.code}`;
   });
 }
 

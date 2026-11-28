@@ -54,7 +54,7 @@ The new work is order 5, task 21 (§3.5).
 | 2 | Task 17: jet lag in the flows and body-clock timestamps | `u1/jetlag-flows` | §3.2 | Live test not done |
 | 3 | Task 6: check the hunger values | `u1/hunger-check` | §3.3 | Done |
 | 4 | Task 16: see the swap icon on the map | `u1/swap-icon-test` | §3.4 | Done (M2 fixed) |
-| 5 | Task 21: upgrades (battery pack, government drone) | `u1/upgrades` | §3.5 | Not started |
+| 5 | Task 21: upgrades (battery pack, government drone) | `u1/upgrades` | §3.5 | Code done. Migration, e2e and browser test not done (S23) |
 
 §3.1 to §3.4 stay here as a record.
 
@@ -134,7 +134,7 @@ The user approved this design on 2026-11-28. The estimate is 5 to 6 hours.
 | Kind | Name in the UI | Price | Effect |
 |---|---|---|---|
 | `battery_pack` | "Battery pack" | 40 seeds | Adds the power line event. Each 15 km bucket over land has a 4% chance. The pigeon stops for 5 to 10 min, then flies 10% faster. The total bonus stops at +30%. |
-| `gov_drone` | "CLASSIFIED" before the reveal, "Government drone" after it | 500 seeds (hidden) | Airspeed ×1.5. Hawk chance ×0.5. No Greggs events and no toddler events. Hunger does not make it slower. |
+| `gov_drone` | "CLASSIFIED" before the reveal, "Government drone" after it | 500 seeds (hidden) | Airspeed ×3, and the ground speed cap is ×3 too. No random events, so no hawk loss. Rain, hunger, jet lag and the payload do not make it slower. The wind still counts. A battery pack still adds the power line stops. (The user changed this on 2026-11-28. The first plan was ×1.5 speed, ×0.5 hawks, no Greggs and no toddlers.) |
 
 For scale: a London–Manchester return gives approximately 26 seeds, and a London–Edinburgh return gives approximately 53 seeds. The drone costs approximately 10 London–Edinburgh round trips.
 

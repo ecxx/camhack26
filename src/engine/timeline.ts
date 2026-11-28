@@ -12,9 +12,10 @@ import {
 import { payloadMult } from './payload';
 import { HOUR_MS, PERSONALITIES, hungerSpeedMult } from './personality';
 import { makeRng, type Rng } from './rng';
+import { combineUpgrades, normalizeUpgrades, POWERLINE_BOOST, POWERLINE_MAX_BOOST, POWERLINE_P, type UpgradeKind } from './upgrades';
 import type { EventKind, Flight, FlightKind, LngLat, PigeonSpec, Segment, Town, WeatherPoint } from './types';
 import { weatherAt, weatherTimeMs } from './weather';
-import { windEffect } from './wind';
+import { MAX_GROUND_KMH, windEffect } from './wind';
 
 export interface BuildInput {
   id: string;
@@ -47,6 +48,8 @@ export interface BuildInput {
   canMarry?: boolean;
   parentFlightId?: string | null;
   bucketKm?: number;
+  /** Upgrades of the pigeon at plan time (HANDOFF-U1 3.5). Copied, sorted, into the flight. */
+  upgrades?: readonly UpgradeKind[];
 }
 
 const BASE_AIRSPEED = 80;
@@ -102,6 +105,8 @@ export function drawScenicWaypoints(rng: Rng): ScenicWaypoint[] {
 export function buildFlight(input: BuildInput): Flight {
   const seed = input.seed ?? input.id;
   const mods = PERSONALITIES[input.pigeon.personality];
+  const upgrades = normalizeUpgrades(input.upgrades);
+  const up = combineUpgrades(upgrades);
   const towns = input.towns ?? [];
   const bucketKm = input.bucketKm ?? 15;
   const weather = input.weather ?? [];
@@ -132,28 +137,35 @@ export function buildFlight(input: BuildInput): Flight {
   const totalKm = idx.totalKm;
 
   // --- airspeed ---
-  const pMult = payloadMult(input.chars ?? 0);
+  const pMult = up.ignorePayload ? 1 : payloadMult(input.chars ?? 0);
+  const jetLagged = !!input.jetLagged && !up.ignoreJetLag;
   const airBase =
     (input.pigeon.baseSpeedKmh || BASE_AIRSPEED) *
     pMult *
     mods.speed *
-    hungerSpeedMult(input.departsAt, input.pigeon.fedAt) *
-    (input.jetLagged ? 0.7 : 1) *
+    (up.ignoreHunger ? 1 : hungerSpeedMult(input.departsAt, input.pigeon.fedAt)) *
+    up.speed *
+    (jetLagged ? 0.7 : 1) *
     (input.speedMult ?? 1) *
     (input.kind === 'return' ? mods.returnSpeed : 1);
 
-  const evMult = mods.eventMult * (input.eventMult ?? 1);
-  const stallMult = mods.stallMult * (input.jetLagged ? 2 : 1);
+  // A faster upgrade raises the ground speed cap by the same factor, so the cap does not eat the buff.
+  const maxGround = MAX_GROUND_KMH * Math.max(up.speed, 1);
+  const evMult = mods.eventMult * (input.eventMult ?? 1) * up.eventMult;
+  const stallMult = mods.stallMult * (jetLagged ? 2 : 1);
   const rng = makeRng(seed, 'events');
   // Own stream, so a wrong turn never shifts the rolls of the other events.
   const rngTurn = makeRng(seed, 'wrongturn');
   // The newer events have their own stream, so they never shift the draws of the first five (see the rig).
   const rngMore = makeRng(seed, 'events-more');
+  // Upgrade events have their own stream too. It is only drawn from when an upgrade needs it.
+  const rngUp = makeRng(seed, 'upgrades');
 
   const timeline: Segment[] = [];
   let km = 0;
   let elapsedMs = 0;
   let postSpeed = 1;
+  let batteryBoost = 1;
   let rainMm = 0;
   let droppedDamage = 0;
   let stormCooldownKm = 0;
@@ -173,7 +185,9 @@ export function buildFlight(input: BuildInput): Flight {
     const mid = positionAtKm(idx, km + len / 2);
     const midPt: LngLat = [mid.lng, mid.lat];
     const bucketStartElapsed = elapsedMs;
-    const wx = weatherAt(weather, midPt, weatherTimeMs(baseMs, elapsedMs));
+    const wxRaw = weatherAt(weather, midPt, weatherTimeMs(baseMs, elapsedMs));
+    // Weatherproof (drone): the rain is not there for this pigeon. The wind still counts.
+    const wx = up.weatherproof ? { ...wxRaw, precipMm: 0 } : wxRaw;
     const overLand = !towns.length || nearestTown(towns, midPt) != null;
 
     // Fixed draw order per bucket so stream position never depends on outcomes of earlier rolls.
@@ -187,19 +201,21 @@ export function buildFlight(input: BuildInput): Flight {
       dropped: rngMore.next(),
       married: rngMore.next(),
     };
+    // Battery pack: two draws in every bucket (also over the sea), so the stream never depends on the path.
+    const pl = up.powerLines ? { roll: rngUp.next(), min: rngUp.range(5, 10) } : null;
 
     // ground speed for this bucket (needed for time-only detour penalties)
     const rainy = wx.precipMm >= 2;
-    const air = airBase * postSpeed * (rainy ? mods.rainSpeed : 1);
-    const wind = windEffect(air, wx.windKmh, wx.windDirFrom, mid.bearing);
+    const air = airBase * postSpeed * batteryBoost * (rainy ? mods.rainSpeed : 1);
+    const wind = windEffect(air, wx.windKmh, wx.windDirFrom, mid.bearing, maxGround);
     const groundKmh = wind.groundKmh;
     let hop = false;
 
     if (overLand) {
-      if (u.greggs < P.greggs * stallMult * evMult * scale) {
+      if (u.greggs < P.greggs * stallMult * evMult * up.greggsMult * scale) {
         addStall('stalled', rng.range(20, 90) * MIN, `\u{1F950} Distracted by a Greggs${where(midPt)}`, 'greggs');
       }
-      if (u.bread < P.bread * stallMult * evMult * scale) {
+      if (u.bread < P.bread * stallMult * evMult * up.breadMult * scale) {
         addStall('stalled', rng.range(10, 30) * MIN, `\u{1F35E} Toddler with bread${where(midPt)}`, 'bread');
         postSpeed *= 0.97;
       }
@@ -239,7 +255,7 @@ export function buildFlight(input: BuildInput): Flight {
         droppedDamage += rngMore.range(0.1, 0.25);
         addStall('stalled', rngMore.range(5, 15) * MIN, `Dropped part of the scroll${nearTown(midPt)}. Some words are gone.`, 'dropped');
       }
-      if (u.hawk < P.hawk * mods.hawkMult * evMult * scale) {
+      if (u.hawk < P.hawk * mods.hawkMult * up.hawkMult * evMult * scale) {
         if (rng.chance(HAWK_LOSS)) {
           // Flies part of the bucket, then is lost. Timeline is truncated here.
           const part = len * rng.range(0.2, 0.9);
@@ -266,6 +282,11 @@ export function buildFlight(input: BuildInput): Flight {
       hop = v.plane < P.plane * evMult * scale;
     }
     if (lost) break;
+
+    if (pl && overLand && pl.roll < POWERLINE_P * scale) {
+      addStall('stalled', pl.min * MIN, `Recharged on a power line${where(midPt)}`, 'powerline');
+      batteryBoost = Math.min(batteryBoost * POWERLINE_BOOST, POWERLINE_MAX_BOOST);
+    }
 
     // Grounded by storms (weather driven, no rng draws). A fussy pigeon (stormMm < 8) also stops for heavy rain.
     if (wx.precipMm >= mods.stormMm && km >= stormCooldownKm) {
@@ -343,6 +364,8 @@ export function buildFlight(input: BuildInput): Flight {
     rainMm,
     damage: Math.min(Math.max(rainMm * 0.04 + droppedDamage, 0), 0.4),
     parentFlightId: input.parentFlightId ?? null,
+    // Only set when there is an upgrade, so a flight with no upgrades is the same as before.
+    ...(upgrades.length ? { upgrades } : {}),
   };
 }
 

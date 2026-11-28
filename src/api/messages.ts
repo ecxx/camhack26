@@ -33,6 +33,7 @@ import { notifyConversationsChanged, useConversation } from './conversations';
 import { buildInterceptTeasers, buildViewerMessages, type InterceptTeaser } from './derive';
 import { createFlights, onFlightInsert, useConversationFlights } from './flights';
 import { pigeonJetLagged } from './jetlag';
+import { pigeonUpgrades } from './upgrades';
 import { marriageSlots, pigeonStatuses } from './pigeons';
 import { storeSwaps, useSwaps } from './swaps';
 import { requireClient, requireUserId, toContractError, uniqueChannelName, unwrap, useLive, useSessionState } from './internal';
@@ -158,7 +159,8 @@ async function planAndInsertDeliveries(
     if (!dest) throw new ContractError('invalid', `recipient ${to} has no profile`);
     const pigeon = pigeons.get(to)!;
     // Never rejects: a failed jet lag check gives false (TECH 8.10).
-    const jetLagged = await pigeonJetLagged(pigeon.id, departsAt);
+    // The upgrades come from pigeon_upgrades (my pigeon); a failed lookup gives [].
+    const [jetLagged, upgrades] = await Promise.all([pigeonJetLagged(pigeon.id, departsAt), pigeonUpgrades(pigeon.id)]);
     // The flight id is set before planning: the engine uses it as the default seed.
     const flight = await planFlight({
       id,
@@ -168,6 +170,7 @@ async function planAndInsertDeliveries(
       departsAt,
       chars,
       jetLagged,
+      upgrades,
       canMarry,
     });
     return {

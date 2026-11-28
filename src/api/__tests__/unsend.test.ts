@@ -12,6 +12,7 @@ import {
 import { resetFlightStoreForTests } from '../flights';
 import { setClientForTests } from '../internal';
 import { pigeonJetLagged } from '../jetlag';
+import { pigeonUpgrades } from '../upgrades';
 import { canInterceptImpl, planInterceptFlightImpl } from '../plan';
 import { UNSEND_BODY, unsendMessage } from '../unsend';
 
@@ -30,6 +31,12 @@ const planInterceptMock = vi.mocked(planInterceptFlightImpl);
 // The jet lag check is tested in jetlag.test.ts. Here it only gives an answer.
 vi.mock('../jetlag', () => ({ pigeonJetLagged: vi.fn(async () => false) }));
 const jetLagMock = vi.mocked(pigeonJetLagged);
+// The upgrade lookup is tested in upgrades.test.ts. Here it only gives an answer.
+vi.mock('../upgrades', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../upgrades')>();
+  return { ...mod, pigeonUpgrades: vi.fn(async () => [] as string[]) };
+});
+const upgradesMock = vi.mocked(pigeonUpgrades);
 import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from './fakeSupabase';
 
 const ME = 'me-1';
@@ -115,6 +122,7 @@ function targetRow(over: Partial<FlightRow> = {}, base = 4e12): FlightRow {
     distance_km: KM,
     caught_at: null,
     catch_km: null,
+    upgrades: [],
     created_at: '',
     ...over,
   };
@@ -264,6 +272,19 @@ describe('unsendMessage', () => {
     expect(insertsAtCheck).toBe(0);
     expect(jetLagMock).toHaveBeenCalledWith('p-free', plan.mock.calls[0][0].departsAt);
     expect(plan.mock.calls[0][0].jetLagged).toBe(true);
+  });
+
+  it('asks the upgrades of the interceptor before the first insert and passes them to the planner', async () => {
+    const { calls, plan } = setup();
+    let insertsAtCheck = -1;
+    upgradesMock.mockImplementationOnce(async () => {
+      insertsAtCheck = calls.filter((c) => c.op === 'insert').length;
+      return ['gov_drone'];
+    });
+    await unsendMessage(input);
+    expect(insertsAtCheck).toBe(0);
+    expect(upgradesMock).toHaveBeenCalledWith('p-free');
+    expect(plan.mock.calls[0][0].upgrades).toEqual(['gov_drone']);
   });
 
   it('plans the chaser before the first insert', async () => {

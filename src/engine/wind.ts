@@ -15,8 +15,9 @@ export interface WindResult {
 /**
  * Wind triangle. `airKmh` bird airspeed, `windKmh` wind speed, `dirFrom`
  * meteorological direction (where the wind comes FROM), `bearing` track.
+ * `maxKmh` caps the ground speed (default MAX_GROUND_KMH; the drone upgrade raises it).
  */
-export function windEffect(airKmh: number, windKmh: number, dirFrom: number, bearing: number): WindResult {
+export function windEffect(airKmh: number, windKmh: number, dirFrom: number, bearing: number, maxKmh = MAX_GROUND_KMH): WindResult {
   const windTo = rad(dirFrom + 180);
   const track = rad(bearing);
   const tail = windKmh * Math.cos(windTo - track);
@@ -24,7 +25,7 @@ export function windEffect(airKmh: number, windKmh: number, dirFrom: number, bea
   const stalledByCrosswind = Math.abs(cross) >= airKmh;
   const ground = Math.sqrt(Math.max(airKmh * airKmh - cross * cross, 0)) + tail; // crab into wind
   return {
-    groundKmh: Math.min(Math.max(ground, MIN_GROUND_KMH), MAX_GROUND_KMH),
+    groundKmh: Math.min(Math.max(ground, MIN_GROUND_KMH), maxKmh),
     tailKmh: tail,
     crossKmh: cross,
     stalledByCrosswind,

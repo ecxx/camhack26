@@ -12,3 +12,4 @@ export * from './swap';
 export * from './smudge';
 export * from './jetlag';
 export * from './feed';
+export * from './upgrades';

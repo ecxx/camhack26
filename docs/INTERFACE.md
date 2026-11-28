@@ -4,7 +4,7 @@ This document lets two developers build the app in parallel. It follows the lang
 
 The TypeScript contract is `src/api/contract.ts`. This document explains it. If the two disagree, change both in the same pull request.
 
-The schema is in `supabase/migrations/*.sql`. The migrations are already applied to the live database. Do not change them for this contract.
+The schema is in `supabase/migrations/*.sql`. The migrations are already applied to the live database. Do not change them for this contract. Migration `0010_upgrades.sql` (task 21, section 11.1.2) is new. It is not on the live database until the user applies it.
 
 ## 1. Purpose and ownership
 
@@ -72,7 +72,7 @@ A failed check throws `ContractError('invalid')`.
 
 ### 3.2 Column list
 
-The engine `Flight` type has 16 fields. The `flights` table has 26 columns. The two functions convert in both directions.
+The engine `Flight` type has 17 fields. The `flights` table has 27 columns. The two functions convert in both directions.
 
 | DB column | Engine `Flight` field | Difference |
 |---|---|---|
@@ -92,6 +92,7 @@ The engine `Flight` type has 16 fields. The `flights` table has 26 columns. The 
 | `caught_at` | `caughtAt?` | `null` in the row. Absent in the engine value. |
 | `catch_km` | `catchKm?` | `null` in the row. Absent in the engine value. |
 | `parent_flight_id` | `parentFlightId?` | `null` in the row. Absent in the engine value. |
+| `upgrades` | `upgrades?` | `text[]` to `UpgradeKind[]`. Added by migration `0010`. The default is `'{}'`. `flightFromRow` always gives a sorted list that has only known kinds. `flightToInsert` omits the column when the list is empty, so the app also works before the migration. |
 
 `flightFromRow` omits the three optional fields when the column is `null`. `flightToInsert` writes `null` for an absent field. The engine type also allows `null` for these fields. Both mean "no value". For an `intercept` flight, an absent `caughtAt` means that the target escaped.
 
@@ -222,6 +223,7 @@ These functions use the engine and Open-Meteo. They do not touch the database. E
 | `hatchPersonality(eggId, parentPersonality)` | Pure. Gives the personality of a chick. It is the personality of the parent with a probability of 80%. | the hatch of an egg | none |
 | `canIntercept(target, nowMs)` | Pure. `true` if the target is not landed, not lost and has no swap. Uses `UNSEND_CUTOFF_MS`. | `unsendMessage`, the unsend button | none |
 | `isPigeonJetLagged(pigeonId, recs, tzByUser, departsAt)` | Pure. `true` if the last delivered `delivery` flight of the pigeon crossed at least 2 h of UTC offset and `departsAt` is before the end of the jet lag. `recs` is a `FlightRec[]`. `tzByUser` maps a user id to an IANA time zone. | `sendMessage`, `ensureReturnFlight`, `unsendMessage` | none |
+| `upgrades?: UpgradeKind[]` in `PlanDeliveryInput`, `PlanReturnInput` and `PlanInterceptInput` | Additive. The planner gives the list to `buildFlight`, and the flight stores it in `flight.upgrades`. `planWildFlight` has no upgrades. | `sendMessage`, `retryDeliveries`, `unsendMessage`, `ensureReturnFlight` | none |
 | `planSwap(newFlight, others, children)` | Pure. Compares a new flight with `others`. Returns a `FlightSwapRow` (`flight_a < flight_b`, `at`, `near_label`) or `null`. The roll is `makeRng(swapSeed, 'swap')`. The seed comes from the two flight ids, so the result is the same for the pair in any order. | `sendMessage`, `unsendMessage` | none |
 | `carriedMessageId(rec, swap, otherRec)` | Pure. Returns `otherRec.message_id` if `swap && swap.at < rec.arrives_at`. Else it returns `rec.message_id`. | the inbox, the message view | none |
 
@@ -441,7 +443,7 @@ Serves TECH.md section 8.6.
 | `useSeedBalance()` | Returns the balance. Fetches again when a flight arrives and when a return lands. | header, pigeon page | `network` |
 | `spendSeeds(kind, amount)` | Inserts a `seed_spend` row. | `feedPigeon`, `scatterBreadcrumbs` | `invalid` if the balance is too low |
 
-The balance is derived. It is the sum of `ceil(distance_km / 10)` over my landed return flights, minus my spend. Do not store a counter.
+The balance is derived. It is the sum of `ceil(distance_km / 10)` over my landed return flights, plus my `seed_grants`, minus my spend. Do not store a counter.
 
 ### 11.1.1 Breadcrumbs and eggs (owner U2)
 
@@ -485,6 +487,34 @@ Rules for the two sweepers:
 - `onArrived` and `onHatched` run only in the tab that did the insert. Thus a toast shows one time.
 - `onLost` runs one time for each lost lure. It does not run for a lure that was lost before the app started.
 - Each sweeper uses one timer for the next event (a landing or a `hatch_at`). It does not run on each tick.
+
+### 11.1.2 Upgrades (owner U1)
+
+Serves HANDOFF-U1 section 3.5 and migration `0010_upgrades.sql`. All changes are additive.
+
+| Item | Description | Called by | Errors |
+|---|---|---|---|
+| `UPGRADE_CATALOG` | The kind, the price, the icon and the `secret` flag of each upgrade. The prices must be the same as in the RPC `buy_upgrade`. | the upgrade sheet | none |
+| `buyUpgrade(pigeonId, kind)` | Calls the RPC `buy_upgrade`. Then it calls `notifySeedsChanged()` (exported from `seeds.ts`). | the upgrade sheet | `invalid` (23514, too few seeds), `conflict` (23505, the pigeon has the upgrade), `forbidden` (42501, not my pigeon) |
+| `usePigeonUpgrades()` | `Live<Record<string, UpgradeKind[]>>`. The key is the pigeon id. It fetches again after a purchase. | loft, upgrade sheet | `network` |
+| `pigeonUpgrades(pigeonId)` | Async. Returns the sorted upgrades of one of my pigeons. Returns `[]` if the request fails, so an upgrade error does not stop a send. | `sendMessage`, `retryDeliveries`, `unsendMessage` | never rejects |
+| `droneRevealed(pigeonId, flights, nowMs)` | Pure. `true` when a flight of the pigeon with `gov_drone` has `departsAt <= nowMs`. | the loft, the reveal sheet | none |
+
+Database rules:
+- Table `pigeon_upgrades` has one row for each (pigeon, kind). RLS lets only the owner select rows. No policy allows an insert.
+- The RPC `buy_upgrade(p_pigeon uuid, p_kind text, p_at bigint default null)` is `security definer`. Only `authenticated` can call it.
+- The RPC makes sure that the pigeon belongs to `auth.uid()`. If not, it raises `42501`.
+- The RPC inserts one `seed_spend` row of kind `'upgrade'`. The price is 40 for `battery_pack` and 500 for `gov_drone`.
+- The trigger `enforce_seed_balance` raises `23514` when the balance is too low. A repeated purchase raises `23505` and the transaction removes the spend row.
+- The parameter `p_at` is the virtual time of the client in ms. `buyUpgrade` sends `toVirtualMs(now())`. If `p_at` is null, the RPC uses `now_virtual()` of the world `main`.
+- Table `seed_grants (id, user_id, amount, reason, at)` has no world column. A grant applies in all worlds. Only the service role inserts rows (`npm run seed -- --rich`). RLS lets only the owner select rows.
+- `seed_balance()` is now the sum of the landed returns, plus the sum of the grants, minus the spend.
+
+Rules for the flows:
+- `sendMessage`, `retryDeliveries` and `unsendMessage` call `pigeonUpgrades` and give the result to the planner. `unsendMessage` does this before the first insert (section 9).
+- `ensureReturnFlight` uses `parent.flight.upgrades`. It never reads `pigeon_upgrades`, because the recipient cannot read the upgrades of the sender. This rule also applies to the "limping home" return.
+- The UI lets the user buy an upgrade only when the pigeon is `home`. The RPC does not check this.
+- The table `pigeon_upgrades` is not in the Realtime publication. `usePigeonUpgrades` fetches again after `buyUpgrade`.
 
 ### 11.2 Tracker (owner U1)
 

@@ -238,7 +238,7 @@ Compute `bearing` for each path segment, because it changes along a great circle
 | Toddler with bread | 3% | stall 10–30 min, -3% speed after | stall group |
 | Wetherspoons beer garden | 2.5% | stall 30–120 min | stall group |
 | Wind turbine dodge | 1.5% | detour: stall worth +5 km of flight | |
-| Hawk / falconer | 1.5% | **lost** (4%), else scared detour: stall worth +20–60 km | gov_drone halves, fussy ×0.3 |
+| Hawk / falconer | 1.5% | **lost** (4%), else scared detour: stall worth +20–60 km | gov_drone: none, fussy ×0.3 |
 | Rival corporate pigeons | 2% | race: lose → delay, win → bonus | showoff ×3 |
 | Flew into a tree | 0.5% | stall 5–15 min | |
 | Flew into Max | 0.5% | stall 5–15 min | the same roll as the tree |
@@ -248,7 +248,7 @@ Compute `bearing` for each path segment, because it changes along a great circle
 | Married and retired | 0.02% | **retired** (the flight ends like a loss) | deliveries with `canMarry` only |
 | Rain / storm | weather-driven | speed ×0.6 or grounded 1h | fussy: speed ×0.4, grounded from 4 mm/h |
 | Wrong turn | 0% | detour: stall worth +10–30 km | disorganised 5% (not in the fixed totals) |
-| Power line rest | 4% | +10% speed after | needs battery_pack (stretch) |
+| Power line rest | 4% | 5–10 min, then +10% speed (max +30%) | needs `battery_pack` (§8.11) |
 
 The base probabilities have fixed totals. More kinds of event do not give more events:
 - The stall group (Greggs, toddler, Wetherspoons) sums to 10%. `stallMult` multiplies this group.
@@ -289,7 +289,7 @@ Personality is a modifier object:
 The default values are `rainSpeed: 0.6`, `stormMm: 8`, `hawkMult: 1` and `wrongTurnP: 0`. A fussy pigeon stops for 1 h when the rain is 4 mm/h or more. Below 8 mm/h, the label is "☔ Refused to fly in this rain". A wrong turn uses the RNG stream `wrongturn`, so it does not move the other events of a seed.
 
 **Determinism:**
-- Use separate RNG sub-streams (`events`, `events-more`, `scenic`, `smudge`, `wrongturn`; a cyrb128 hash that feeds mulberry32). Then a fallback code path cannot shift later draws.
+- Use separate RNG sub-streams (`events`, `events-more`, `upgrades`, `scenic`, `smudge`, `wrongturn`; a cyrb128 hash that feeds mulberry32). Then a fallback code path cannot shift later draws.
 - Store each discrete outcome on the flight. Never derive it again on another client, because `Math.sin`/`cos` are not bit-identical across browsers.
 
 ---
@@ -455,6 +455,20 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
   - When the user taps the stamp, the app shows the real local time.
   - The stamp is unclear by design. Keep the true time one tap away.
 - UK-only routes never cross a time zone. One demo user must be far away. New York is a good choice: ~5,300 km ≈ 66h of flight, which is ~66s at 3600×.
+
+### 8.11 Upgrades
+- An upgrade is for one pigeon. The user buys it with seeds, and the purchase is permanent. The RPC `buy_upgrade` (migration `0010`) inserts the `seed_spend` row and the `pigeon_upgrades` row in one transaction.
+- Each flight stores the upgrades of its pigeon at plan time (`flights.upgrades`). All clients then render the same flight, and no other user must read `pigeon_upgrades`.
+- A return flight uses the upgrades of its parent flight.
+- `src/engine/upgrades.ts` holds the modifiers. `combineUpgrades` multiplies the numbers and combines the flags.
+
+| Kind | Price | Effect |
+|---|---|---|
+| `battery_pack` | 40 seeds | Power line event. Each 15 km bucket over land has a 4% chance. The pigeon stops for 5 to 10 min. Each stop makes the airspeed 10% faster from the next bucket. The total bonus stops at +30%. |
+| `gov_drone` | 500 seeds | Airspeed ×3, and the ground speed cap is ×3 too. No random events, so no hawk loss. Rain, hunger, jet lag and the payload do not make it slower. The wind still counts. A battery pack still adds the power line stops. |
+
+- The power line event uses its own RNG stream, `upgrades`. A pigeon with a battery pack draws two values in each bucket, also over the sea. Thus a battery pack does not change the other events of a seed.
+- The drone is a mystery upgrade. The shop hides its name and price until the first flight with the drone departs. `droneRevealed(pigeonId, flights, nowMs)` derives this state. The database has no "revealed" flag.
 
 ---
 

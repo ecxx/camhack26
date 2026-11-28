@@ -271,6 +271,28 @@ describe('ensureReturnFlight', () => {
     expect(dur(lagged.inserts[0])).toBeGreaterThan(dur(normal.inserts[0]));
   });
 
+  it('upgrades: the return uses parent.upgrades and never reads pigeon_upgrades (also limping)', async () => {
+    const plain = landed('d-up0', 60_000);
+    const withDrone: Flight = { ...landed('d-up1', 60_000), upgrades: ['battery_pack', 'gov_drone'] };
+    const readAt = (f: Flight) => ({ flight_id: f.id, reader_id: RECIPIENT, read_at: Math.round(f.arrivesAt + 1_000) });
+    const a = setup({ parent: toRow(plain), read: readAt(plain) });
+    await ensureReturnFlight(plain.id);
+    const b = setup({ parent: toRow(withDrone), read: readAt(withDrone) });
+    await ensureReturnFlight(withDrone.id);
+    expect(a.inserts[0].upgrades).toBeUndefined();
+    expect(b.inserts[0].upgrades).toEqual(['battery_pack', 'gov_drone']);
+    const dur = (r: FlightInsert) => r.arrives_at - r.departs_at;
+    expect(dur(b.inserts[0])).toBeLessThan(dur(a.inserts[0]));
+    expect(b.fake.calls.some((c) => c.table === 'pigeon_upgrades')).toBe(false);
+
+    const full = { ...landed('d-up2', 30_000), upgrades: ['gov_drone' as const] };
+    const lost: Flight = { ...full, outcome: 'lost', arrivesAt: full.departsAt + (full.arrivesAt - full.departsAt) / 2 };
+    const c = setup({ parent: toRow(lost) }, SENDER);
+    await ensureReturnFlight(lost.id);
+    expect(c.inserts[0].upgrades).toEqual(['gov_drone']);
+    expect(c.fake.calls.some((x) => x.table === 'pigeon_upgrades')).toBe(false);
+  });
+
   it('timeout: due after arrivesAt + RETURN_WAIT_MS, departs at the timeout', async () => {
     const parent = landed('d-timeout', RETURN_WAIT_MS + 60_000);
     const { inserts } = setup({ parent: toRow(parent) }, SENDER);

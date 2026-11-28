@@ -72,6 +72,7 @@ const flightRow = (id: string, over: Partial<FlightRow> = {}): FlightRow => ({
   distance_km: 100,
   caught_at: null,
   catch_km: null,
+  upgrades: [],
   created_at: '',
   ...over,
 });

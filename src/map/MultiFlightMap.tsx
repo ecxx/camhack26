@@ -226,13 +226,14 @@ export function MultiFlightMap({
           if (txt?.bubble) bubble = { icon: txt.icon, text: txt.bubble };
         }
         const label = labelFor(r) + (over && info ? ` (${END_LABEL[info.how]})` : '');
+        const drone = f.upgrades?.includes('gov_drone') ?? false;
         const flip = p.bearing > 180 && p.bearing < 360;
         const flying = !over && p.state === 'flying';
         const mood = (over && info?.how === 'intercepted') || p.state === 'intercepted' ? 'dizzy' : 'happy';
         const skin = pigeon ? skinOf(pigeon) : 'classic';
         mk.host.el.style.zIndex = isSel ? '10' : '1';
         mk.host.update(
-          [skin, pigeon?.personality, color, flip, flying, isSel, dim, mood, bubble?.text, label, lost].join('|'),
+          [skin, pigeon?.personality, color, flip, flying, isSel, dim, mood, bubble?.text, label, lost, drone].join('|'),
           <BirdPin
             skin={skin}
             personality={pigeon?.personality}
@@ -245,6 +246,7 @@ export function MultiFlightMap({
             bubble={bubble}
             label={label}
             lost={lost}
+            drone={drone}
           />,
         );
 

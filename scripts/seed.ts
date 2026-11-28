@@ -10,6 +10,9 @@
 //   npm run seed -- --swap-now                   insert ONE new swapped pair (bri <-> edi, near Liverpool) that is in the
 //                                                air now: the swap was 5 virtual min ago. No reset. Not for the main world.
 //
+//   npm run seed -- --rich                       also give each demo account 600 seeds (a seed_grants row, migration 0010):
+//                                                enough for one government drone and one battery pack. Re-running does not add more.
+//
 //   .env.seed.local:
 //     SUPABASE_URL=https://xxxx.supabase.co
 //     SUPABASE_SERVICE_ROLE_KEY=...
@@ -26,7 +29,7 @@
 //
 // Re-running is safe. The script first deletes the previous seed data of the 4 demo accounts
 // (and only theirs), then inserts the same rows again. All ids come from (world, label).
-// Not seeded: seed_spend rows (the balance is derived from landed returns).
+// Not seeded: seed_spend rows (the balance is derived from landed returns). With --rich: seed_grants rows.
 import { readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_USERS, usesSharedPassword } from './lib/demo';
@@ -46,6 +49,8 @@ const USERS_ONLY = flag('--users-only');
 const WORLD = opt('--world', 'rehearsal');
 const TARGET_IN_MIN = Number(opt('--target-departs-in', '0'));
 const SWAP_NOW = flag('--swap-now');
+const RICH = flag('--rich');
+const RICH_SEEDS = 600;
 
 if (SWAP_NOW && WORLD === 'main') {
   console.error('Refusing --swap-now in the "main" world. Use the "rehearsal" world for the swap icon test.');
@@ -243,6 +248,10 @@ async function resetDemoData(sb: SupabaseClient, userIds: string[]) {
   const wild = mine.filter((f) => f.kind === 'wild').map((f) => f.id);
   if (wild.length) await must('delete wild flights', sb.from('flights').delete().in('id', wild).select('id'));
   log('wild flights', wild.length);
+  // seed_grants (migration 0010). A database without the migration has no table: skip then.
+  const gr = await sb.from('seed_grants').delete().in('user_id', userIds).select('id');
+  if (gr.error && gr.error.code !== '42P01' && gr.error.code !== 'PGRST205') throw new Error(`delete seed_grants: ${gr.error.message}`);
+  log('seed_grants rows', gr.data?.length ?? 0);
   log('seed_spend rows', (await must('delete seed_spend', sb.from('seed_spend').delete().in('user_id', userIds).select('id'))).length);
   log('typing_pings rows', (await must('delete typing_pings', sb.from('typing_pings').delete().in('user_id', userIds).select('id'))).length);
 
@@ -274,6 +283,14 @@ async function insertAll(sb: SupabaseClient, sc: Scenario) {
   await ins('lures', sc.lures);
   await ins('flight_reads', sc.reads);
   await ins('flight_swaps', sc.swaps);
+}
+
+/** --rich: one grant of RICH_SEEDS seeds for each demo account. A grant applies in all worlds (no world column). */
+async function insertGrants(sb: SupabaseClient, userIds: Record<string, string>, now: number) {
+  const rows = Object.values(userIds).map((user_id) => ({ user_id, amount: RICH_SEEDS, reason: 'seed --rich', at: now }));
+  const { error } = await sb.from('seed_grants').insert(rows).select();
+  if (error) throw new Error(`insert seed_grants: ${error.message} (is migration 0010_upgrades.sql on the database?)`);
+  console.log(`  inserted ${rows.length} seed_grants (${RICH_SEEDS} seeds each)`);
 }
 
 /**
@@ -317,6 +334,7 @@ async function main() {
     const sc = buildScenario({ world: WORLD, now, userIds, rigged, targetDepartsInMin: TARGET_IN_MIN, swapTag: SWAP_NOW ? `:now${now}` : undefined });
     if (SWAP_NOW) return insertSwapPair(null, sc);
     printSummary(sc);
+    if (RICH) console.log(`\n--rich: would insert ${DEMO_USERS.length} seed_grants rows of ${RICH_SEEDS} seeds (one for each demo account).`);
     console.log('\nAll rows validated with flightToInsert. Nothing was written.');
     return;
   }
@@ -361,6 +379,7 @@ async function main() {
   console.log(`\nResetting the seed data of the demo accounts, then inserting (world "${WORLD}")...`);
   await resetDemoData(sb, Object.values(userIds));
   await insertAll(sb, sc);
+  if (RICH) await insertGrants(sb, userIds, now);
 
   // The 'cam' demo account drives the clock (set_clock / reset_clock check this table).
   await must('directors', sb.from('directors').upsert({ user_id: userIds.cam }).select());

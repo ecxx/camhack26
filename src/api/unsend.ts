@@ -21,6 +21,7 @@ import { notifyConversationsChanged } from './conversations';
 import { createFlights } from './flights';
 import { requireClient, requireUserId, toContractError, unwrap } from './internal';
 import { pigeonJetLagged } from './jetlag';
+import { pigeonUpgrades } from './upgrades';
 import { pigeonStatuses } from './pigeons';
 import { fetchSwapsFor, storeSwaps } from './swaps';
 
@@ -99,13 +100,14 @@ export async function unsendMessage(input: UnsendInput): Promise<UnsendResult> {
     items = await Promise.all(
       plan.map(async ({ row, target, pigeon }) => {
         // Never rejects: a failed jet lag check gives false (TECH 8.10).
-        const jetLagged = await pigeonJetLagged(pigeon.id, departsAt);
+        const [jetLagged, upgrades] = await Promise.all([pigeonJetLagged(pigeon.id, departsAt), pigeonUpgrades(pigeon.id)]);
         const flight = await planInterceptFlight({
           id: newId(),
           target,
           pigeon: pigeonSpecFromRow(pigeon),
           departsAt,
           jetLagged,
+          upgrades,
         });
         return {
           flight: { ...flight, kind: 'intercept' as const, parentFlightId: target.id },

@@ -101,6 +101,7 @@ export async function planFlightImpl(
     chars: input.chars,
     jetLagged: input.jetLagged,
     canMarry: input.canMarry,
+    upgrades: input.upgrades,
     towns: TOWNS,
   };
   // First pass only yields the path (its scenic roll has its own RNG stream, so it is stable).
@@ -132,6 +133,7 @@ export async function planReturnFlightImpl(
     towns: TOWNS,
     speedMult: input.limping ? 0.5 : 1,
     jetLagged: input.jetLagged,
+    upgrades: input.upgrades,
     parentFlightId: parent.id,
   });
 }
@@ -155,6 +157,7 @@ export async function planInterceptFlightImpl(
     towns: TOWNS,
     speedMult: 1.25,
     jetLagged: input.jetLagged,
+    upgrades: input.upgrades,
     parentFlightId: target.id,
   });
   const hit = solveCatch(target, chaser);

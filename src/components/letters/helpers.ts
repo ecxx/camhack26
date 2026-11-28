@@ -21,6 +21,7 @@ export const TEXT_KIND: Record<EventKind, TextKind> = {
   plane: 'plane',
   dropped: 'dropped',
   married: 'married',
+  powerline: 'powerline',
 };
 
 /** Copy for the stop that a flight is in at `pos`, or null when the flight is moving. */
