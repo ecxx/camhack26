@@ -1,4 +1,4 @@
-# PigeonPost: Handoff to U2 (2026-11-28)
+# Crossed Wings: Handoff to U2 (2026-11-28)
 
 This document tells the U2 developer (or the U2 agent) the state of the project and the next work. Read it before you start. It follows the language rules in `CLAUDE.md`.
 
@@ -189,7 +189,7 @@ A live swap is rare. Two flights must pass within 3 km, and the chance is 15%. D
 `docs/TRACKER.md` lists the other open U2 tasks: 17 (jet lag in the flows), 12 (polish) and the removal of the two fallback files.
 
 Open points of tasks 18 and 19 (breadcrumbs and eggs):
-- Nobody saw the toasts "<name> followed the crumbs", "No pigeon came" and "The egg hatched" in the browser. Test these toasts again.
+- Nobody saw the toasts "<name> followed the crumbs", "No pigeon came" and "The egg hatched! Mind the shell." in the browser. Test these toasts again.
 - The test did not see the scatter button when the balance is less than 10.
 - A lure that another tab inserts shows when its wild flight arrives by Realtime. The `lures` table has no channel in the client.
 

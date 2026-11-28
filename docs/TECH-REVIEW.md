@@ -249,7 +249,7 @@ Keep the tracker and weather damage. Add explicit lines for these tasks:
 The versions are the values that `npm view` reported when the review was written. Check them again when you run `npm i`. The TypeScript and Vite major versions are recent. If a problem occurs, use the versions that the `create-vite` react-ts template pins.
 
 ```
-pigeonpost/
+crossed-wings/
   package.json
   vite.config.ts            # react plugin + @tailwindcss/vite + vitest config (test.environment: 'node')
   tsconfig.json

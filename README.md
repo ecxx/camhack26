@@ -1,6 +1,6 @@
-# PigeonPost
+# Crossed Wings
 
-PigeonPost is a messaging app where pigeons carry the messages. Each flight uses real distance and real weather.
+Crossed Wings is a messaging app where pigeons carry the messages. Each flight uses real distance and real weather.
 
 Read the design documents before you change the code:
 

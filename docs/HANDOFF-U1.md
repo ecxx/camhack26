@@ -1,4 +1,4 @@
-# PigeonPost: Handoff to U1 (2026-11-28)
+# Crossed Wings: Handoff to U1 (2026-11-28)
 
 This document tells the U1 developer (or the U1 agent) the state of the project and the next work. Read it before you start. It follows the language rules in `CLAUDE.md`. The U2 side has its own document: [HANDOFF-U2.md](HANDOFF-U2.md).
 

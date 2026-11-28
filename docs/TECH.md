@@ -1,4 +1,4 @@
-# PigeonPost – Tech Plan (24–36h, 2–4 devs)
+# Crossed Wings – Tech Plan (24–36h, 2–4 devs)
 
 **Core idea:** each flight is a pure function of `(route, departsAt, pigeon, seed)`. The system computes the whole timeline once, when it creates the flight, and stores it. Clients only interpolate from timestamps. There is no simulation server and no cron job that moves pigeons.
 
@@ -342,11 +342,11 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
   - The page polls the RPC every 5–10 seconds. The page computes positions locally.
 - On small screens, show a milestone list with a progress bar by default. Make the map optional, because WebGL can fail on older phones.
 - **Milestones** come from the timeline and the bundled town list:
-  1. "Collected from Cambridge loft".
-  2. "Departed".
-  3. "Passing <town>" (each time the nearest town changes, with a minimum of ~20 km between milestones).
+  1. "Scroll collected from Cambridge".
+  2. "Took to the skies".
+  3. "Spotted over <town>" (each time the nearest town changes, with a minimum of ~20 km between milestones).
   4. Event entries ("⚠️ Delayed: distracted by a Greggs").
-  5. "Out for delivery" (last 10 km).
+  5. "Out for delivery, circling for the window" (last 10 km).
   6. Delivered / Lost / Intercepted.
 - **ETA:**
   - Do not show the stored `arrives_at`, because it reveals future events.

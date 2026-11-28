@@ -1,4 +1,4 @@
-# PigeonPost: Handoff for the browser tests (2026-11-28)
+# Crossed Wings: Handoff for the browser tests (2026-11-28)
 
 This document tells a test agent how to test the app in a headless browser against the live database. Read all of it before you start. It follows the language rules in `CLAUDE.md`.
 

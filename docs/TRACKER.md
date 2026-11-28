@@ -1,4 +1,4 @@
-# PigeonPost: Task Tracker
+# Crossed Wings: Task Tracker
 
 This document gives all of the tasks for the project and the status of each task. Update the status when it changes. The task numbers in section 3 are the same as the numbers in [TECH.md §11](TECH.md).
 
@@ -29,7 +29,7 @@ In the Notes column, "⛔ Wait" identifies the part of a task that cannot start 
 | P6 | Move all of the documents into `docs/` | ✅ | `README.md` stays at the repo root. |
 | P7 | Add the ASD-STE100 rule to `CLAUDE.md` | ✅ | |
 | P8 | Rewrite all of the documents in ASD-STE100 | ✅ | Some headings changed: IDEA.md §3.1 is "Messages", and IDEA.md §3.4 and TECH.md §8.6 are "How to get more pigeons". |
-| P9 | Select the final name of the product | ⬜ | See [IDEA.md §7](IDEA.md). |
+| P9 | Select the final name of the product | ✅ | The name is "Crossed Wings" (2026-11-28). See [IDEA.md §7](IDEA.md). |
 
 ---
 
@@ -88,7 +88,7 @@ Each person works on a separate branch and merges to `main` with a pull request.
 | 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | 🔄 | The code is complete: `planInterceptFlight`, `canIntercept` and the race camera (U1), and `unsendMessage` (U2). `unsendMessage` now plans the interceptors before the first insert. `src/api/planFallback.ts` is not necessary now. `src/api/messages.ts` and `src/api/unsend.ts` still call `getPlanners()` from it. Call the contract planners directly. Then delete the file. Browser test T7 passes for the outcomes "Caught" and "Not caught" (2026-11-28). With a lead, the race shows on the map. Bug B7: the Unsend sheet said "can catch up" when the gap was too large. It is fixed and checked in a browser. |
 | 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | 🔄 | The weight meter, the 280-character limit and the ETA are complete. `useRouteWind` gives the tailwind for the ETA. The compose box passes it to `estimateEta` as `tailKmh`. Browser test T3 passes. Bug B6: the ETA in the chat bubble uses the base speed only. It is fixed and checked in a browser. |
 | 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | 🔄 | Done: `rig-seeds.ts`, real fixtures, `seed.ts` (`--dry-run`, `--world`) and `npm run e2e` (a live test of the data flow). The seed script ran one time. The seed has a wild pigeon, a lure and an egg. The scenario has a swapped pair. |
-| 12 | Polish: sprites for each flight kind, sounds, toasts | Both | 3 | ⬜ | The redesign added a toast system (`useToast` in `src/ui/Shell.tsx`) and toast copy (`src/copy/templates.ts`). The app has no sounds. |
+| 12 | Polish: sprites for each flight kind, sounds, toasts | Both | 3 | ⬜ | The redesign added a toast system (`useToast` in `src/ui/Shell.tsx`) and toast copy (`src/copy/templates.ts`). The app has no sounds. Branch `brand/crossed-wings` renames the product to Crossed Wings. It also gives a whimsical tone to all of the player text. It adds a 404 page. |
 | 12a | RLS policies, migrations, RPCs, Realtime publication | U2 | 4 | ✅ | Migrations `0001` to `0007` are on the live database. `npm run e2e` checks the RLS rules and the `find_or_create_direct` RPC. |
 | 12b | Integration and bug fixes | Both | 6 | 🔄 | `main` contains all of the U1 and U2 work (2026-11-28). The merge had one conflict, in this file. Two fixes went into `src/api/pigeons.ts` (a caught target pigeon is `waiting` from `caughtAt`). PR #1 (login and logout) is on `main`. On `b00d0fb`: typecheck, lint, 329 tests, the build, the seed dry run and the rig check pass. |
 | 12d | Port the UI redesign from `design/` into the app | Both | – | ✅ | On `main` (2026-11-28). Typecheck, lint, 323 tests and the build pass. All dev tools are under `/secrets/` (`/secrets/director`, `/secrets/users`, `/secrets/kit`). The player screens have no dev controls. `src/map/maplibre.ts` sets the MapLibre worker URL. Without it, no map loads. The director clock works in a browser. Not done: swap and jet-lag cards, breadcrumbs, eggs, the seed ledger and the message preview in the inbox list. These need new data from `src/api`. |
@@ -107,7 +107,7 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 | 17 | Jet lag: time zone at signup, slow multiplier, body-clock timestamps | U2 | 1.5 | 🔄 | Priority 3. U1 part done: `offsetHoursBetween`, `jetlagUntil`, `isPigeonJetLagged`, and `jetLagged?` in `PlanReturnInput` and `PlanInterceptInput`. U2 part: the loft (`Pigeons.tsx`) shows the jet lag. Not done: `messages.ts`, `receipts.ts` and `unsend.ts` do not pass `jetLagged`, and the chat has no body-clock timestamps. |
 | 20 | Scenic routes | U1 | 2 | ✅ | `buildFlight` draws 1–3 waypoints from the `scenic` stream. Each waypoint is offset up to 25% of the distance. A quadratic Bézier passes through each waypoint. The path has 150 points or fewer. The rig is re-run: 3 rigged seeds changed. |
 | 18 | Seeds and breadcrumbs (wild pigeon flights) | U2 | 2 | ✅ | On `main` (branch `u2/breadcrumbs-eggs`). `src/api/lures.ts`: `scatterBreadcrumbs`, `useLures`, `useLureSweeper` (INTERFACE §11.1.1). `/loft` has the scatter button and a "Breadcrumbs out" card for each lure in the air. The sweeper in `Shell` inserts the wild pigeon when the flight lands. A lost lure shows "No pigeon came". Browser test: a scatter, the landing and the wild pigeon (one time) pass. The "followed the crumbs" toast and the lost path are not seen in the browser. |
-| 19 | Eggs and hatch | U2 | 1.5 | ✅ | On `main` (branch `u2/breadcrumbs-eggs`). `src/api/eggs.ts`: `useEggs`, `useEggSweeper` and the pure rules (INTERFACE §11.1.1). The sweeper lays an egg for the latest milestone only (5 delivered deliveries each), and hatches the chick at `hatch_at`. `/loft` shows an egg card with the parent and the time until the egg hatches. Browser test: the chicks of Gordon, Pavarotti and Biscuit exist one time each. The "The egg hatched" toast is not seen in the browser. |
+| 19 | Eggs and hatch | U2 | 1.5 | ✅ | On `main` (branch `u2/breadcrumbs-eggs`). `src/api/eggs.ts`: `useEggs`, `useEggSweeper` and the pure rules (INTERFACE §11.1.1). The sweeper lays an egg for the latest milestone only (5 delivered deliveries each), and hatches the chick at `hatch_at`. `/loft` shows an egg card with the parent and the time until the egg hatches. Browser test: the chicks of Gordon, Pavarotti and Biscuit exist one time each. The "The egg hatched! Mind the shell." toast is not seen in the browser. |
 | | **Tier 1 total** | | **≈15** | | |
 
 ### 3.3 Stretch
