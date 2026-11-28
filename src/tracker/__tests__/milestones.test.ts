@@ -70,6 +70,13 @@ describe('buildMilestones', () => {
     const after = buildMilestones({ flight: lost, now: lost.arrivesAt + 1, towns });
     expect(after.some((x) => /lost/i.test(x.label))).toBe(true);
   });
+  it('has no emoji in the labels and keeps the engine event for the icon', () => {
+    const lost = find((x) => x.outcome === 'lost', 4);
+    const m = buildMilestones({ flight: lost, now: lost.arrivesAt + 1, towns });
+    for (const x of m) expect(x.label).not.toMatch(/\p{Extended_Pictographic}/u);
+    expect(m.find((x) => x.kind === 'end')?.event).toBe('lost');
+    for (const x of m.filter((y) => y.kind === 'event')) expect(x.event).toBeDefined();
+  });
 });
 
 describe('computeEta', () => {

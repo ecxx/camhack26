@@ -8,6 +8,7 @@ import Pigeon from '../ui/Pigeon';
 import { Button, Card, Meter, cx } from '../ui/kit';
 import { PERSONALITY, skinOf } from '../ui/meta';
 import { clockText, dayText, durText } from '../ui/time';
+import { feedIcon } from '../map/eventKinds';
 import { buildMilestones, computeEta, progressFraction, type Milestone } from './milestones';
 
 const MultiFlightMap = lazy(() => import('../map/MultiFlightMap').then((m) => ({ default: m.MultiFlightMap })));
@@ -56,9 +57,9 @@ function iconOf(m: Milestone): IconName {
     case 'out_for_delivery':
       return 'envelope';
     case 'end':
-      return /lost|hawk/i.test(m.label) ? 'hawk' : /intercept|caught/i.test(m.label) ? 'target' : 'check';
+      return m.event === 'delivered' ? 'check' : feedIcon(m.event);
     default:
-      return /wind/i.test(m.label) ? 'wind' : /rain/i.test(m.label) ? 'rain' : 'warning';
+      return m.event ? feedIcon(m.event) : 'warning';
   }
 }
 
@@ -182,7 +183,7 @@ export default function TrackerView({ data, now }: { data: TrackerPayload; now: 
             <h2 className="mb-3 text-xl font-semibold">Journey so far</h2>
             <ol className="space-y-0" aria-label="Milestones">
               {list.map((m, i) => {
-                const warn = m.kind === 'event' || (m.kind === 'end' && /lost|hawk/i.test(m.label));
+                const warn = m.kind === 'event' || (m.kind === 'end' && m.event === 'lost');
                 return (
                   <li key={`${m.atMs}-${m.kind}-${i}`} className="relative flex gap-3 pb-4">
                     {i < list.length - 1 && <span className="absolute top-8 left-[15px] h-[calc(100%-1.5rem)] w-0.5 bg-ink/20" />}
