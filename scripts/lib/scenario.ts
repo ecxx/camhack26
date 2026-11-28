@@ -6,9 +6,10 @@
 //   - Flight length does not depend on the departure time (pigeons are fed, weather is re-based to the
 //     departure), so the scripted flights are placed BACKWARD from the moment that must be exact.
 //   - Ids are derived from (world, label), so a re-run makes the same ids and the same return seeds.
-//   - Not built yet, so not seeded: eggs, lures, wild pigeons, swaps (TRACKER tasks 16, 18, 19).
+//   - Not built yet, so not seeded: eggs, lures, wild pigeons (TRACKER tasks 18, 19).
 import {
   cyrb128,
+  detectSwap,
   effectiveEnd,
   solveCatch,
   type Flight,
@@ -23,11 +24,12 @@ import {
   type FlightInsert,
   type FlightInsertExtra,
   type FlightReadRow,
+  type FlightSwapRow,
   type MessageRow,
   type PigeonRow,
 } from '../../src/api/contract';
 import { derivePigeonStatusImpl } from '../../src/api/plan';
-import { DEMO_USERS } from './demo';
+import { DEMO_USERS, TOWNS } from './demo';
 import {
   HOUR,
   MIN,
@@ -71,6 +73,7 @@ export interface Scenario {
   messages: Msg[];
   flights: SeedFlight[];
   reads: FlightReadRow[];
+  swaps: FlightSwapRow[];
   /** Short facts for the summary (what was checked). */
   facts: string[];
   /** What the seed does not contain yet. */
@@ -144,11 +147,11 @@ export function buildScenario(input: ScenarioInput): Scenario {
     messages: [],
     flights: [],
     reads: [],
+    swaps: [],
     facts: [],
     skipped: [
       'eggs (task 19)',
       'lures and wild pigeons (task 18)',
-      'scroll swaps and flight_swaps rows (task 16)',
       'seed_spend rows (the balance is derived from landed returns)',
     ],
   };
@@ -392,6 +395,31 @@ export function buildScenario(input: ScenarioInput): Scenario {
     addFlight('new york return JET-LAGGED (nyc>cam)', ret, { conversationId: nConv, fromUser: uid('nyc'), toUser: uid('cam'), createdBy: uid('nyc') });
     out.reads.push({ flight_id: d.id, reader_id: uid('nyc'), read_at: retDep });
     out.facts.push(`jet-lagged return from New York: in the air now, lands at now+${((ret.arrivesAt - N) / HOUR).toFixed(0)} h (speed x0.7)`);
+  }
+
+  // --- (7) Scroll swap (TECH 8.9): bri -> edi and edi -> bri pass in mid-air 5 virtual minutes before now.
+  {
+    const sw = rigged.swap;
+    const dA = round(N - 5 * MIN - sw.swapAtMin * MIN);
+    const dB = round(dA + sw.gapMin * MIN);
+    const sConv = addConv('bri-edi', 'bri', ['bri', 'edi'], null);
+    const mA = addMsg('swapA', sConv, 'bri', BODIES.swapA, dA);
+    const mB = addMsg('swapB', sConv, 'edi', BODIES.swapB, dB);
+    const fA = buildDelivery({ id: id('flight:swapA'), seed: sw.a.seed, personality: sw.a.personality, pigeonId: pigeonId('bri-wallace'), from: 'bri', to: 'edi', chars: mA.body.length, departsAt: dA });
+    const fB = buildDelivery({ id: id('flight:swapB'), seed: sw.b.seed, personality: sw.b.personality, pigeonId: pigeonId('edi-irn'), from: 'edi', to: 'bri', chars: mB.body.length, departsAt: dB });
+    if (fA.outcome !== 'delivered' || fB.outcome !== 'delivered') throw new Error('A rigged swap flight is lost: run npx tsx scripts/rig-seeds.ts');
+    claim('bri-wallace', fA.departsAt, fA.arrivesAt, 'swapA');
+    claim('edi-irn', fB.departsAt, fB.arrivesAt, 'swapB');
+    addFlight('swap A (bri>edi)', fA, { conversationId: sConv, messageId: mA.id, fromUser: uid('bri'), toUser: uid('edi'), createdBy: uid('bri') });
+    addFlight('swap B (edi>bri)', fB, { conversationId: sConv, messageId: mB.id, fromUser: uid('edi'), toUser: uid('bri'), createdBy: uid('edi') });
+    // Same call as the app (detectSwap with the rigged seed). The row is stored and never computed again.
+    const s = detectSwap(fA, fB, sw.swapSeed, [], TOWNS);
+    if (!s) throw new Error('The rigged swap seed does not swap: run npx tsx scripts/rig-seeds.ts');
+    out.swaps.push({ flight_a: s.flightA, flight_b: s.flightB, at: s.at, near_label: s.nearLabel });
+    out.facts.push(
+      `scroll swap: bri>edi and edi>bri passed ${s.distanceKm.toFixed(2)} km apart near ${s.nearLabel} at now-${((N - s.at) / MIN).toFixed(0)} min; ` +
+        `they land at now+${((fA.arrivesAt - N) / MIN).toFixed(0)} and now+${((fB.arrivesAt - N) / MIN).toFixed(0)} min`,
+    );
   }
 
   // ================================================================ history (forward from sentAt)

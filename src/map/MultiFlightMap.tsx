@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import type { FlightRec, MultiFlightMapProps } from '../api/contract';
+import type { FlightRec, FlightSwapRow, MultiFlightMapProps } from '../api/contract';
 import towns from '../../fixtures/towns.json';
 import {
   effectiveEnd,
@@ -47,6 +47,14 @@ export function flightEndInfos(recs: readonly FlightRec[]): Map<string, FlightEn
   return new Map(all.map((f) => [f.id, flightEndInfo(f, byParent.get(f.id) ?? [])]));
 }
 
+/** Where the scrolls changed hands: the position of flight_a (or flight_b) at `swap.at`. null if neither flight is known. */
+export function swapPoint(swap: FlightSwapRow, recs: readonly FlightRec[]): { lng: number; lat: number } | null {
+  const rec = recs.find((r) => r.flight.id === swap.flight_a) ?? recs.find((r) => r.flight.id === swap.flight_b);
+  if (!rec) return null;
+  const p = positionAt(rec.flight, swap.at);
+  return { lng: p.lng, lat: p.lat };
+}
+
 /** How long an ended flight stays on the map: max(5 virtual minutes, 8 real seconds), in virtual ms. */
 export function graceMs(mult: number): number {
   return Math.max(5 * 60_000, 8_000 * Math.max(mult, 0));
@@ -90,13 +98,14 @@ export function MultiFlightMap({
   usersById,
   selectedFlightId = null,
   onSelectFlight,
+  swaps,
 }: MultiFlightMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const ends = useMemo(() => flightEndInfos(flights), [flights]);
 
-  const propsRef = useRef({ flights, pigeonsById, usersById, selectedFlightId, onSelectFlight, ends });
-  propsRef.current = { flights, pigeonsById, usersById, selectedFlightId, onSelectFlight, ends };
+  const propsRef = useRef({ flights, pigeonsById, usersById, selectedFlightId, onSelectFlight, ends, swaps });
+  propsRef.current = { flights, pigeonsById, usersById, selectedFlightId, onSelectFlight, ends, swaps };
 
   useEffect(() => {
     if (!container.current) return;
@@ -110,6 +119,7 @@ export function MultiFlightMap({
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
     const markers = new Map<string, Mk>();
+    const swapMarkers = new Map<string, maplibregl.Marker>();
     let ready = false;
     map.on('load', () => {
       map.addSource('remaining', { type: 'geojson', data: fc([]) });
@@ -223,6 +233,27 @@ export function MultiFlightMap({
           markers.delete(id);
         }
       }
+      // Swap icons: shown from `at` until both flights are off the map.
+      const shownSwaps = new Set<string>();
+      for (const s of propsRef.current.swaps ?? []) {
+        if (t < s.at || !(live.has(s.flight_a) || live.has(s.flight_b))) continue;
+        const key = `${s.flight_a}:${s.flight_b}`;
+        shownSwaps.add(key);
+        if (swapMarkers.has(key)) continue;
+        const pt = swapPoint(s, recs);
+        if (!pt) continue;
+        const el = document.createElement('div');
+        el.className = 'select-none text-2xl leading-none';
+        el.title = `Swapped scrolls near ${s.near_label}`;
+        el.textContent = '\u{1F500}';
+        swapMarkers.set(key, new maplibregl.Marker({ element: el }).setLngLat([pt.lng, pt.lat]).addTo(map));
+      }
+      for (const [key, m] of swapMarkers) {
+        if (!shownSwaps.has(key)) {
+          m.remove();
+          swapMarkers.delete(key);
+        }
+      }
       if (doPaths) {
         (map.getSource('flown') as maplibregl.GeoJSONSource).setData(fc(flown));
         (map.getSource('remaining') as maplibregl.GeoJSONSource).setData(fc(remaining));
@@ -260,6 +291,7 @@ export function MultiFlightMap({
     return () => {
       cancelAnimationFrame(raf);
       markers.forEach((m) => m.marker.remove());
+      swapMarkers.forEach((m) => m.remove());
       map.remove();
     };
   }, []);

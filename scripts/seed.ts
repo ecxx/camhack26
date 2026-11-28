@@ -12,14 +12,14 @@
 //     SUPABASE_SERVICE_ROLE_KEY=...
 //     DEMO_PASSWORD=...            (shared password for the 4 demo accounts)
 //
-// What it makes (TECH.md section 10): 4 demo users, 17 pigeons, 4 conversations (two 1:1 chats,
+// What it makes (TECH.md section 10): 4 demo users, 17 pigeons, 5 conversations (three 1:1 chats,
 // a chat with New York, a 3-person group), their messages, and the delivery and return flights.
 // The flights are built with the engine and the recorded fixtures, relative to the virtual "now"
 // of the chosen clock world. The rigged seeds come from scripts/rigged-seeds.json (rig-seeds.ts).
 //
 // Re-running is safe. The script first deletes the previous seed data of the 4 demo accounts
 // (and only theirs), then inserts the same rows again. All ids come from (world, label).
-// Not built yet, so not seeded: eggs, lures, wild pigeons, scroll swaps.
+// Not built yet, so not seeded: eggs, lures, wild pigeons.
 import { readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_USERS } from './lib/demo';
@@ -91,6 +91,7 @@ function printSummary(sc: Scenario) {
       returns: byKind('return'),
       intercepts: byKind('intercept'),
       reads: sc.reads.length,
+      swaps: sc.swaps.length,
     },
   ]);
   for (const f of sc.facts) console.log('  -', f);
@@ -219,6 +220,7 @@ async function insertAll(sb: SupabaseClient, sc: Scenario) {
   const flights = [...sc.flights].sort((a, b) => order[a.flight.kind] - order[b.flight.kind]);
   await ins('flights', flights.map((f) => f.row), 8);
   await ins('flight_reads', sc.reads);
+  await ins('flight_swaps', sc.swaps);
 }
 
 // ---------------------------------------------------------------- main

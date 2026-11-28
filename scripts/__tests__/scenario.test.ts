@@ -63,8 +63,9 @@ describe('rigged seeds', () => {
     expect(hits / n).toBeGreaterThanOrEqual(0.75);
   });
 
-  it('the swap seed is not built yet', () => {
-    expect(rigged.swap).toBeNull();
+  it('the swap seed crosses within 3 km and rolls below 0.15', () => {
+    expect(rigged.swap.distanceKm).toBeLessThan(3);
+    expect(rigged.swap.swapRoll).toBeLessThan(0.15);
   });
 });
 
@@ -100,6 +101,18 @@ describe('buildScenario', () => {
     expect(short.flight.departsAt).toBeGreaterThan(long.flight.departsAt);
     expect(short.flight.arrivesAt).toBeLessThan(long.flight.arrivesAt);
     expect(sc.messages.find((m) => m.body === BODIES.short)!.reply_to).toBe(sc.messages.find((m) => m.body === BODIES.long)!.id);
+  });
+
+  it('has one canonical swap row for the swapped pair, in the past', () => {
+    expect(sc.swaps).toHaveLength(1);
+    const [s] = sc.swaps;
+    expect(s.flight_a < s.flight_b).toBe(true);
+    expect(Number.isInteger(s.at)).toBe(true);
+    expect(s.at).toBeLessThan(NOW);
+    const ids = sc.flights.map((f) => f.flight.id);
+    expect(ids).toContain(s.flight_a);
+    expect(ids).toContain(s.flight_b);
+    expect(s.near_label.length).toBeGreaterThan(0);
   });
 
   it('lands the "Seen" return 3 virtual minutes after now', () => {

@@ -10,12 +10,14 @@
 //   2. replyOvertakes seeds for a long message (250 chars) and a short reply, sent later, that lands first.
 //   3. greggsMid      a flight that stands at a Greggs in the middle of its route.
 //   4. lost           a flight that a hawk takes (outcome lost).
-//   5. swap           NOT built yet (TRACKER task 16). The entry stays null.
+//   5. swap           two opposite flights (bri -> edi, edi -> bri) that pass within 3 km in mid-air, and a
+//                     swap seed whose roll is below 0.15. The seed scenario inserts the flight_swaps row.
 import { writeFileSync, readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { kmAt, solveCatch, type Flight, type Personality } from '../src/engine';
+import { closestApproach, detectSwap, kmAt, makeRng, solveCatch, type Flight, type Personality } from '../src/engine';
 import { BODIES } from './lib/script';
+import { TOWNS } from './lib/demo';
 import { MIN, buildChaser, buildDelivery, durationMs, stallsOf } from './lib/flights';
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), 'rigged-seeds.json');
@@ -182,6 +184,45 @@ function rigLost() {
   throw new Error('No lost-flight seed found');
 }
 
+// ---------------------------------------------------------------- 5. scroll swap (TECH 8.9)
+function rigSwap() {
+  for (let i = 0; i < 600; i++) {
+    const seedA = `rig-swapA-${i}`;
+    const seedB = `rig-swapB-${i}`;
+    const a = buildDelivery({ id: 'sa', seed: seedA, personality: 'loyal', from: 'bri', to: 'edi', chars: BODIES.swapA.length, departsAt: T0 });
+    if (a.outcome !== 'delivered') continue;
+    for (let gap = 0; gap <= 90; gap += 10) {
+      const b = buildDelivery({ id: 'sb', seed: seedB, personality: 'showoff', from: 'edi', to: 'bri', chars: BODIES.swapB.length, departsAt: T0 + gap * MIN });
+      if (b.outcome !== 'delivered') break;
+      const ca = closestApproach(a, b);
+      if (!ca || ca.distanceKm >= 2) continue;
+      // Both must be well inside their flights: 30% to 70% of each.
+      const fa = (ca.at - a.departsAt) / (a.arrivesAt - a.departsAt);
+      const fb = (ca.at - b.departsAt) / (b.arrivesAt - b.departsAt);
+      if (fa < 0.3 || fa > 0.7 || fb < 0.3 || fb > 0.7) continue;
+      for (let j = 0; j < 200; j++) {
+        const swapSeed = `rig-swap-${i}-${j}`;
+        const roll = makeRng(swapSeed, 'swap').next();
+        if (roll >= 0.15) continue;
+        const s = detectSwap(a, b, swapSeed, [], TOWNS);
+        if (!s) continue;
+        return {
+          route: 'bri<->edi',
+          a: { seed: seedA, personality: 'loyal', chars: BODIES.swapA.length, flightMin: +(durationMs(a) / MIN).toFixed(0) },
+          b: { seed: seedB, personality: 'showoff', chars: BODIES.swapB.length, flightMin: +(durationMs(b) / MIN).toFixed(0) },
+          gapMin: gap,
+          swapAtMin: +((ca.at - a.departsAt) / MIN).toFixed(1),
+          distanceKm: +ca.distanceKm.toFixed(2),
+          swapSeed,
+          swapRoll: +roll.toFixed(4),
+          nearLabel: s.nearLabel,
+        };
+      }
+    }
+  }
+  throw new Error('No swap seeds found');
+}
+
 function main() {
   const t0 = performance.now();
   const result = {
@@ -191,8 +232,7 @@ function main() {
     replyOvertakes: rigReply(),
     greggsMid: rigGreggsMid(),
     lost: rigLost(),
-    swap: null as null,
-    swapNote: 'Not built yet (TRACKER task 16: swap detection). No seed searched.',
+    swap: rigSwap(),
   };
   const json = JSON.stringify(result, null, 2) + '\n';
   if (process.argv.includes('--check')) {
