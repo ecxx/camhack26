@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useConversations, useMyFlights, usePigeons, usePigeonStatuses, useSession, useUsers, type ConversationSummary, type FlightRec, type PigeonRow, type UserRow } from '../api/contract';
+import { useConversations, useMyFlights, usePigeons, useSession, useUsers, type ConversationSummary, type FlightRec, type PigeonRow, type UserRow } from '../api/contract';
 import { useNow } from '../clock';
 import { positionAt, type EventKind } from '../engine';
 import { eventText } from '../copy/templates';
@@ -161,7 +161,6 @@ export function useAirFlights() {
   const nowMs = useNow(1000);
   const pigeons = usePigeons();
   const flights = useMyFlights();
-  const statuses = usePigeonStatuses();
 
   const pigeonById = useMemo(() => new Map(pigeons.data.map((p) => [p.id, p])), [pigeons.data]);
   // Only my own flights: the flight must use one of my pigeons.
@@ -172,8 +171,7 @@ export function useAirFlights() {
   const users = useUsers(userIds);
   const userById = useMemo(() => new Map<string, UserRow>(users.data.map((u) => [u.id, u])), [users.data]);
   const placeOf = (id: string | null) => (id ? userById.get(id)?.home_label : undefined);
-  const home = statuses.data.filter((p) => p.status === 'home').length;
-  return { nowMs, out, pigeonById, placeOf, home };
+  return { nowMs, out, pigeonById, placeOf };
 }
 
 /** Letters pages: the list of conversations on the left, the open page (outlet) on the right. */
@@ -183,7 +181,7 @@ export default function LettersLayout() {
   const session = useSession();
   const myId = session.userId;
   const convs = useConversations();
-  const { nowMs, out, pigeonById, placeOf, home } = useAirFlights();
+  const { nowMs, out, pigeonById, placeOf } = useAirFlights();
 
   const outByConv = new Map<string, number>();
   for (const r of out) if (r.meta.conversationId) outByConv.set(r.meta.conversationId, (outByConv.get(r.meta.conversationId) ?? 0) + 1);
@@ -220,9 +218,6 @@ export default function LettersLayout() {
             <div>
               <h1 className="text-3xl font-bold md:text-4xl">Letters</h1>
               <Squiggle />
-              <p className="mt-2 text-ink-soft">
-                {out.length} out · {home} at home
-              </p>
             </div>
             <LinkButton to="/new" tone="coral" size="lg">
               <Icon name="pen" size={20} /> New letter
