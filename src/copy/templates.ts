@@ -301,6 +301,8 @@ export const wildArrivedToast = (pigeon: string) => ({ title: `${pigeon} followe
 // ---------------------------------------------------------------- sign-up (name and password)
 
 export const signupCopy = {
+  passwordTitle: 'Lock your loft',
+  passwordIntro: (name: string) => `Pick a password, ${name}. Your pigeons only open the door for you.`,
   passwordPlaceholder: 'Password',
   passwordLabel: 'Password',
   passwordHint: (min: number) => `At least ${min} characters. You need it to sign in again on another device.`,
