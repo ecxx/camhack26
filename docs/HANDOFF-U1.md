@@ -43,9 +43,8 @@ The rebrand to "CrossedWings" is on `main` (branch `brand/crossed-wings`). It ch
 
 ## 3. Next work
 
-Use one branch for each task. Orders 1 to 4 are the last batch. They are done, except for two small items:
+Use one branch for each task. Orders 1 to 4 are the last batch. They are done, except for one small item:
 - Task 17: the live test with `edi` and `nyc` (§3.2).
-- Task 16: the decision about bug M2 (the pin of Irn covers the swap icon).
 
 The new work is order 5, task 21 (§3.5).
 
@@ -54,7 +53,7 @@ The new work is order 5, task 21 (§3.5).
 | 1 | Remove the two fallback files (notes of tasks 7 and 9) | `u1/remove-fallbacks` | §3.1 | Done |
 | 2 | Task 17: jet lag in the flows and body-clock timestamps | `u1/jetlag-flows` | §3.2 | Live test not done |
 | 3 | Task 6: check the hunger values | `u1/hunger-check` | §3.3 | Done |
-| 4 | Task 16: see the swap icon on the map | `u1/swap-icon-test` | §3.4 | M2 not decided |
+| 4 | Task 16: see the swap icon on the map | `u1/swap-icon-test` | §3.4 | Done (M2 fixed) |
 | 5 | Task 21: upgrades (battery pack, government drone) | `u1/upgrades` | §3.5 | Not started |
 
 §3.1 to §3.4 stay here as a record.

@@ -274,6 +274,8 @@ export function MultiFlightMap({
         if (!pt) continue;
         const host = createPinHost('size-9');
         host.el.title = propsRef.current.swapTitle;
+        // Above the other pins (1), below the selected pin (10): a stalled pigeon on the swap point must not hide it (M2).
+        host.el.style.zIndex = '5';
         host.update('swap', <SwapPin />);
         swapMarkers.set(key, { marker: new maplibregl.Marker({ element: host.el }).setLngLat([pt.lng, pt.lat]).addTo(map), host });
       }
