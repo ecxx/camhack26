@@ -125,11 +125,12 @@ const chaserOf = (input: PlanInterceptInput): Flight => ({
   parentFlightId: input.target.id,
 });
 
-function setup(opts: { target?: FlightRow; children?: FlightRow[]; message?: MessageRow; flightsInsert?: (c: FakeCall) => FakeResult } = {}) {
+function setup(opts: { target?: FlightRow; children?: FlightRow[]; message?: MessageRow; flightsInsert?: (c: FakeCall) => FakeResult; swaps?: unknown[] } = {}) {
   const target = opts.target ?? targetRow();
   const fake = fakeClient((call) => {
     if (call.table === 'messages' && call.op === 'select') return { data: opts.message ?? original, error: null };
     if (call.table === 'messages' && call.op === 'insert') return { data: call.payload, error: null };
+    if (call.table === 'flight_swaps') return { data: opts.swaps ?? [], error: null };
     if (call.table === 'users') return { data: me, error: null };
     if (call.table === 'pigeons') return { data: [pigeon('p-free')], error: null };
     if (call.table === 'flights' && call.op === 'insert') {
@@ -194,6 +195,12 @@ describe('unsendMessage', () => {
     expect(plan.mock.calls[0][0].target.id).toBe('f-target');
     expect(res.systemMessage).toEqual(sys);
     expect(res.intercepts[0].flight.parentFlightId).toBe('f-target');
+  });
+
+  it('is refused when a target has a flight_swaps row, before any insert', async () => {
+    const { calls } = setup({ swaps: [{ flight_a: 'f-target', flight_b: 'z', at: 1, near_label: 'x' }] });
+    await expect(unsendMessage(input)).rejects.toMatchObject({ code: 'invalid' });
+    expect(calls.filter((c) => c.op === 'insert')).toHaveLength(0);
   });
 
   it('is refused when canIntercept is false, before any insert', async () => {

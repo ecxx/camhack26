@@ -628,6 +628,12 @@ export interface ViewerMessage {
   body: string;
   /** received only: the rain damage of my copy. null when the rain did not change the text. */
   rain: RainDamage | null;
+  /**
+   * received only: set when my delivery pigeon swapped scrolls before it landed (TECH 8.9). `body` is then
+   * the carried message. `own` is true when the carried message is one that I sent. The swap place
+   * (near_label) is never given to the recipient. Absent or null: no swap.
+   */
+  swap?: { at: number; own: boolean } | null;
 }
 
 /**
@@ -640,6 +646,12 @@ export interface ViewerMessage {
  * until the flight row exists, so a messages event alone is not enough).
  */
 export { useMessages } from './messages';
+
+/**
+ * Live flight_swaps rows where flight_a or flight_b is in `flightIds` (RLS shows a row to the parties of
+ * one of the two flights). Adds rows that Realtime inserts. `at` is a number (virtual ms).
+ */
+export { useSwaps } from './swaps';
 
 /** Pure. Receipt of one delivery (TECH 8.1). returnFlight null = not created yet. */
 export { deriveReceipt } from './derive';
@@ -854,7 +866,8 @@ export interface UnsendResult {
  * Steps: check canIntercept for each target, insert ONE system message (is_system = true,
  * reply_to = messageId), call planInterceptFlight for each target, insert the intercept flights with
  * createFlights (message_id = system message, to_user = recipient, parent = target).
- * Throws 'invalid' when canIntercept is false, 'forbidden' on an RLS refusal.
+ * Throws 'invalid' when canIntercept is false or a target has a flight_swaps row, 'forbidden' on an RLS refusal.
+ * After the flights, it calls storeSwaps for the new intercept flights (a swap error never fails the unsend).
  * A caught target gets its return flight later through ensureReturnFlight (the sweeper).
  */
 export { unsendMessage } from './unsend';

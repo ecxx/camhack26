@@ -200,6 +200,7 @@ Serves TECH.md section 2.1, section 3.1 and section 9 (Realtime).
 | `createFlights(items)` | Inserts several flights in one request. All or none. Same `23505` rule. | `sendMessage`, `unsendMessage` | same |
 | `useMyFlights()` | Returns every flight that RLS allows me to read. Sorted by `departsAt`. Live. | the U1 map, `usePigeonStatuses`, `useMessages` | `network` |
 | `useConversationFlights(conversationId)` | Returns the flights of one conversation. A filter over the store of `useMyFlights`. | chat page | `network` |
+| `useSwaps(flightIds)` | Returns the `FlightSwapRow[]` where `flight_a` or `flight_b` is in `flightIds`. Live (Realtime `INSERT`). `at` is a number (virtual ms). | `useMessages`, chat page, `Home` map | `network` |
 | `useFlight(flightId)` | Returns one flight, or `null`. | tracker link, selection | `network` |
 
 `useMyFlights` returns more than my own flights. RLS also lets me read all flights of my conversations. In a group, this includes the flights to other members. The map can show them. The inbox must use only the flights where `meta.toUser` is me.
@@ -225,12 +226,21 @@ Input of `planSwap`: `newFlight` is the flight that the caller just planned. `ot
 
 Rules for the swap, for U2:
 1. Plan the new flight with `planFlight` or `planInterceptFlight`.
-2. Call `planSwap`. Use `useConversationFlights` to get `others`.
+2. Call `planSwap`. Use `storeSwaps` (in `src/api/swaps.ts`) to get `others` and to insert the row.
 3. Insert the new flight first. Insert the `flight_swaps` row second. The row has foreign keys to both flights.
 4. Do not call `planSwap` again for a flight that has a swap row. The row is the decision.
 5. Use `carriedMessageId` to find the message that a recipient reads. Show the message only after the flight lands.
 6. Pass the `flight_swaps` rows to `MultiFlightMap` in the optional `swaps` prop. The map shows an icon at the swap point.
 7. Disable unsend on a flight that has a swap row (`canIntercept` cannot see swaps).
+
+`storeSwaps(newRecs)` runs after `createFlights` in `sendMessage`, `retryDeliveries` and `unsendMessage`. It keeps in `others` only the flights that agree with all of these conditions:
+- The kind is `delivery` or `intercept`.
+- The flight is in the air at `now()`.
+- The flight has no `flight_swaps` row.
+- The flight is not the new flight.
+- The `message_id` is not the `message_id` of the new flight. Sibling deliveries of a group and the intercept flights of one unsend have the same `message_id`.
+
+If the insert gives `23505`, `storeSwaps` ignores it. A swap error never fails a send or an unsend. `storeSwaps` writes the error to the console and shows no toast.
 
 Input of `planFlight`: `{ id, pigeon: PigeonSpec, origin, dest, departsAt, chars, jetLagged? }`. The caller builds `PigeonSpec` with `pigeonSpecFromRow`.
 
@@ -313,6 +323,20 @@ A new conversation also needs two steps. Insert the conversation. Then insert al
 - Each sent message holds one `Receipt` for each other member (section 8.3).
 - The UI shows the "sent at" stamp from `sent_at` and `sender_tz`.
 - A system message arrives with its `intercept` flight. It is in the list of a recipient only if the target escaped.
+- A received message comes from one delivery flight to me. The list can hold the same message two times: one time as sent and one time as received (see section 8.2.2).
+
+#### 8.2.2 Scroll swaps
+
+Serves TECH.md section 8.9.
+
+- `useMessages` reads the swaps with `useSwaps` and gives them to `buildViewerMessages` in the optional `swaps` input.
+- For a received delivery, the message is `carriedMessageId(rec, swap, otherRec)`. If the swap is before the landing, the recipient reads the message of the other flight.
+- `body` is the carried message, damaged by the rain of my own flight (`rec.flight`).
+- `ViewerMessage.swap` is `{ at, own }` when the carried message is not the message of my flight. Otherwise it is absent or `null`. `own` is `true` when I sent the carried message.
+- The UI shows the label *"🔀 This pigeon seems to have swapped scrolls with another pigeon"*. If `own` is `true`, it also shows `swapCard()`.
+- `near_label` is not in `ViewerMessage`. The recipient must not learn the route of the pigeon of another user.
+- The receipts of the sender do not change.
+- In a 1:1 crossing, the carried message can be a message that I sent. The list holds it two times: one sent message and one received scroll. The two items have the same `message.id`. Use `direction` and `flight` to make a key.
 
 #### 8.2.1 Rain damage
 
@@ -366,11 +390,13 @@ Serves TECH.md section 8.3.
 | `unsendMessage({ messageId, targets })` | Unsends a message (steps below). | unsend sheet | `invalid`, `forbidden`, `network` |
 
 Steps:
+0. Select the `flight_swaps` rows of the targets. Throw `invalid` if a target has a row. A swapped flight cannot be chased. Do this before the first insert.
 1. For each target, check `canIntercept(flight, now())`. Check that the pigeon is `home`.
 2. For each target, call `planInterceptFlight`. Do this before the first insert. If a plan fails, nothing is written.
 3. Insert one system message. Set `is_system` to `true`, `reply_to` to the original, and the body to *"please ignore my last message"*.
 4. Insert the intercept flights with `createFlights`. Set `kind` to `intercept` and `parentFlightId` to the target. Set `messageId` to the system message. Set `fromUser` to me. Set `toUser` to the recipient of the target.
-5. Return the system message and the flights.
+5. Call `storeSwaps` for the new intercept flights. A swap error does not fail the unsend.
+6. Return the system message and the flights.
 
 Nothing updates the target flight. The effective end of the target is the `caughtAt` of its interceptor. The engine function `effectiveEnd` computes it. The map and `useMessages` use this function.
 
@@ -549,6 +575,7 @@ Return flights, receipts, interception, typing pings and seeds are not in milest
 |---|---|
 | Receipts (TRACKER task 7) | `markRead`, `ensureReturnFlight`, `useReturnSweeper`, `deriveReceipt`, `planReturnFlight` |
 | Interception (task 9) | `unsendMessage`, `planInterceptFlight`, `canIntercept` |
+| Scroll swaps (task 16) | `useSwaps`, `storeSwaps`, `planSwap`, `carriedMessageId` |
 | Typing indicator (task 8) | `sendTypingPing`, `useTypingIndicator` |
 | Seeds and feed (task 18) | `getSeedBalance`, `useSeedBalance`, `spendSeeds`, `feedPigeon` |
 | Tracker page (task 14) | `getTracker` |

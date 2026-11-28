@@ -22,8 +22,10 @@ import {
 } from '../engine';
 import {
   TYPING_PING_SPEED_KMH,
+  carriedMessageId,
   type FlightReadRow,
   type FlightRec,
+  type FlightSwapRow,
   type MessageRow,
   type RainDamage,
   type Receipt,
@@ -83,10 +85,14 @@ export interface BuildViewerMessagesInput {
   reads: readonly FlightReadRow[];
   memberIds: readonly string[];
   nowMs: number;
+  /** flight_swaps rows of these flights (TECH 8.9). Default: none. */
+  swaps?: readonly FlightSwapRow[];
 }
 
 export function buildViewerMessages(input: BuildViewerMessagesInput): ViewerMessage[] {
   const { viewerId, messages, flights, reads, memberIds, nowMs } = input;
+  const swaps = input.swaps ?? [];
+  const messageById = new Map(messages.map((m) => [m.id, m]));
   const allFlights = flights.map((r) => r.flight);
   const others = memberIds.filter((id) => id !== viewerId);
 
@@ -154,12 +160,38 @@ export function buildViewerMessages(input: BuildViewerMessagesInput): ViewerMess
       });
       continue;
     }
-    const rec = deliveryFor(message.id, viewerId);
-    if (!rec) continue;
+    // A received scroll is built from my delivery flight below (it can carry another message).
+  }
+
+  // Received scrolls: one for each delivery flight to me. A swap can make the flight carry another
+  // message (TECH 8.9), so the loop is over flights, not over messages. In a 1:1 crossing the carried
+  // message can be one that I sent: it shows once as sent and once as received (no dedupe by message id).
+  const swapOf = (flightId: string) => swaps.find((s) => s.flight_a === flightId || s.flight_b === flightId) ?? null;
+  for (const rec of flights) {
     const f = rec.flight;
+    if (f.kind !== 'delivery' || rec.meta.toUser !== viewerId || !rec.meta.messageId) continue;
+    const own = messageById.get(rec.meta.messageId);
+    if (!own || own.is_system) continue;
     if (f.outcome !== 'delivered' || nowMs < f.arrivesAt) continue;
     if (effectiveEnd(f, allFlights) < f.arrivesAt) continue;
-    // Each copy has its own flight, so each member gets its own damage (TECH 8.8).
+    const swap = swapOf(f.id);
+    const otherId = swap ? (swap.flight_a === f.id ? swap.flight_b : swap.flight_a) : null;
+    const otherRec = otherId ? flights.find((r) => r.flight.id === otherId) : undefined;
+    let message = own;
+    let swapInfo: ViewerMessage['swap'] = null;
+    if (swap && otherRec) {
+      const carriedId = carriedMessageId(
+        { message_id: rec.meta.messageId, arrives_at: f.arrivesAt },
+        swap,
+        { message_id: otherRec.meta.messageId ?? null },
+      );
+      const carried = carriedId ? messageById.get(carriedId) : undefined;
+      if (carried && carriedId !== rec.meta.messageId) {
+        message = carried;
+        swapInfo = { at: swap.at, own: carried.sender_id === viewerId };
+      }
+    }
+    // The carried body gets the damage of the flight that delivers it (TECH 8.8, 8.9).
     const rain = rainDamage(message.body, f);
     out.push({
       message,
@@ -170,6 +202,7 @@ export function buildViewerMessages(input: BuildViewerMessagesInput): ViewerMess
       receipts: {},
       body: rain ? rain.body : message.body,
       rain,
+      swap: swapInfo,
     });
   }
 

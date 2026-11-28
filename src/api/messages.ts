@@ -32,6 +32,7 @@ import { notifyConversationsChanged, useConversation } from './conversations';
 import { buildInterceptTeasers, buildViewerMessages, type InterceptTeaser } from './derive';
 import { createFlights, onFlightInsert, useConversationFlights } from './flights';
 import { pigeonStatuses } from './pigeons';
+import { storeSwaps, useSwaps } from './swaps';
 import { getPlanners } from './planFallback';
 import { requireClient, requireUserId, toContractError, uniqueChannelName, unwrap, useLive, useSessionState } from './internal';
 
@@ -152,7 +153,10 @@ async function planAndInsertDeliveries(
       };
     }),
   );
-  return createFlights(items);
+  const created = await createFlights(items);
+  // A swap error never fails the send: storeSwaps logs it and returns (TECH 8.9).
+  await storeSwaps(created);
+  return created;
 }
 
 /**
@@ -293,6 +297,8 @@ export function sameViewerMessages(a: readonly ViewerMessage[], b: readonly View
         (x.flight?.flight.id ?? null) === (y.flight?.flight.id ?? null) &&
         x.sortKey === y.sortKey &&
         x.replyPlaceholder === y.replyPlaceholder &&
+        x.body === y.body &&
+        (x.swap?.at ?? null) === (y.swap?.at ?? null) &&
         sameReceipts(x.receipts, y.receipts)
       );
     })
@@ -355,6 +361,13 @@ export function useMessages(conversationId: string): Live<ViewerMessage[]> {
   const conversation = useConversation(conversationId);
   const nowMs = useNow(500);
 
+  const flightIds = useMemo(() => flights.data.map((r) => r.flight.id), [flights.data]);
+  const swapsLive = useSwaps(flightIds);
+  // While the rows of a new flight id list load, keep the last rows: a swapped scroll must not flip.
+  const lastSwaps = useRef(swapsLive.data);
+  if (!swapsLive.loading) lastSwaps.current = swapsLive.data;
+  const swaps = lastSwaps.current;
+
   const memberIds = useMemo(
     () => (conversation.data?.members ?? []).map((u) => u.id),
     [conversation.data],
@@ -369,9 +382,10 @@ export function useMessages(conversationId: string): Live<ViewerMessage[]> {
             reads: reads.data,
             memberIds,
             nowMs,
+            swaps,
           })
         : [],
-    [me, messages.data, flights.data, reads.data, memberIds, nowMs],
+    [me, messages.data, flights.data, reads.data, memberIds, nowMs, swaps],
   );
   const data = useStable(next, sameViewerMessages);
 
@@ -379,11 +393,12 @@ export function useMessages(conversationId: string): Live<ViewerMessage[]> {
   const refetchReads = reads.refetch;
   const refetchFlights = flights.refetch;
   const refetchConversation = conversation.refetch;
+  const refetchSwaps = swapsLive.refetch;
   const refetch = useMemo(
     () => async () => {
-      await Promise.all([refetchMessages(), refetchReads(), refetchFlights(), refetchConversation()]);
+      await Promise.all([refetchMessages(), refetchReads(), refetchFlights(), refetchConversation(), refetchSwaps()]);
     },
-    [refetchMessages, refetchReads, refetchFlights, refetchConversation],
+    [refetchMessages, refetchReads, refetchFlights, refetchConversation, refetchSwaps],
   );
 
   const flightError = flights.error?.code === 'not_signed_in' ? null : flights.error;

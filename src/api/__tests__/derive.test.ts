@@ -155,6 +155,72 @@ describe('buildViewerMessages', () => {
   });
 });
 
+describe('scroll swaps (task 16)', () => {
+  const me = 'me';
+  const sam = 'sam';
+  const carol = 'carol';
+  const swap = (a: string, b: string, at: number) => ({ flight_a: a < b ? a : b, flight_b: a < b ? b : a, at, near_label: 'Liverpool' });
+  const base = { viewerId: me, reads: [], memberIds: [me, sam, carol] };
+  const mSam = msg('m-sam', sam, 0, { body: 'from sam' });
+  const mCarol = msg('m-carol', carol, 0, { body: 'from carol' });
+  const dSam = flight({ id: 'd-sam', arrivesAt: 2 * H });
+  const dCarol = flight({ id: 'd-carol', arrivesAt: 2 * H });
+  const flights = [rec(dSam, sam, me, 'm-sam'), rec(dCarol, carol, sam, 'm-carol')];
+
+  it('swap before the landing: the recipient sees the other message, with the swap flag and no place', () => {
+    const out = buildViewerMessages({ ...base, messages: [mSam, mCarol], flights, swaps: [swap('d-sam', 'd-carol', H)], nowMs: 3 * H });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ direction: 'received', body: 'from carol', swap: { at: H, own: false } });
+    expect(out[0].message.id).toBe('m-carol');
+    expect(JSON.stringify(out[0].swap)).not.toContain('Liverpool');
+  });
+
+  it('swap after the landing: the recipient sees the own message', () => {
+    const out = buildViewerMessages({ ...base, messages: [mSam, mCarol], flights, swaps: [swap('d-sam', 'd-carol', 2 * H)], nowMs: 3 * H });
+    expect(out.map((m) => m.message.id)).toEqual(['m-sam']);
+    expect(out[0].swap ?? null).toBeNull();
+  });
+
+  it('smudges the carried body with the damage of the delivering flight', () => {
+    const long = "Fancy a pint later at the Eagle on Bene't Street tonight with everyone?";
+    const wet = flight({ id: 'd-sam', arrivesAt: 2 * H, damage: 0.9, seed: 'wet' });
+    const fl = [rec(wet, sam, me, 'm-sam'), rec(dCarol, carol, sam, 'm-carol')];
+    const out = buildViewerMessages({
+      ...base,
+      messages: [mSam, msg('m-carol', carol, 0, { body: long })],
+      flights: fl,
+      swaps: [swap('d-sam', 'd-carol', H)],
+      nowMs: 3 * H,
+    });
+    expect(out[0].rain).toEqual(rainDamage(long, wet));
+    expect(out[0].rain).not.toBeNull();
+    expect(out[0].body).toBe(out[0].rain!.body);
+  });
+
+  it('1:1 crossing: my own message shows once as sent and once as a received scroll', () => {
+    const mMe = msg('m-me', me, 0, { body: 'from me' });
+    const dMe = flight({ id: 'd-me', arrivesAt: 2 * H });
+    const dBack = flight({ id: 'd-back', arrivesAt: 2 * H });
+    const fl = [rec(dMe, me, sam, 'm-me'), rec(dBack, sam, me, 'm-sam')];
+    const out = buildViewerMessages({ ...base, memberIds: [me, sam], messages: [mMe, mSam], flights: fl, swaps: [swap('d-me', 'd-back', H)], nowMs: 3 * H });
+    expect(out.map((m) => [m.message.id, m.direction])).toEqual([
+      ['m-me', 'sent'],
+      ['m-me', 'received'],
+    ]);
+    expect(out[1].swap).toEqual({ at: H, own: true });
+    expect(out[1].body).toBe('from me');
+    expect(out[1].flight?.flight.id).toBe('d-back');
+    // The sender receipt of the sent copy is unchanged.
+    expect(out[0].receipts[sam].state).toBe('in_flight');
+    // Sam gets the other way round: sam receives m-sam (own message) through d-me.
+    const sams = buildViewerMessages({ ...base, viewerId: sam, memberIds: [me, sam], messages: [mMe, mSam], flights: fl, swaps: [swap('d-me', 'd-back', H)], nowMs: 3 * H });
+    expect(sams.map((m) => [m.message.id, m.direction])).toEqual([
+      ['m-sam', 'sent'],
+      ['m-sam', 'received'],
+    ]);
+  });
+});
+
 describe('rain damage (task 15)', () => {
   const me = 'me';
   const sam = 'sam';
