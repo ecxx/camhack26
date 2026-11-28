@@ -198,9 +198,47 @@ These functions use the engine and Open-Meteo. They do not touch the database. E
 | `planFlight(input)` | Builds a delivery flight. Gets the weather (fixture fallback). Calls `buildFlight`. | `sendMessage` | never rejects for a weather error |
 | `planReturnFlight(input)` | Builds a return flight on the reversed and sliced path of the parent. The seed is `hash(parent.id + 'return')`. | `ensureReturnFlight` | none |
 | `planInterceptFlight(input)` | Builds an intercept flight on the path of the target with `speedMult` 1.25. Calls `solveCatch` once. Sets `caughtAt` and `catchKm`. | `unsendMessage` | none |
+| `planWildFlight(input)` | Builds a wild flight. See section 7.2.1. | breadcrumb flow | none |
+| `wildPersonality(lureId)` | Pure. Gives the personality of a wild pigeon. | the landing of a wild pigeon | none |
+| `hatchPersonality(eggId, parentPersonality)` | Pure. Gives the personality of a chick. It is the personality of the parent with a probability of 80%. | the hatch of an egg | none |
 | `canIntercept(target, nowMs)` | Pure. `true` if the target is not landed, not lost and has no swap. Uses `UNSEND_CUTOFF_MS`. | `unsendMessage`, the unsend button | none |
+| `isPigeonJetLagged(pigeonId, recs, tzByUser, departsAt)` | Pure. `true` if the last delivered `delivery` flight of the pigeon crossed at least 2 h of UTC offset and `departsAt` is before the end of the jet lag. `recs` is a `FlightRec[]`. `tzByUser` maps a user id to an IANA time zone. | `sendMessage`, `ensureReturnFlight`, `unsendMessage` | none |
+| `planSwap(newFlight, others, children)` | Pure. Compares a new flight with `others`. Returns a `FlightSwapRow` (`flight_a < flight_b`, `at`, `near_label`) or `null`. The roll is `makeRng(swapSeed, 'swap')`. The seed comes from the two flight ids, so the result is the same for the pair in any order. | `sendMessage`, `unsendMessage` | none |
+| `carriedMessageId(rec, swap, otherRec)` | Pure. Returns `otherRec.message_id` if `swap && swap.at < rec.arrives_at`. Else it returns `rec.message_id`. | the inbox, the message view | none |
+
+Input of `planSwap`: `newFlight` is the flight that the caller just planned. `others` are the flights of the same conversation that are in the air, of kind `delivery` or `intercept`. Do not pass a flight that has a `flight_swaps` row (a flight can swap one time only). `children` are the `intercept` flights of the new flight and of `others`.
+
+Rules for the swap, for U2:
+1. Plan the new flight with `planFlight` or `planInterceptFlight`.
+2. Call `planSwap`. Use `useConversationFlights` to get `others`.
+3. Insert the new flight first. Insert the `flight_swaps` row second. The row has foreign keys to both flights.
+4. Do not call `planSwap` again for a flight that has a swap row. The row is the decision.
+5. Use `carriedMessageId` to find the message that a recipient reads. Show the message only after the flight lands.
+6. Pass the `flight_swaps` rows to `MultiFlightMap` in the optional `swaps` prop. The map shows an icon at the swap point.
+7. Disable unsend on a flight that has a swap row (`canIntercept` cannot see swaps).
 
 Input of `planFlight`: `{ id, pigeon: PigeonSpec, origin, dest, departsAt, chars, jetLagged? }`. The caller builds `PigeonSpec` with `pigeonSpecFromRow`.
+
+`planReturnFlight` and `planInterceptFlight` also accept the optional `jetLagged?` (same meaning). The caller calls `isPigeonJetLagged` for the pigeon and passes the result. A jet-lagged flight has 0.7 times the speed and twice the stall rate.
+
+#### 7.2.1 Wild flights and eggs
+
+Input of `planWildFlight`: `{ id, ownerHome, departsAt }`. `ownerHome` is `[lng, lat]` of the loft.
+
+- The flight has `kind = 'wild'` and `pigeonId = null`.
+- The start is a random point 20 to 80 km from the loft. The RNG stream is `makeRng(id, 'wild')`.
+- The flight uses the normal engine, with events. It can be lost to a hawk.
+- Use the same uuid for the `lures` row and for the flight. Then the personality of the flight is `wildPersonality(lure id)`.
+- Set the meta of the flight: `toUser` = me, `fromUser` = `null`, `conversationId` = `null`, `createdBy` = me.
+
+Insert order for a breadcrumb lure:
+1. Call `spendSeeds('breadcrumbs', …)`.
+2. Insert the `wild` flight.
+3. Insert the `lures` row with `flight_id` set to the flight.
+
+`lures_insert` checks that the `wild` flight exists and that `to_user = auth.uid()`. The `flights_insert` policy needs `created_by = auth.uid()`, `to_user = auth.uid()` and `from_user` null for a `wild` flight. No migration is necessary.
+
+When the flight lands, create the pigeon with `source = 'wild'`, `lure_id` and `personality = wildPersonality(lure id)`. When an egg hatches, create the chick with `source = 'egg'`, `egg_id`, `parent_id` and `personality = hatchPersonality(egg id, parent personality)`.
 
 ### 7.3 Return flight values
 
@@ -343,7 +381,7 @@ Serves TECH.md section 8.5.
 
 Serves TECH.md section 2.3 and section 4.
 
-- `MultiFlightMap` takes `MultiFlightMapProps`. The main input is `flights: FlightRec[]` from `useMyFlights()`.
+- `MultiFlightMap` takes `MultiFlightMapProps`. The main input is `flights: FlightRec[]` from `useMyFlights()`. The optional `swaps: FlightSwapRow[]` shows a swap icon at each swap point.
 - The map shows one marker for each flight that is not yet over. It draws the path, the event feed and the interceptor.
 - The map reads time only with `now()` in the animation frame loop.
 - `DirectorPanel` calls `setClockMult` and `resetClock` from `src/clock`. These functions exist now.

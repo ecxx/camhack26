@@ -17,6 +17,9 @@ export const BODIES = {
   greggsMid: 'Leaving at 7am sharp. Bring coffee and a very large waterproof.',
   // Rigged: a flight that a hawk takes (bri -> cam).
   lost: 'Did you get my last three messages? Please say yes.',
+  // Rigged: two pigeons that swap scrolls in mid-air (bri -> edi and edi -> bri).
+  swapA: 'The pub quiz is on Friday. Gary is bringing his own pen.',
+  swapB: 'Trains are cancelled again. Do not wait for me at the station.',
 } as const;
 
 export interface RiggedSeeds {
@@ -43,7 +46,21 @@ export interface RiggedSeeds {
     stall: { startMin: number; durationMin: number };
   };
   lost: { seed: string; personality: 'lazy' | 'showoff' | 'loyal' | 'chaotic'; chars: number; lostAtMin: number };
-  swap: null;
+  swap: {
+    route: string;
+    /** bri -> edi */
+    a: { seed: string; personality: 'lazy' | 'showoff' | 'loyal' | 'chaotic'; chars: number; flightMin: number };
+    /** edi -> bri, departs `gapMin` after a */
+    b: { seed: string; personality: 'lazy' | 'showoff' | 'loyal' | 'chaotic'; chars: number; flightMin: number };
+    gapMin: number;
+    /** Minutes after a departs. */
+    swapAtMin: number;
+    distanceKm: number;
+    /** Seed for detectSwap: its 'swap' roll is below 0.15. */
+    swapSeed: string;
+    swapRoll: number;
+    nearLabel: string;
+  };
 }
 
 export const RIGGED_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../rigged-seeds.json');

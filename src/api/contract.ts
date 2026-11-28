@@ -22,10 +22,14 @@ import type { ClockRow } from '../clock';
 import { getTrackerImpl } from './tracker';
 import {
   canInterceptImpl,
+  carriedMessageIdImpl,
   derivePigeonStatusImpl,
+  isPigeonJetLaggedImpl,
   planFlightImpl,
   planInterceptFlightImpl,
   planReturnFlightImpl,
+  planWildFlightImpl,
+  planSwapImpl,
 } from './plan';
 
 export type { ClockRow };
@@ -642,6 +646,8 @@ export interface PlanReturnInput {
   fromKm?: number;
   /** Limping home (lost or caught pigeon): speed x 0.5. */
   limping?: boolean;
+  /** Pigeon is jet lagged at departsAt (TECH 8.10): speed x 0.7, double stall rate. Use isPigeonJetLagged. */
+  jetLagged?: boolean;
 }
 
 /** Build a return flight: reverse the sliced parent path, parentFlightId = parent.id, seed from parent.id + 'return'. */
@@ -656,6 +662,8 @@ export interface PlanInterceptInput {
   pigeon: PigeonSpec;
   /** Virtual ms, integer. Normally round(now()). */
   departsAt: number;
+  /** Pigeon is jet lagged at departsAt (TECH 8.10). Use isPigeonJetLagged. */
+  jetLagged?: boolean;
 }
 
 /**
@@ -666,12 +674,72 @@ export function planInterceptFlight(_input: PlanInterceptInput): Promise<Flight>
   return planInterceptFlightImpl(_input);
 }
 
+export interface PlanWildInput {
+  /** New uuid. Use the same uuid as the lure id: the personality comes from it. */
+  id: string;
+  /** [lng, lat] of the loft of the owner. */
+  ownerHome: LngLat;
+  /** Virtual ms, integer. Normally round(now()). */
+  departsAt: number;
+}
+
+/**
+ * Build a wild flight (kind 'wild', pigeonId null) from a random point 20 to 80 km away to the loft.
+ * U2 sets meta: toUser = me, fromUser null, conversationId null, createdBy = me (TECH 8.6).
+ */
+export function planWildFlight(_input: PlanWildInput): Promise<Flight> {
+  return planWildFlightImpl(_input);
+}
+
+export { wildPersonality, hatchPersonality } from '../engine';
+
 /**
  * Pure. true when an unsend is allowed for the flight at nowMs (TECH 8.3): not landed, not lost, no swap yet.
  * Time check only. It cannot see swaps: the caller must also check that `flight_swaps` has no row.
  */
 export function canIntercept(_target: Flight, _nowMs: number): boolean {
   return canInterceptImpl(_target, _nowMs, UNSEND_CUTOFF_MS);
+}
+
+/**
+ * Pure. true when the last delivery of the pigeon crossed at least 2 h of UTC offset (meta.fromUser to
+ * meta.toUser, offsets taken at its arrival) and departsAt is before arrivesAt + 2 h x hours crossed (TECH 8.10).
+ * `recs` is any list of flights. Only delivered `delivery` flights of this pigeon count. `tzByUser` maps a
+ * user id to an IANA time zone. An unknown user means no jet lag.
+ */
+export function isPigeonJetLagged(
+  _pigeonId: string,
+  _recs: readonly FlightRec[],
+  _tzByUser: Readonly<Record<string, string>>,
+  _departsAt: number,
+): boolean {
+  return isPigeonJetLaggedImpl(_pigeonId, _recs, _tzByUser, _departsAt);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Scroll swaps (owner U1 for the planning, U2 for the DB steps) - TECH 8.9
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Pure. Compare a new flight with the flights in the air of the same conversation. `others` must hold only
+ * flights of kind delivery or intercept that have no flight_swaps row yet. `children` are the intercept
+ * flights of all of them. Returns the flight_swaps row to insert (flight_a < flight_b), or null.
+ * The decision is stored: never call it again for a pair that is inserted.
+ */
+export function planSwap(_newFlight: Flight, _others: readonly Flight[], _children: readonly Flight[]): FlightSwapRow | null {
+  return planSwapImpl(_newFlight, _others, _children);
+}
+
+/**
+ * Pure. The message that the flight `rec` delivers. If the swap happened before rec lands, it is the
+ * message of `otherRec`. Otherwise it is the own message.
+ */
+export function carriedMessageId(
+  _rec: Pick<FlightRow, 'message_id' | 'arrives_at'>,
+  _swap: Pick<FlightSwapRow, 'at'> | null,
+  _otherRec: Pick<FlightRow, 'message_id'>,
+): string | null {
+  return carriedMessageIdImpl(_rec, _swap, _otherRec);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -773,6 +841,8 @@ export interface MultiFlightMapProps {
   /** Highlight and follow this flight. */
   selectedFlightId?: string | null;
   onSelectFlight?: (flightId: string | null) => void;
+  /** flight_swaps rows. The map shows an icon at the swap point. */
+  swaps?: readonly FlightSwapRow[];
 }
 // The components themselves live in src/map (U1): MultiFlightMap and DirectorPanel.
 // The clock API is in src/clock: now, realNow, useNow, useClock, startClockSync, setClockMult, resetClock.
