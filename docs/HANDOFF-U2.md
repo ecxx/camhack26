@@ -25,7 +25,30 @@ This document tells the U2 developer (or the U2 agent) the state of the project 
 
 ## 3. Next work
 
-Do the two tasks in this order. Use one branch for each task.
+### 3.1 High priority: task 1b, check the username on the first step
+Do this task first. Use the branch `u2/username-check`.
+
+**Problem:** the sign-up has three steps: name, password, loft. The app finds a taken username only at the end of the last step (`username_taken` from `signUpWithPassword`). The user must then go back two steps.
+
+**Goal:** the name step tells the user that the name is taken. The "Onwards" button stays disabled until the name is free.
+
+**Important:** a visitor on the name step is not signed in. The RLS policy `users_select` is `to authenticated`, so a select on `users` gives no rows. Use an RPC.
+
+1. Add migration `0008_username_available.sql`. Write a `security definer` function `username_available(p_name text) returns boolean`.
+   - Compare with `lower(username) = lower(trim(p_name))`. The auth email is lower case, so "Bob" and "bob" are the same account.
+   - Also return `false` if `auth.users` has the email `lower(trim(p_name)) || '@pigeonpost.test'`. A failed sign-up can leave an auth user with no profile (§4.6).
+   - Grant `execute` to `anon` and `authenticated`.
+2. Apply the migration (`npx supabase db push`). Record it in the tracker.
+3. Add `isUsernameAvailable(name)` to `src/api/auth.ts`, to `src/api/contract.ts` and to INTERFACE §5.
+4. In `src/pages/Onboarding.tsx`, call it on the name step. Wait about 400 ms after the last key press. Ignore an old answer when a newer request exists.
+5. Show the result under the field: "checking", "free" or "taken". Put the text in `src/copy/templates.ts`, in the tone of the rebrand.
+6. If the RPC fails, allow "Onwards". The last step still catches a taken name.
+7. Keep the `username_taken` error at the end. Two users can pick the same name at the same time.
+8. Write unit tests for `isUsernameAvailable` and for the debounce. Add a check to `npm run e2e`: `cam` is not available, and a random name is available.
+
+### 3.2 Done: tasks 1a and 16
+
+The two tasks below are on `main`. Their sections stay for reference.
 
 | Order | Task | Branch | Section |
 |---|---|---|---|
