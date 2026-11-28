@@ -59,27 +59,31 @@ Do these tasks before the build starts. Most of them are manual tasks in the Sup
 
 ## 3. Build tasks
 
-The roles are: **A** map and animation, **B** engine and data, **C** UI, chat and pigeons. The hours are the estimates from [TECH.md §11](TECH.md).
+The team has two people:
+- **U1** (flights): the engine, the map, the clock, interception, the seed script and the demo.
+- **U2** (app): sign-in, chat, the inbox, pigeons, receipts, the typing indicator and the database rules.
+
+Each person works on a separate branch and merges to `main` with a pull request. The hours are the estimates from [TECH.md §11](TECH.md).
 
 ### 3.1 MVP
 
 | # | Task | Owner | Hrs | Status | Notes |
 |---|---|---|---|---|---|
-| 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | B | 3 | 🔄 | The scaffold does a part of this task. |
-| 2 | Flight engine: distance, wind, headwind, timeline builder, seeded RNG, unit tests | B | 9 | 🔄 | The scaffold does the engine core. |
-| 3 | Map, sprite interpolation, shared clock, director panel | A | 7 | 🔄 | The scaffold does a map slice with one demo flight. |
-| 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | C | 8 | ⬜ | |
-| 5 | Event table, event feed, lost outcomes | B | 4 | ⬜ | |
-| 6 | Pigeons: starter flock, status, hunger, personalities, pigeon picker | C | 3 | ⬜ | |
-| 7 | Return flights and read receipts (with the wait timeout) | B | 3 | ⬜ | |
-| 8 | Stale typing indicator | C | 2 | ⬜ | |
-| 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | A+B | 6 | ⬜ | |
-| 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | C | 1 | ⬜ | |
-| 11 | Seed script, seed search for the demo, fixtures, offline mode | B | 5 | ⬜ | |
-| 12 | Polish: sprites for each flight kind, sounds, toasts | A/C | 3 | ⬜ | |
-| 12a | RLS policies, migrations, RPCs, Realtime publication | B | 4 | 🔄 | The scaffold writes the first migrations. |
-| 12b | Integration and bug fixes | All | 6 | ⬜ | |
-| 12c | Demo rehearsal | All | 3 | ⬜ | Rehearse in a test clock world. Do not use the `main` world. |
+| 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | 🔄 | The scaffold does a part of this task. |
+| 2 | Flight engine: distance, wind, headwind, timeline builder, seeded RNG, unit tests | U1 | 9 | 🔄 | The scaffold does the engine core. |
+| 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | 🔄 | The scaffold does a map slice with one demo flight. |
+| 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | U2 | 8 | ⬜ | |
+| 5 | Event table, event feed, lost outcomes | U1 | 4 | ⬜ | |
+| 6 | Pigeons: starter flock, status, hunger, personalities, pigeon picker | U2 | 3 | ⬜ | |
+| 7 | Return flights and read receipts (with the wait timeout) | U2 | 3 | ⬜ | |
+| 8 | Stale typing indicator | U2 | 2 | ⬜ | |
+| 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | ⬜ | |
+| 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | ⬜ | |
+| 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | ⬜ | |
+| 12 | Polish: sprites for each flight kind, sounds, toasts | Both | 3 | ⬜ | |
+| 12a | RLS policies, migrations, RPCs, Realtime publication | U2 | 4 | 🔄 | The scaffold writes the first migrations. |
+| 12b | Integration and bug fixes | Both | 6 | ⬜ | |
+| 12c | Demo rehearsal | Both | 3 | ⬜ | Rehearse in a test clock world. Do not use the `main` world. |
 | | **MVP total** | | **≈67** | | |
 
 ### 3.2 Tier 1
@@ -88,14 +92,14 @@ Do these tasks in this order if there is time. The first three tasks have the hi
 
 | # | Task | Owner | Hrs | Status | Notes |
 |---|---|---|---|---|---|
-| 13 | Compare-timelines view and desync score | C | 3 | ⬜ | Priority 1 |
-| 14 | Parcel tracker page, town milestones, QR code | A | 3 | ⬜ | Priority 1 |
-| 15 | Weather damage: rain total, `smudge()`, rain labels | B | 2 | ⬜ | Priority 1 |
-| 16 | Mid-air gossip: swap detection, `flight_swaps`, delivery rules | B | 3 | ⬜ | Priority 2 |
-| 17 | Jet lag: time zone at signup, slow multiplier, body-clock timestamps | C | 1.5 | ⬜ | Priority 3 |
-| 20 | Scenic routes | A | 2 | ⬜ | Priority 4 |
-| 18 | Seeds and breadcrumbs (wild pigeon flights) | B | 2 | ⬜ | Priority 5 |
-| 19 | Eggs and hatch | C | 1.5 | ⬜ | Priority 6 |
+| 13 | Compare-timelines view and desync score | U2 | 3 | ⬜ | Priority 1 |
+| 14 | Parcel tracker page, town milestones, QR code | U1 | 3 | ⬜ | Priority 1 |
+| 15 | Weather damage: rain total, `smudge()`, rain labels | U1 | 2 | ⬜ | Priority 1 |
+| 16 | Mid-air gossip: swap detection, `flight_swaps`, delivery rules | U1 | 3 | ⬜ | Priority 2 |
+| 17 | Jet lag: time zone at signup, slow multiplier, body-clock timestamps | U2 | 1.5 | ⬜ | Priority 3 |
+| 20 | Scenic routes | U1 | 2 | ⬜ | Priority 4 |
+| 18 | Seeds and breadcrumbs (wild pigeon flights) | U2 | 2 | ⬜ | Priority 5 |
+| 19 | Eggs and hatch | U2 | 1.5 | ⬜ | Priority 6 |
 | | **Tier 1 total** | | **≈18** | | |
 
 ### 3.3 Stretch
