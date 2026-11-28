@@ -19,6 +19,13 @@ import type {
   Segment,
 } from '../engine';
 import type { ClockRow } from '../clock';
+import {
+  canInterceptImpl,
+  derivePigeonStatusImpl,
+  planFlightImpl,
+  planInterceptFlightImpl,
+  planReturnFlightImpl,
+} from './plan';
 
 export type { ClockRow };
 
@@ -472,7 +479,7 @@ export function usePigeonStatuses(): Live<PigeonWithStatus[]> {
  * Rules: TECH 2.4. A pigeon that delivered, or was lost, and has no return flight is 'waiting'.
  */
 export function derivePigeonStatus(_pigeonId: string, _flights: readonly Flight[], _nowMs: number): PigeonStatus {
-  return notImplemented('derivePigeonStatus', 'U1');
+  return derivePigeonStatusImpl(_pigeonId, _flights, _nowMs);
 }
 
 /** Set fed_at to now() on a pigeon that I own. Also inserts a seed_spend row of kind 'feed'. */
@@ -683,7 +690,7 @@ export interface PlanDeliveryInput {
 
 /** Build a delivery flight: fetch weather (fixture fallback), call buildFlight. Never rejects on a weather error. */
 export function planFlight(_input: PlanDeliveryInput): Promise<Flight> {
-  return notImplemented('planFlight', 'U1');
+  return planFlightImpl(_input);
 }
 
 export interface PlanReturnInput {
@@ -705,7 +712,7 @@ export interface PlanReturnInput {
 
 /** Build a return flight: reverse the sliced parent path, parentFlightId = parent.id, seed from parent.id + 'return'. */
 export function planReturnFlight(_input: PlanReturnInput): Promise<Flight> {
-  return notImplemented('planReturnFlight', 'U1');
+  return planReturnFlightImpl(_input);
 }
 
 export interface PlanInterceptInput {
@@ -722,12 +729,15 @@ export interface PlanInterceptInput {
  * caughtAt and catchKm on the result (undefined = the target escaped). parentFlightId = target.id.
  */
 export function planInterceptFlight(_input: PlanInterceptInput): Promise<Flight> {
-  return notImplemented('planInterceptFlight', 'U1');
+  return planInterceptFlightImpl(_input);
 }
 
-/** Pure. true when an unsend is allowed for the flight at nowMs (TECH 8.3): not landed, not lost, no swap yet. */
+/**
+ * Pure. true when an unsend is allowed for the flight at nowMs (TECH 8.3): not landed, not lost, no swap yet.
+ * Time check only. It cannot see swaps: the caller must also check that `flight_swaps` has no row.
+ */
 export function canIntercept(_target: Flight, _nowMs: number): boolean {
-  return notImplemented('canIntercept', 'U1');
+  return canInterceptImpl(_target, _nowMs, UNSEND_CUTOFF_MS);
 }
 
 // ---------------------------------------------------------------------------------------------

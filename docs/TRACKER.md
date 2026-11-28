@@ -73,14 +73,14 @@ Each person works on a separate branch and merges to `main` with a pull request.
 | # | Task | Owner | Hrs | Status | Notes |
 |---|---|---|---|---|---|
 | 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | 🔄 | ⛔ Wait: save the profile and the home pin. ✅ Start now: the onboarding UI and the place search (Open-Meteo geocoding). |
-| 2 | Flight engine: distance, wind, headwind, timeline builder, seeded RNG, unit tests | U1 | 9 | 🔄 | The scaffold does the engine core. |
-| 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | 🔄 | The scaffold does a map slice with one demo flight. ⛔ Wait: live flights from `useMyFlights()`. ✅ Start now: many pigeons from a local array, and the director panel. |
+| 2 | Flight engine: distance, wind, headwind, timeline builder, seeded RNG, unit tests | U1 | 9 | ✅ | The scaffold did the engine core. `src/api/plan.ts` has `planFlight`, `planReturnFlight`, `planInterceptFlight`, `canIntercept` and `derivePigeonStatus`, with 18 tests. |
+| 3 | Map, sprite interpolation, shared clock, director panel | U1 | 7 | 🔄 | Done: `MultiFlightMap`, `DirectorPanel` and the `/director` page with local demo flights. The panel uses a local clock by default. ⛔ Wait: live flights from `useMyFlights()`. |
 | 4 | Conversations (1:1 and group), compose, send, inbox order, reply placeholders | U2 | 8 | ⬜ | ⛔ Wait: the send flow and the live inbox data. ✅ Start now: the chat components with test data (bubbles, sent-at stamps, arrival order, reply placeholder). |
 | 5 | Event table, event feed, lost outcomes | U1 | 4 | ⬜ | |
 | 6 | Pigeons: starter flock, status, hunger, personalities, pigeon picker | U2 | 3 | ⬜ | ⛔ Wait: read and create pigeons in the database. ✅ Start now: the pigeon picker and the status badges with test data. |
-| 7 | Return flights and read receipts (with the wait timeout) | U2 | 3 | ⬜ | ⛔ Wait: insert `flight_reads` rows and return flights. ✅ Start now: the receipt tick UI. U1 can write the engine helper for return flights. |
+| 7 | Return flights and read receipts (with the wait timeout) | U2 | 3 | ⬜ | ⛔ Wait: insert `flight_reads` rows and return flights. ✅ Start now: the receipt tick UI. U1 wrote the engine helper (`planReturnFlight`). For a lost or caught parent, the caller must set `fromKm`. |
 | 8 | Stale typing indicator | U2 | 2 | ⬜ | ⛔ Wait: send and receive the pings. ✅ Start now: the visibility function (`at + distance / 80 km/h`) and its tests. |
-| 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | ⬜ | ⛔ Wait: save the interceptor and the system message. ✅ Start now: the engine helper for the chaser, and the race on the map with local flights. |
+| 9 | Unsend interception: solver, chaser on the map, race camera, outcomes | U1 | 6 | 🔄 | Done: `planInterceptFlight`, `canIntercept`, and the race camera with local flights. `canIntercept` does not check swaps, so the caller must check `flight_swaps`. ⛔ Wait: save the interceptor and the system message. |
 | 10 | Payload weight: speed multiplier, character limit, live ETA in the compose box | U2 | 1 | ⬜ | |
 | 11 | Seed script, seed search for the demo, fixtures, offline mode | U1 | 5 | ⬜ | ⛔ Wait: insert the seed flights in the database. ✅ Start now: the seed search (`rig-seeds.ts`) and a real rainy fixture. |
 | 12 | Polish: sprites for each flight kind, sounds, toasts | Both | 3 | ⬜ | |

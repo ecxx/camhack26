@@ -1,0 +1,263 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import type { FlightRec, MultiFlightMapProps } from '../api/contract';
+import { effectiveEnd, feedAt, indexPath, positionAt, slicePath, type Flight, type FlightKind } from '../engine';
+import { now, useNow } from '../clock';
+import { MAP_STYLE } from './FlightMap';
+
+const KIND_COLOR: Record<FlightKind, string> = {
+  delivery: '#2563eb',
+  return: '#16a34a',
+  intercept: '#dc2626',
+  wild: '#9333ea',
+};
+
+/** Real end of a flight for display: a caught interceptor lands at the catch, a target at its catch. */
+export function flightEnds(recs: readonly FlightRec[]): Map<string, number> {
+  const all = recs.map((r) => r.flight);
+  const ends = new Map<string, number>();
+  for (const f of all) {
+    const children = all.filter((c) => c.parentFlightId === f.id);
+    let end = effectiveEnd(f, children);
+    if (f.kind === 'intercept' && f.caughtAt != null) end = Math.min(end, f.caughtAt);
+    ends.set(f.id, end);
+  }
+  return ends;
+}
+
+const fmtDur = (ms: number) => {
+  const m = Math.max(0, Math.round(ms / 60_000));
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+};
+
+interface Mk {
+  marker: maplibregl.Marker;
+  el: HTMLDivElement;
+  badge: HTMLDivElement;
+  bird: HTMLDivElement;
+  label: HTMLDivElement;
+}
+
+const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features });
+const lineFeature = (coords: number[][], color: string, width: number): GeoJSON.Feature => ({
+  type: 'Feature',
+  properties: { color, width },
+  geometry: { type: 'LineString', coordinates: coords },
+});
+
+/**
+ * Many pigeons on one map. The rAF loop reads refs and now(); React state is never set per frame.
+ * NOTE: DOM markers are fine for a handful of pigeons. Above ~20 move them to a symbol layer.
+ */
+export function MultiFlightMap({
+  flights,
+  pigeonsById,
+  usersById,
+  selectedFlightId = null,
+  onSelectFlight,
+}: MultiFlightMapProps) {
+  const container = useRef<HTMLDivElement>(null);
+  const [mapError, setMapError] = useState<string | null>(null);
+  const ends = useMemo(() => flightEnds(flights), [flights]);
+
+  const propsRef = useRef({ flights, pigeonsById, usersById, selectedFlightId, onSelectFlight, ends });
+  propsRef.current = { flights, pigeonsById, usersById, selectedFlightId, onSelectFlight, ends };
+
+  useEffect(() => {
+    if (!container.current) return;
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({ container: container.current, style: MAP_STYLE, center: [-2, 53], zoom: 5 });
+    } catch (e) {
+      setMapError(e instanceof Error ? e.message : String(e));
+      return;
+    }
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+
+    const markers = new Map<string, Mk>();
+    let ready = false;
+    map.on('load', () => {
+      map.addSource('remaining', { type: 'geojson', data: fc([]) });
+      map.addSource('flown', { type: 'geojson', data: fc([]) });
+      map.addLayer({
+        id: 'remaining',
+        type: 'line',
+        source: 'remaining',
+        paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': 0.55, 'line-dasharray': [2, 2] },
+      });
+      map.addLayer({
+        id: 'flown',
+        type: 'line',
+        source: 'flown',
+        paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'] },
+      });
+      ready = true;
+    });
+    // Click on empty map deselects. Marker clicks stop propagation.
+    map.on('click', () => propsRef.current.onSelectFlight?.(null));
+
+    const makeMarker = (f: Flight): Mk => {
+      // MapLibre writes `transform` on the outer element, so all styling goes on inner elements.
+      const el = document.createElement('div');
+      el.className = 'flex cursor-pointer flex-col items-center';
+      const badge = document.createElement('div');
+      badge.className = 'flex items-center gap-0.5 rounded-full border-2 bg-white px-1 text-2xl leading-none shadow';
+      const bird = document.createElement('div');
+      bird.className = 'select-none';
+      bird.textContent = '\u{1F54A}️';
+      badge.appendChild(bird);
+      if (f.kind === 'return') {
+        const ticks = document.createElement('span');
+        ticks.className = 'text-xs font-bold text-green-600';
+        ticks.textContent = '✓✓';
+        badge.appendChild(ticks);
+      }
+      const label = document.createElement('div');
+      label.className = 'mt-0.5 whitespace-nowrap rounded bg-white/90 px-1 text-xs text-slate-800 shadow';
+      el.append(badge, label);
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        propsRef.current.onSelectFlight?.(f.id);
+      });
+      const marker = new maplibregl.Marker({ element: el }).setLngLat(f.path[0]).addTo(map);
+      return { marker, el, badge, bird, label };
+    };
+
+    const labelFor = (r: FlightRec) => {
+      const { pigeonsById: pb, usersById: ub } = propsRef.current;
+      const pg = r.flight.pigeonId ? pb?.get(r.flight.pigeonId)?.name : undefined;
+      const from = r.meta.fromUser ? ub?.get(r.meta.fromUser)?.username : undefined;
+      const to = r.meta.toUser ? ub?.get(r.meta.toUser)?.username : undefined;
+      const route = from && to ? `${from} → ${to}` : '';
+      const urgent = r.flight.kind === 'intercept' ? 'URGENT ' : '';
+      return `${urgent}${[pg, route].filter(Boolean).join(' · ')}` || r.flight.kind;
+    };
+
+    let raf = 0;
+    let lastPaths = 0;
+    let lastCam = 0;
+    let camFor: string | null = null;
+    const tick = () => {
+      const { flights: recs, selectedFlightId: sel, ends: endMap } = propsRef.current;
+      const t = now();
+      const real = performance.now();
+      const flown: GeoJSON.Feature[] = [];
+      const remaining: GeoJSON.Feature[] = [];
+      const doPaths = ready && real - lastPaths > 100;
+      if (doPaths) lastPaths = real;
+      const live = new Set<string>();
+      const positions = new Map<string, { lng: number; lat: number }>();
+
+      for (const r of recs) {
+        const f = r.flight;
+        const end = endMap.get(f.id) ?? f.arrivesAt;
+        if (t < f.departsAt || t >= end) continue;
+        live.add(f.id);
+        const p = positionAt(f, t, end < f.arrivesAt ? end : null);
+        positions.set(f.id, p);
+        let mk = markers.get(f.id);
+        if (!mk) {
+          mk = makeMarker(f);
+          markers.set(f.id, mk);
+        }
+        mk.marker.setLngLat([p.lng, p.lat]);
+        const isSel = f.id === sel;
+        const color = KIND_COLOR[f.kind];
+        mk.badge.style.borderColor = color;
+        mk.badge.style.boxShadow = isSel ? `0 0 0 3px ${color}66` : '';
+        mk.bird.style.transform = p.bearing > 0 && p.bearing < 180 ? 'scaleX(-1)' : '';
+        mk.el.style.zIndex = isSel ? '10' : '1';
+        const text = labelFor(r);
+        if (mk.label.textContent !== text) mk.label.textContent = text;
+
+        if (doPaths) {
+          const idx = indexPath(f.path);
+          const width = isSel ? 5 : 3;
+          flown.push(lineFeature(slicePath(idx, 0, p.km), color, width));
+          remaining.push(lineFeature(slicePath(idx, p.km, idx.totalKm), color, width));
+        }
+      }
+      for (const [id, mk] of markers) {
+        if (!live.has(id)) {
+          mk.marker.remove();
+          markers.delete(id);
+        }
+      }
+      if (doPaths) {
+        (map.getSource('flown') as maplibregl.GeoJSONSource).setData(fc(flown));
+        (map.getSource('remaining') as maplibregl.GeoJSONSource).setData(fc(remaining));
+      }
+
+      // Camera: follow the selected flight; frame target + interceptor ("watch the race").
+      if (ready && sel && real - lastCam > 1000) {
+        const pos = positions.get(sel);
+        if (pos) {
+          const chaser = recs.find(
+            (c) => c.flight.parentFlightId === sel && c.flight.kind === 'intercept' && positions.has(c.flight.id),
+          );
+          const first = camFor !== sel;
+          lastCam = real;
+          camFor = sel;
+          if (chaser) {
+            const cp = positions.get(chaser.flight.id)!;
+            const b = new maplibregl.LngLatBounds([pos.lng, pos.lat], [pos.lng, pos.lat]).extend([cp.lng, cp.lat]);
+            map.fitBounds(b, { padding: 140, maxZoom: 9, duration: first ? 0 : 900 });
+          } else if (first) {
+            const rec = recs.find((c) => c.flight.id === sel);
+            const b = new maplibregl.LngLatBounds();
+            rec?.flight.path.forEach((c) => b.extend(c));
+            map.fitBounds(b, { padding: 80, duration: 600 });
+          } else {
+            map.easeTo({ center: [pos.lng, pos.lat], duration: 900 });
+          }
+        }
+      }
+      if (!sel) camFor = null;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      markers.forEach((m) => m.marker.remove());
+      map.remove();
+    };
+  }, []);
+
+  const t = useNow(500);
+  const selected = flights.find((r) => r.flight.id === selectedFlightId);
+  const feed = useMemo(() => {
+    if (!selected) return [];
+    const end = ends.get(selected.flight.id) ?? selected.flight.arrivesAt;
+    return feedAt(selected.flight, Math.min(t, end)).reverse(); // only entries that already started
+  }, [selected, ends, t]);
+
+  return (
+    <div className="relative h-full w-full">
+      {mapError ? (
+        <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6 text-center text-sm text-slate-600">
+          The map cannot start on this device (no WebGL).
+        </div>
+      ) : (
+        <div ref={container} className="h-full w-full" />
+      )}
+      {selected && (
+        <div className="absolute bottom-2 left-2 max-h-48 w-72 overflow-y-auto rounded bg-white/95 p-2 text-sm shadow">
+          <p className="font-semibold">
+            {selected.flight.kind} flight
+            {selected.flight.pigeonId ? ` · ${pigeonsById?.get(selected.flight.pigeonId)?.name ?? ''}` : ''}
+          </p>
+          <ul className="mt-1 space-y-1">
+            {feed.length === 0 && <li className="text-slate-500">Nothing yet.</li>}
+            {feed.map((e) => (
+              <li key={e.atMs}>
+                {fmtDur(e.atMs - selected.flight.departsAt)} in: {e.segment.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
