@@ -46,7 +46,7 @@ export default function InfoRail({ others, kmByUser, flights, pigeonById, nowMs 
       <section>
         <h2 className="mb-2 font-display text-sm font-bold tracking-wide text-ink-soft uppercase">Your pigeons on the job</h2>
         {flights.length === 0 ? (
-          <p className="rounded-2xl border-2 border-dashed border-ink/30 p-3 text-sm text-ink-soft">None of yours are out. All tucked up at home.</p>
+          <p className="rounded-2xl border-2 border-dashed border-ink/30 p-3 text-sm text-ink-soft">All tucked up at home.</p>
         ) : (
           <ul className="space-y-2">
             {flights.map((r) => {

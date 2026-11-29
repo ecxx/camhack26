@@ -5,7 +5,7 @@ import { indexPath, positionAt, slicePath, type Flight } from '../engine';
 import { now } from '../clock';
 import { BirdPin } from './BirdPin';
 import { createPinHost } from './pinHost';
-import { addRouteLayers, warmUpStyle } from './mapStyle';
+import { addRouteLayers, goofUpStyle, warmUpStyle } from './mapStyle';
 import { FLIGHT_COLOR } from '../ui/meta';
 import type { Skin } from '../ui/meta';
 import type { Personality } from '../engine';
@@ -71,6 +71,7 @@ export function FlightMap({ flight, onFrame, skin = 'classic', personality }: Fl
     let framed: string | null = null;
     map.on('load', () => {
       warmUpStyle(map);
+      goofUpStyle(map);
       map.addSource('remaining', { type: 'geojson', data: EMPTY });
       map.addSource('flown', { type: 'geojson', data: EMPTY });
       addRouteLayers(map, 'remaining', 'flown');

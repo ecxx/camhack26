@@ -244,7 +244,7 @@ export default function LettersLayout() {
                   className="w-60 shrink-0 snap-start"
                 />
               ))}
-              {out.length === 0 && <p className="text-ink-soft">Nobody out there. Quiet skies.</p>}
+              {out.length === 0 && <p className="text-ink-soft">Quiet skies.</p>}
             </div>
           </section>
           <h2 className="text-xl font-bold">Correspondence</h2>

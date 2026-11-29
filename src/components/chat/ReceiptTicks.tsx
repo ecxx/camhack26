@@ -50,10 +50,10 @@ export default function ReceiptTicks({ receipts, names, isGroup, inAir }: Receip
     const [id, r] = entries[0];
     const s = shownState(r, inAir.has(id));
     return (
-      <p className={`mt-1 mr-2 text-xs font-bold ${RECEIPT[s].cls}`}>
+      <p className={`mt-1 mr-2 flex flex-wrap items-center justify-end gap-x-1 text-xs leading-tight font-bold ${RECEIPT[s].cls}`}>
         <ReceiptLabel state={s} />
         {s === 'seen' && r.readAt != null && r.landedAt != null && (
-          <span className="ml-1 font-normal text-ink-soft italic">· {seenNote(names[id] ?? 'They', clockText(r.readAt), clockText(r.landedAt))}</span>
+          <span className="font-normal text-ink-soft italic">· {seenNote(names[id] ?? 'They', clockText(r.readAt), clockText(r.landedAt))}</span>
         )}
       </p>
     );
