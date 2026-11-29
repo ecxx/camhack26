@@ -500,7 +500,7 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
 
 ## 10. Demo data and offline fallback
 
-The steps to run the demo (the pre-send, the backups and the rehearsal) are in [DEMO.md](DEMO.md). This section gives only the data and the fallbacks.
+The steps to run the demo (the live runs, the backups and the rehearsal) are in [DEMO.md](DEMO.md). This section gives only the data and the fallbacks.
 
 1. **Seed script** (`npm run seed`).
    - It creates 4 users (for example Cambridge, Edinburgh, Bristol, New York, with at least one outside UK time for jet lag). Each user has 3–4 pigeons.
@@ -515,7 +515,7 @@ The steps to run the demo (the pre-send, the backups and the rehearsal) are in [
      - a **3-person group** with ~6 messages that already arrived in different orders
      - a return flight that carries "Seen ✓✓" and lands at the correct moment in the script
      - one lost flight, one wild pigeon on its way to a loft, one egg that is about to hatch
-   - The times of these beats after a seed are in [DEMO.md §5.1](DEMO.md#51-the-rigged-beats-occur-one-time-for-each-seed).
+   - These beats occur only one time after a seed. The demo runs are live and do not use them. See [DEMO.md §5.1](DEMO.md#51-what-is-live-and-what-is-history).
 2. **Rig the interception and the swap.** The seed script can try seeds again until it finds two seeds:
    - one where the chaser catches the target at the Greggs;
    - one where the crossing pigeons swap.

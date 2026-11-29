@@ -104,7 +104,7 @@ now = anchorVirtual + (Date.now() + serverSkew - anchorReal) * mult
 - A lint rule bans `Date.now()` outside `src/clock/`.
 - The weather uses **real** time, because Open-Meteo has a limit of 16 days ahead.
 
-A warp of `main` moves the pre-sent flights. For the rehearsal rules, see [DEMO.md §6.1](../DEMO.md#61-cautions).
+A warp of `main` moves all of the flights of the demo accounts. For the rehearsal rules, see [DEMO.md §6.1](../DEMO.md#61-cautions).
 
 ---
 

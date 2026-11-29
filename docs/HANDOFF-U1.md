@@ -280,7 +280,7 @@ Follow `design/README.md`.
 
 The Vercel deploy (S15 and S16) is live at https://crossedwings.vercel.app (2026-11-29). The tracker QR code and the phone test (D6) can now use the public URL.
 
-The demo script, the preparation checklist (12c, D1 to D9), the seed steps and the cautions are in [DEMO.md](DEMO.md). The times of the stage beats after a seed are in [DEMO.md §5.1](DEMO.md#51-the-rigged-beats-occur-one-time-for-each-seed).
+The demo script, the preparation checklist (12c, D1 to D9), the seed steps and the cautions are in [DEMO.md](DEMO.md). Each run of the demo is live, with no seed before a run. The timed beats of the seed occur only one time after a seed. See [DEMO.md §5](DEMO.md#5-runs-that-repeat).
 
 The seed has 10 accounts (see `scripts/lib/demo.ts` and `docs/HANDOFF-TESTS.md` section 3.3). Each row is a state that the app can reach:
 - Each user has 2 starter pigeons. The other pigeons hatched from eggs or came from breadcrumbs.
