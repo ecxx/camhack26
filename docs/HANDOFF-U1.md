@@ -278,7 +278,7 @@ Follow `design/README.md`.
 
 ## 4. Demo preparation
 
-The Vercel deploy (S15 and S16) is delayed. The user does it later in the dashboards. The tracker QR code and the phone test (D6) need the public URL.
+The Vercel deploy (S15 and S16) is live at https://crossedwings.vercel.app (2026-11-29). The tracker QR code and the phone test (D6) can now use the public URL.
 
 | Task | What to do |
 |---|---|

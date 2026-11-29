@@ -53,8 +53,8 @@ Do these tasks before the build starts. Most of them are manual tasks in the Sup
 | S12 | Make sure that each team member has Node 22 LTS | ✅ | |
 | S13 | Make the first commit and push it to GitHub (`ecxx/camhack26`) | ✅ | The first commit is on `main`. |
 | S14 | Add `vercel.json` with a rewrite of all routes to `index.html` | ✅ | |
-| S15 | Import the repo into Vercel. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` | 👤 | Add the variables for Production and for Preview. |
-| S16 | Set the Supabase Site URL to the Vercel URL (Authentication → URL Configuration) | 👤 | Do this after S15. |
+| S15 | Import the repo into Vercel. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` | ✅ | Done on 2026-11-29. The URL is https://crossedwings.vercel.app. The variables are set for Production and for Preview. |
+| S16 | Set the Supabase Site URL to the Vercel URL (Authentication → URL Configuration) | ✅ | Done on 2026-11-29. |
 | S17 | Install Docker Desktop or OrbStack | 👤 | Optional. It is necessary for the local backup stack (D4). |
 | S18 | Write the interface contract (`docs/INTERFACE.md`, `src/api/contract.ts`) | ✅ | The "⛔ Wait" parts in section 3 can start now. Each owner fills in the stubs in `src/api/contract.ts`. |
 | S19 | Apply migration `0007_demo_passwords.sql` (`npx supabase db push`). Then run `npm run seed -- --users-only` | ✅ | Migration `0007` is on the live database. The login of `edi`, `bri` and `nyc` (password = username) works (checked 2026-11-28). |
@@ -79,7 +79,7 @@ Each person works on a separate branch and merges to `main` with a pull request.
 
 | # | Task | Owner | Hrs | Status | Notes |
 |---|---|---|---|---|---|
-| 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | 🔄 | The code is complete: sign-in, onboarding, place search, session gate, the login form, the logout button and the demo user switch. Login: `cam` uses `DEMO_PASSWORD`, the other demo accounts use their username as the password (S19). The Vercel deploy waits for S15 and S16. |
+| 1 | Repo, Supabase, anonymous auth, username, home pin, geocoding, deploy | U2 | 3 | ✅ | The code is complete: sign-in, onboarding, place search, session gate, the login form, the logout button and the demo user switch. Login: `cam` uses `DEMO_PASSWORD`, the other demo accounts use their username as the password (S19). The Vercel deploy is live at https://crossedwings.vercel.app (S15 and S16, 2026-11-29). |
 | 1a | A password at sign-up: `signUpWithPassword`, a password field, a username character rule | U2 | 2 | ✅ | Code done: `signUpWithPassword`, `PASSWORD_MIN` (6), `USERNAME_PATTERN`, the password field and unit tests. The `--signup` flag of `npm run e2e` passes on the live database. The browser test passes (2026-11-28): sign-up, log out, sign in again, a second context, a taken name and a wrong password ([TEST-RESULTS.md §8](TEST-RESULTS.md)). Plan: [HANDOFF-U2.md §4](HANDOFF-U2.md). |
 | 1b | Check that the username is free on the first sign-up step (not at the last step) | U2 | 1 | ✅ | Done (branch `u2/username-check`): migration `0008_username_available.sql` (RPC `username_available`, for `anon` and `authenticated`), `isUsernameAvailable` in `src/api/auth.ts`, and the check on the name step (400 ms debounce, in `src/pages/usernameCheck.ts`). Unit tests pass. Migration `0008` is on the live database (task S21), and `npm run e2e` passes (2026-11-28). Plan: [HANDOFF-U2.md §3.1](HANDOFF-U2.md). |
 | 2 | Flight engine: distance, wind, headwind, timeline builder, seeded RNG, unit tests | U1 | 9 | ✅ | The scaffold did the engine core. `src/api/plan.ts` has `planFlight`, `planReturnFlight`, `planInterceptFlight`, `canIntercept` and `derivePigeonStatus`, with 18 tests. If the weather call fails, `weatherForPath` uses the recorded fixture with the nearest route (`nearestFixture`). |
