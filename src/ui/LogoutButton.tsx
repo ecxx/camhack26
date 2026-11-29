@@ -58,7 +58,7 @@ export default function LogoutButton({ compact, className }: { compact?: boolean
           type="button"
           onClick={openDialog}
           aria-label="Log out"
-          title="Log out"
+          data-tip="Log out"
           className={cx('grid size-9 place-items-center rounded-full border-2 border-transparent hover:border-ink hover:bg-white', className)}
         >
           <Icon name="logout" size={20} />

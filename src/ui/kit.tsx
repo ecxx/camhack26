@@ -42,9 +42,9 @@ export function Button({ tone = 'sun', size = 'md', className, type = 'button', 
   return <button type={type} className={cx(btnBase, TONE_BG[tone], SIZE[size], className)} {...rest} />;
 }
 
-export function LinkButton({ to, tone = 'sun', size = 'md', className, children }: { to: string; tone?: Tone; size?: keyof typeof SIZE; className?: string; children: ReactNode }) {
+export function LinkButton({ to, tone = 'sun', size = 'md', className, children, newTab }: { to: string; tone?: Tone; size?: keyof typeof SIZE; className?: string; children: ReactNode; newTab?: boolean }) {
   return (
-    <Link to={to} className={cx(btnBase, TONE_BG[tone], SIZE[size], className)}>
+    <Link to={to} className={cx(btnBase, TONE_BG[tone], SIZE[size], className)} {...(newTab && { target: '_blank', rel: 'noopener noreferrer' })}>
       {children}
     </Link>
   );
@@ -55,7 +55,7 @@ export function IconButton({ label, children, className, ...rest }: ButtonHTMLAt
     <button
       type="button"
       aria-label={label}
-      title={label}
+      data-tip={label}
       className={cx(
         'grid size-10 place-items-center rounded-full border-2 border-ink bg-white text-lg shadow-sticker-sm transition-transform hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none',
         className,
@@ -74,7 +74,7 @@ export function Card({ tone = 'paper', className, children, as: As = 'div' }: { 
 export function Chip({ tone = 'paper', className, children, title }: { tone?: Tone; className?: string; children: ReactNode; title?: string }) {
   return (
     <span
-      title={title}
+      data-tip={title}
       className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full border-2 border-ink px-2 py-0.5 text-xs font-bold', TONE_SOFT[tone], className)}
     >
       {children}
@@ -121,7 +121,7 @@ export function SectionTitle({ children, aside, className }: { children: ReactNo
 
 export function SeedPill({ seeds, className }: { seeds: number; className?: string }) {
   return (
-    <span className={cx('inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sun px-3 py-1 font-display text-sm font-semibold shadow-sticker-sm', className)} title="Seeds in the jar">
+    <span className={cx('inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sun px-3 py-1 font-display text-sm font-semibold shadow-sticker-sm', className)} data-tip="Seeds in the jar">
       <Icon name="grain" size={16} /> {seeds}
     </span>
   );

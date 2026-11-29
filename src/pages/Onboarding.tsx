@@ -15,11 +15,11 @@ const browserTz = (): string => {
   }
 };
 
-const errorText = (e: unknown): string => {
+const errorText = (e: unknown, name: string): string => {
   if (e instanceof ContractError) {
     switch (e.code) {
       case 'username_taken':
-        return 'That name is taken. Another pigeon fancier got there first, so try another one.';
+        return signupCopy.nameTaken(name);
       case 'invalid':
         return `The loft clerk says: ${e.message.replace(/\.$/, '')}.`;
       case 'offline':
@@ -160,7 +160,7 @@ export default function Onboarding() {
       });
       // The session store now has the profile: the gate shows the app.
     } catch (err) {
-      setError(errorText(err));
+      setError(errorText(err, name));
       setSubmitting(false);
     }
   };
@@ -209,7 +209,7 @@ export default function Onboarding() {
             </div>
             <div className="text-center">
               <h1 className="text-4xl font-bold">Welcome back!</h1>
-              <p className="mt-2 text-ink-soft">Sign in to your loft. Your pigeons missed you (they will not admit it).</p>
+              <p className="mt-2 text-ink-soft">Your pigeons missed you (they will not admit it).</p>
             </div>
             <div className="space-y-3">
               <input
@@ -243,7 +243,6 @@ export default function Onboarding() {
             </div>
             <div className="text-center">
               <h1 className="text-4xl font-bold">Hello! Coo are you?</h1>
-              <p className="mt-2 text-ink-soft">Pick a name. Your friends see it when one of your pigeons arrives at their window.</p>
             </div>
             <div>
               <input
@@ -363,6 +362,11 @@ export default function Onboarding() {
         )}
 
         <div className="mt-8 flex gap-3 lg:mt-10">
+          {step === 0 && (
+            <Button tone="sky" size="lg" className="flex-1" onClick={() => switchMode(mode === 'signup' ? 'signin' : 'signup')} disabled={submitting}>
+              {mode === 'signup' ? 'Fly home' : 'Make a loft'}
+            </Button>
+          )}
           {mode === 'signin' ? (
             <Button type="submit" tone="coral" size="lg" className="flex-1" disabled={!canSignIn}>
               {submitting ? 'Opening your loft...' : 'Open my loft'}
@@ -392,20 +396,6 @@ export default function Onboarding() {
             </>
           )}
         </div>
-
-        {step === 0 && (
-          <p className="mt-4 text-center text-sm text-ink-soft">
-            {mode === 'signup' ? 'Already have a loft? ' : 'New to the flock? '}
-            <button
-              type="button"
-              onClick={() => switchMode(mode === 'signup' ? 'signin' : 'signup')}
-              disabled={submitting}
-              className="font-bold text-ink underline"
-            >
-              {mode === 'signup' ? 'Sign in' : 'Make a loft'}
-            </button>
-          </p>
-        )}
       </form>
     </div>
   );

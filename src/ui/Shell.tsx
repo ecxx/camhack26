@@ -66,7 +66,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function SkyClock({ className }: { className?: string }) {
   const now = useNow(500);
   return (
-    <span className={cx('inline-flex items-center gap-1.5 font-display font-semibold tabular-nums', className)} title="Shared pigeon time">
+    <span className={cx('inline-flex items-center gap-1.5 font-display font-semibold tabular-nums', className)} data-tip="Shared pigeon time">
       <Icon name="clock" size={16} /> {dayText(now)} {clockText(now)}
     </span>
   );
@@ -128,7 +128,7 @@ function Seeds({ className, pill }: { className?: string; pill?: boolean }) {
   if (seeds.loading) return null;
   if (pill) return <SeedPill seeds={seeds.data} className={className} />;
   return (
-    <span className={cx('inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sun-soft px-2 py-0.5 font-display text-sm font-semibold tabular-nums', className)} title={`${seeds.data} seeds in the jar`}>
+    <span className={cx('inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sun-soft px-2 py-0.5 font-display text-sm font-semibold tabular-nums', className)} data-tip={`${seeds.data} seeds in the jar`} data-tip-side="right">
       <Icon name="grain" size={14} /> {seeds.data}
     </span>
   );
@@ -152,7 +152,7 @@ export default function Shell() {
     <div className="flex h-full flex-col md:flex-row">
       {/* compact side rail (md to 2xl) */}
       <aside className="hidden w-20 shrink-0 flex-col items-center gap-5 border-r-2 border-ink bg-paper-2/60 py-4 md:flex 2xl:hidden">
-        <Link to="/inbox" title="CrossedWings" aria-label="CrossedWings, back to your letters">
+        <Link to="/inbox" data-tip="CrossedWings" data-tip-side="right" aria-label="CrossedWings, back to your letters">
           <Pigeon size={44} skin="classic" personality="showoff" />
         </Link>
         <nav className="flex flex-col gap-2">
@@ -160,7 +160,8 @@ export default function Shell() {
             <NavLink
               key={t.to}
               to={t.to}
-              title={t.label}
+              data-tip={t.label}
+              data-tip-side="right"
               aria-label={t.label}
               className={({ isActive }) =>
                 cx('grid size-12 place-items-center rounded-2xl border-2 transition', isActive ? 'border-ink bg-sun shadow-sticker-sm' : 'border-transparent hover:border-ink hover:bg-white')
@@ -179,7 +180,8 @@ export default function Shell() {
             onClick={() => setWarpOpen((o) => !o)}
             aria-expanded={warpOpen}
             aria-label="Pigeon clock"
-            title="Pigeon clock"
+            data-tip="Pigeon clock"
+            data-tip-side="right"
           >
             <Icon name="clock" size={18} />
             <ClockTime />

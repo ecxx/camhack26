@@ -35,7 +35,7 @@ function SentStamp({ sentAt, tz, nowMs }: { sentAt: number; tz: string; nowMs: n
       type="button"
       onClick={() => setLocal((v) => !v)}
       aria-label={view.label}
-      title={view.label}
+      data-tip={view.label}
       className="inline-flex cursor-pointer items-center gap-1 font-semibold"
     >
       sent {view.text} <Icon name="clock" size={12} stroke={2.4} />
@@ -53,7 +53,7 @@ function Body({ text, smudged }: { text: string; smudged: boolean }) {
     <>
       {text.split(/(█+)/).map((part, i) =>
         part.startsWith('█') ? (
-          <span key={i} className="smudge" title="Rain got to this word">
+          <span key={i} className="smudge" data-tip="Rain got to this word">
             {part}
           </span>
         ) : (
