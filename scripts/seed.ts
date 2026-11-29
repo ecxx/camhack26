@@ -18,22 +18,27 @@
 //     SUPABASE_SERVICE_ROLE_KEY=...
 //     DEMO_PASSWORD=...            (the password of `cam`, the director)
 //
-// Passwords: `cam` uses DEMO_PASSWORD. Every other demo account uses its username (`edi` / `edi`).
-// The Auth API rejects a password under 6 characters, so the script sets those with the
-// service-role RPC `set_demo_password` (migration 0007).
+// Passwords: the director `harriet` uses DEMO_PASSWORD. Every other demo account uses its username
+// (`callum` / `callum`). The Auth API rejects a password under 6 characters, so the script sets those
+// with the service-role RPC `set_demo_password` (migration 0007).
 //
-// What it makes (TECH.md section 10): 4 demo users, 17 pigeons, 5 conversations (three 1:1 chats,
-// a chat with New York, a 3-person group), their messages, and the delivery and return flights.
+// Accounts: scripts/lib/demo.ts. The 4 stage accounts were called cam, edi, bri and nyc before. The
+// script renames such an account in place (same user id, new email and username), so the director row stays.
+//
+// What it makes (TECH.md section 10): 12 demo users (4 stage accounts and 8 background users), their
+// pigeons (2 starters each, chicks from eggs, wild pigeons from lures), the conversations, messages,
+// flights, reads, eggs, lures and seed_spend rows (feeds and breadcrumbs). Every row is a state that the
+// app can reach: scripts/lib/scenario.ts checkFeasible() throws before anything is written if one is not.
 // The flights are built with the engine and the recorded fixtures, relative to the virtual "now"
 // of the chosen clock world. The rigged seeds come from scripts/rigged-seeds.json (rig-seeds.ts).
 //
-// Re-running is safe. The script first deletes the previous seed data of the 4 demo accounts
-// (and only theirs), then inserts the same rows again. All ids come from (world, label).
-// Not seeded: seed_spend rows (the balance is derived from landed returns). With --rich: seed_grants rows.
+// Re-running is safe. The script first deletes the previous seed data of the demo accounts
+// (and only theirs), then inserts the same rows again. All ids come from the label, so every world gets the same rows.
+// With --rich: also seed_grants rows (an admin grant, not a user action).
 import { readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { DEMO_USERS, usesSharedPassword } from './lib/demo';
-import { MIN } from './lib/flights';
+import { DEMO_USERS, DIRECTOR_KEY, usesSharedPassword } from './lib/demo';
+import { HOUR as HOUR_MS, MIN } from './lib/flights';
 import { buildScenario, detId, round, swapPairOnly, type Scenario } from './lib/scenario';
 import { loadRigged } from './lib/script';
 
@@ -84,7 +89,8 @@ const rel = (ms: number, now: number) => {
 function printSummary(sc: Scenario) {
   const n = sc.now;
   console.log(`\nworld "${sc.world}", virtual now ${n} (${new Date(n).toISOString()})${DRY ? ' [DRY RUN: nothing is written]' : ''}\n`);
-  const rows = sc.flights.map((f) => {
+  // Only the flights that are in the air at now or that landed in the last hour (the full list is long).
+  const rows = sc.flights.filter((f) => f.flight.arrivesAt >= n - HOUR_MS).map((f) => {
     const events = [...new Set(f.flight.timeline.filter((s) => s.event).map((s) => s.event))].join(',');
     return {
       flight: f.label,
@@ -97,6 +103,7 @@ function printSummary(sc: Scenario) {
       events,
     };
   });
+  console.log(`flights in the air at now, or landed in the last hour (${rows.length} of ${sc.flights.length}):`);
   console.table(rows);
   const byKind = (k: string) => sc.flights.filter((f) => f.flight.kind === k).length;
   console.table([
@@ -114,10 +121,11 @@ function printSummary(sc: Scenario) {
       lures: sc.lures.length,
       eggs: sc.eggs.length,
       swaps: sc.swaps.length,
+      spends: sc.spends.length,
     },
   ]);
   for (const f of sc.facts) console.log('  -', f);
-  console.log('\nNot seeded (not built yet):', sc.skipped.join('; '));
+  console.log('\nNot seeded:', sc.skipped.join('; '));
 }
 
 // ---------------------------------------------------------------- database
@@ -130,26 +138,32 @@ async function must<T>(label: string, p: PromiseLike<{ data: T; error: { message
 }
 
 async function ensureUser(sb: SupabaseClient, sharedPassword: string, u: (typeof DEMO_USERS)[number]): Promise<string> {
-  const shared = usesSharedPassword(u.username);
-  // A new account without the shared password gets a random strong password first. set_demo_password replaces it below.
-  const password = shared ? sharedPassword : `${crypto.randomUUID()}A1!`;
-  const { data, error } = await sb.auth.admin.createUser({
-    email: u.email,
-    password,
-    email_confirm: true,
-    user_metadata: { username: u.username },
-  });
-  let id = data?.user?.id;
-  if (error) {
-    // Already exists: look it up. Then set the shared password again (DEMO_PASSWORD can change).
-    const { data: list, error: e2 } = await sb.auth.admin.listUsers({ perPage: 1000 });
-    if (e2) throw e2;
-    id = list.users.find((x) => x.email === u.email)?.id;
-    if (!id) throw error;
-    if (shared) {
-      const { error: e3 } = await sb.auth.admin.updateUserById(id, { password: sharedPassword });
-      if (e3) throw new Error(`set password of ${u.username}: ${e3.message}`);
-    }
+  const shared = usesSharedPassword(u.key);
+  const { data: list, error: e0 } = await sb.auth.admin.listUsers({ perPage: 1000 });
+  if (e0) throw e0;
+  let id = list.users.find((x) => x.email === u.email)?.id;
+  const legacy = id ? undefined : list.users.find((x) => x.email && u.legacyEmails.includes(x.email));
+  if (legacy) {
+    // The same account under its old name (for example cam@pigeonpost.test): rename it in place. The user id stays.
+    id = legacy.id;
+    const { error: e1 } = await sb.auth.admin.updateUserById(id, { email: u.email, email_confirm: true, user_metadata: { username: u.username } });
+    if (e1) throw new Error(`rename ${legacy.email} -> ${u.email}: ${e1.message}`);
+    console.log(`renamed ${legacy.email} -> ${u.email}`);
+  }
+  if (!id) {
+    // A new account without the shared password gets a random strong password first. set_demo_password replaces it below.
+    const { data, error } = await sb.auth.admin.createUser({
+      email: u.email,
+      password: shared ? sharedPassword : `${crypto.randomUUID()}A1!`,
+      email_confirm: true,
+      user_metadata: { username: u.username },
+    });
+    if (error || !data.user) throw new Error(`create ${u.username}: ${error?.message}`);
+    id = data.user.id;
+  } else if (shared) {
+    // Set the shared password again (DEMO_PASSWORD can change).
+    const { error: e3 } = await sb.auth.admin.updateUserById(id, { password: sharedPassword });
+    if (e3) throw new Error(`set password of ${u.username}: ${e3.message}`);
   }
   if (!shared) {
     const { error: e4 } = await sb.rpc('set_demo_password', { p_user: id, p_password: u.username });
@@ -266,23 +280,104 @@ async function resetDemoData(sb: SupabaseClient, userIds: string[]) {
   log('conversations (with their messages)', safe.length);
 }
 
+/**
+ * Insert the scenario. Open app tabs run sweepers that react to new rows at once (Realtime): a landed delivery
+ * with no return gets a timeout return, a hatched egg with no chick gets a chick, a landed lure gets a wild pigeon.
+ * So each group of rows that the app would complete on its own goes in ONE statement, or is linked at once:
+ *   - a delivery and its return are in the same insert (the parent FK is checked at the end of the statement);
+ *   - the reads of a chunk follow it at once; if a client read a message first, the seed keeps its own read_at;
+ *   - a chick is linked to its egg, and a wild pigeon to its lure, right after the egg or lure is inserted.
+ * Reload the open tabs after a seed anyway. verifySeed() lists any row that a client made during the seed.
+ */
 async function insertAll(sb: SupabaseClient, sc: Scenario) {
   const ins = async (table: string, rows: object[], size = 200) => {
     for (const c of chunk(rows, size)) await must(`insert ${table}`, sb.from(table).insert(c).select());
     console.log(`  inserted ${rows.length} ${table}`);
   };
-  await ins('pigeons', sc.pigeons);
+  const link = async (rows: typeof sc.pigeons) => {
+    for (const p of rows) await must('link pigeon', sb.from('pigeons').update({ egg_id: p.egg_id, lure_id: p.lure_id }).eq('id', p.id).select('id'));
+  };
+  // users.created_at = the virtual sign-up time (the same as real time in the main world at 1x).
+  for (const u of sc.users) {
+    await must('set users.created_at', sb.from('users').update({ created_at: new Date(u.signupAt).toISOString() }).eq('id', u.id).select('id'));
+  }
+  // pigeons -> eggs -> pigeons.egg_id: insert the pigeons without the links, then the eggs, then link the chicks.
+  // Parents before chicks (parent_id), so the pigeons go in the order of created_at.
+  const pigeons = [...sc.pigeons].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  await ins('pigeons', pigeons.map((p) => ({ ...p, egg_id: null, lure_id: null })));
   await ins('eggs', sc.eggs);
+  await link(sc.pigeons.filter((p) => p.egg_id));
   await ins('conversations', sc.conversations);
   await ins('conversation_members', sc.members);
   await ins('messages', sc.messages);
-  // Parents before children (deliveries, then returns): the parent FK is checked per statement.
-  const order = { delivery: 0, intercept: 1, return: 2, wild: 3 } as const;
-  const flights = [...sc.flights].sort((a, b) => order[a.flight.kind] - order[b.flight.kind]);
-  await ins('flights', flights.map((f) => f.row), 8);
-  await ins('lures', sc.lures);
-  await ins('flight_reads', sc.reads);
+
+  // Flights: families (a delivery with its return), in time order. Wild flights go with their lure below.
+  const byParent = new Map<string, typeof sc.flights>();
+  for (const f of sc.flights) if (f.row.parent_flight_id) (byParent.get(f.row.parent_flight_id) ?? byParent.set(f.row.parent_flight_id, []).get(f.row.parent_flight_id)!).push(f);
+  const families = sc.flights.filter((f) => !f.row.parent_flight_id && f.row.kind !== 'wild').map((f) => [f, ...(byParent.get(f.row.id) ?? [])]);
+  const readsOf = new Map(sc.reads.map((r) => [r.flight_id, r]));
+  let fixedReads = 0;
+  let nFlights = 0;
+  let batch: typeof sc.flights = [];
+  const flush = async () => {
+    if (!batch.length) return;
+    await must('insert flights', sb.from('flights').insert(batch.map((f) => f.row)).select('id'));
+    nFlights += batch.length;
+    const reads = batch.map((f) => readsOf.get(f.row.id)).filter((r): r is NonNullable<typeof r> => !!r);
+    if (reads.length) {
+      await must('insert flight_reads', sb.from('flight_reads').upsert(reads, { onConflict: 'flight_id', ignoreDuplicates: true }).select('flight_id'));
+      const got = await must('select flight_reads', sb.from('flight_reads').select('flight_id, read_at').in('flight_id', reads.map((r) => r.flight_id)));
+      for (const g of got as { flight_id: string; read_at: number }[]) {
+        const want = readsOf.get(g.flight_id)!;
+        if (Number(g.read_at) !== want.read_at) {
+          await must('fix flight_reads', sb.from('flight_reads').update({ read_at: want.read_at, reader_id: want.reader_id }).eq('flight_id', g.flight_id).select('flight_id'));
+          fixedReads++;
+        }
+      }
+    }
+    batch = [];
+  };
+  for (const fam of families) {
+    if (batch.length + fam.length > 8) await flush();
+    batch.push(...fam);
+  }
+  await flush();
+  console.log(`  inserted ${nFlights} flights (each delivery with its return) and ${sc.reads.length} flight_reads`);
+  if (fixedReads) console.warn(`  WARNING: ${fixedReads} reads were made first by an open app tab; the seed set its own read_at again`);
+  // Wild flights: flight, lure, then the wild pigeon's link at once.
+  for (const l of sc.lures) {
+    const f = sc.flights.find((x) => x.row.id === l.flight_id)!;
+    await must('insert wild flight', sb.from('flights').insert(f.row).select('id'));
+    await must('insert lure', sb.from('lures').insert(l).select('id'));
+    await link(sc.pigeons.filter((p) => p.lure_id === l.id));
+  }
+  console.log(`  inserted ${sc.lures.length} wild flights with their lures`);
   await ins('flight_swaps', sc.swaps);
+  await ins('seed_spend', sc.spends);
+}
+
+/** After the insert: rows of the demo accounts that are not in the scenario (an open app tab made them). */
+async function verifySeed(sb: SupabaseClient, sc: Scenario) {
+  const ids = Object.values(sc.userIds);
+  const want = new Set(sc.flights.map((f) => f.row.id));
+  const flights = (await must('verify flights', sb.from('flights').select('id, kind, created_by').in('created_by', ids))) as { id: string; kind: string; created_by: string }[];
+  const extraFlights = flights.filter((f) => !want.has(f.id));
+  const pigeons = (await must('verify pigeons', sb.from('pigeons').select('id').in('owner_id', ids))) as { id: string }[];
+  const extraPigeons = pigeons.filter((p) => !sc.pigeons.some((x) => x.id === p.id));
+  const eggs = (await must('verify eggs', sb.from('eggs').select('id').in('owner_id', ids))) as { id: string }[];
+  const extraEggs = eggs.filter((e) => !sc.eggs.some((x) => x.id === e.id));
+  const missing = sc.flights.filter((f) => !flights.some((x) => x.id === f.row.id));
+  if (extraFlights.length || extraPigeons.length || extraEggs.length || missing.length) {
+    const name = (id: string) => DEMO_USERS.find((u) => sc.userIds[u.key] === id)?.username ?? id;
+    console.warn(
+      `  WARNING: the database differs from the scenario: ${extraFlights.length} extra flights ` +
+        `(${[...new Set(extraFlights.map((f) => `${f.kind} by ${name(f.created_by)}`))].join(', ')}), ` +
+        `${extraPigeons.length} extra pigeons, ${extraEggs.length} extra eggs, ${missing.length} missing flights. ` +
+        'An open app tab made them. Close the tabs of the demo accounts and run the seed again.',
+    );
+  } else {
+    console.log(`  verified: the database has exactly the ${flights.length} flights, ${pigeons.length} pigeons and ${eggs.length} eggs of the scenario`);
+  }
 }
 
 /** --rich: one grant of RICH_SEEDS seeds for each demo account. A grant applies in all worlds (no world column). */
@@ -330,7 +425,7 @@ async function main() {
   if (DRY) {
     // No env, no database. Real time stands in for the world clock. User ids are placeholders.
     const now = round(Date.now());
-    const userIds = Object.fromEntries(DEMO_USERS.map((u) => [u.username, detId(`dry:user:${u.username}`)]));
+    const userIds = Object.fromEntries(DEMO_USERS.map((u) => [u.key, detId(`dry:user:${u.key}`)]));
     const sc = buildScenario({ world: WORLD, now, userIds, rigged, targetDepartsInMin: TARGET_IN_MIN, swapTag: SWAP_NOW ? `:now${now}` : undefined });
     if (SWAP_NOW) return insertSwapPair(null, sc);
     printSummary(sc);
@@ -356,13 +451,14 @@ async function main() {
 
   const userIds: Record<string, string> = {};
   for (const u of DEMO_USERS) {
-    userIds[u.username] = await ensureUser(sb, password, u);
-    console.log(`user ${u.username} -> ${userIds[u.username]} (password: ${usesSharedPassword(u.username) ? 'DEMO_PASSWORD' : 'the username'})`);
+    userIds[u.key] = await ensureUser(sb, password, u);
+    console.log(`user ${u.username} -> ${userIds[u.key]} (password: ${usesSharedPassword(u.key) ? 'DEMO_PASSWORD' : 'the username'})`);
   }
+  const director = DEMO_USERS.find((u) => u.key === DIRECTOR_KEY)!;
 
   if (USERS_ONLY) {
-    await must('directors', sb.from('directors').upsert({ user_id: userIds.cam }).select());
-    console.log(`director -> cam (${userIds.cam})\nDone (--users-only): no seed data was changed.`);
+    await must('directors', sb.from('directors').upsert({ user_id: userIds[DIRECTOR_KEY] }).select());
+    console.log(`director -> ${director.username} (${userIds[DIRECTOR_KEY]})\nDone (--users-only): no seed data was changed.`);
     return;
   }
 
@@ -380,11 +476,12 @@ async function main() {
   await resetDemoData(sb, Object.values(userIds));
   await insertAll(sb, sc);
   if (RICH) await insertGrants(sb, userIds, now);
+  await verifySeed(sb, sc);
 
-  // The 'cam' demo account drives the clock (set_clock / reset_clock check this table).
-  await must('directors', sb.from('directors').upsert({ user_id: userIds.cam }).select());
-  console.log(`director -> cam (${userIds.cam})`);
-  console.log(`Done. cam uses DEMO_PASSWORD. The other demo users use their username as the password. Virtual now was ${now}.`);
+  // The director account drives the clock (set_clock / reset_clock check this table).
+  await must('directors', sb.from('directors').upsert({ user_id: userIds[DIRECTOR_KEY] }).select());
+  console.log(`director -> ${director.username} (${userIds[DIRECTOR_KEY]})`);
+  console.log(`Done. ${director.username} uses DEMO_PASSWORD. The other demo users use their username as the password. Virtual now was ${now}.`);
 }
 
 main().catch((e) => {

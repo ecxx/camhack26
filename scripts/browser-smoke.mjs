@@ -53,12 +53,12 @@ await page.goto('about:blank');
 const gl = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
 console.log('webgl2:', gl);
 
-// 2. Sign in as cam. `?world=` is kept in sessionStorage per tab, so pass it on the first URL of each tab.
+// 2. Sign in as harriet (the director, key cam). `?world=` is kept in sessionStorage per tab, so pass it on the first URL of each tab.
 await page.goto(`${BASE}/secrets/users?world=${WORLD}`);
 await page.fill('input[type=password]', env.DEMO_PASSWORD ?? '');
-await page.click('button:has-text("@cam")');
-await page.waitForSelector('text=Now: @cam', { timeout: 15000 });
-console.log('signed in: cam');
+await page.click('button:has-text("@harriet")');
+await page.waitForSelector('text=Now: @harriet', { timeout: 15000 });
+console.log('signed in: harriet');
 
 // 3. Director, live flights.
 await page.goto(`${BASE}/secrets/director?world=${WORLD}`);

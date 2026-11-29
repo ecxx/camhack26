@@ -10,7 +10,7 @@ import {
   type Personality,
   type PigeonSpec,
 } from '../../src/engine';
-import { TOWNS, homeOf, loadWeather, routeFor } from './demo';
+import { TOWNS, fixtureFor, homeOf, loadWeather } from './demo';
 
 export const HOUR = 3_600_000;
 export const MIN = 60_000;
@@ -20,36 +20,41 @@ export interface DeliverySpec {
   seed: string;
   personality: Personality;
   pigeonId?: string | null;
-  /** Demo usernames. */
+  /** Keys of the demo users. */
   from: string;
   to: string;
   chars: number;
   departsAt: number;
-  /** Fixture name. Default: the fixture of the route. */
+  /** Fixture name. Default: the recorded route, else the nearest one (fixtureFor). */
   fixture?: string;
   jetLagged?: boolean;
+  /** Same as the app: true when the loft of the sender has MARRIAGE_MIN_PIGEONS or more pigeons. */
+  canMarry?: boolean;
+  /** Virtual ms of the last feed. Default: one hour before departure (hunger 0). */
+  fedAt?: number;
 }
 
-const pigeonOf = (id: string | null | undefined, personality: Personality, departsAt: number): PigeonSpec => ({
+const pigeonOf = (id: string | null | undefined, personality: Personality, departsAt: number, fedAt?: number): PigeonSpec => ({
   id: id ?? null,
   personality,
   baseSpeedKmh: 80,
-  // Fed one hour before departure: no hunger penalty. Flight length then does not depend on departsAt.
-  fedAt: departsAt - HOUR,
+  // Default: fed one hour before departure, so no hunger penalty. Flight length then does not depend on departsAt.
+  fedAt: fedAt ?? departsAt - HOUR,
 });
 
 export function buildDelivery(s: DeliverySpec): Flight {
-  const fixture = s.fixture ?? routeFor(s.from, s.to).id;
+  const fixture = s.fixture ?? fixtureFor(s.from, s.to);
   return buildFlight({
     id: s.id,
     seed: s.seed,
     kind: 'delivery',
-    pigeon: pigeonOf(s.pigeonId, s.personality, s.departsAt),
+    pigeon: pigeonOf(s.pigeonId, s.personality, s.departsAt, s.fedAt),
     origin: homeOf(s.from),
     dest: homeOf(s.to),
     departsAt: s.departsAt,
     chars: s.chars,
     jetLagged: s.jetLagged,
+    canMarry: s.canMarry,
     weather: loadWeather(fixture, s.departsAt),
     weatherBaseMs: s.departsAt,
     towns: TOWNS,
@@ -66,6 +71,8 @@ export interface ReturnSpec {
   fromKm?: number;
   limping?: boolean;
   jetLagged?: boolean;
+  /** Virtual ms of the last feed. Default: one hour before departure (hunger 0). */
+  fedAt?: number;
 }
 
 /** Same rules as planReturnFlightImpl in src/api/plan.ts. */
@@ -76,7 +83,7 @@ export function buildReturn(s: ReturnSpec): Flight {
     id: s.id,
     kind: 'return',
     seed: s.parent.id + 'return',
-    pigeon: pigeonOf(s.pigeonId, s.personality, s.departsAt),
+    pigeon: pigeonOf(s.pigeonId, s.personality, s.departsAt, s.fedAt),
     origin: path[0],
     dest: path[path.length - 1],
     path,

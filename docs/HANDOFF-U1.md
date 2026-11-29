@@ -283,11 +283,22 @@ The Vercel deploy (S15 and S16) is live at https://crossedwings.vercel.app (2026
 | Task | What to do |
 |---|---|
 | 12c, D7 | Rehearse the demo script in the `rehearsal` world. Run the interception at 600× or slower. The rig gives a launch window of 12 to 53 virtual minutes after the target departs. |
-| D1, D3 | The night before the demo, record the fixtures again and run the rig. Seed the `main` world: `npm run seed -- --world main --yes-main`. Then send the pre-sent messages at 1×. |
+| D1, D3 | The night before the demo, record the fixtures again and run the rig. Seed the `main` world: `npm run seed -- --world main --yes-main`. Run the seed again 15 minutes before the demo (see the caution below this table). |
 | D4 | Make a local `supabase start` stack with the seed data. This needs Docker (S17). |
 | D5 | Record a 60-second screen capture. |
 | D6 | Test `/track/:id` on a phone (390 px). |
 | D8 | Prepare a phone hotspot as a backup network. |
+
+Caution: run the seed again 15 minutes before the demo. The stage events are relative to the time of the seed. The interception target departs at the seed time. The "Seen" return lands 3 minutes later, the egg of Gordon hatches 11 minutes later and the hawk takes the flight of `jess` 45 minutes later.
+
+Caution: close all app tabs of the demo accounts before you run the seed. An open tab runs sweepers that react to the new rows. The seed inserts each delivery with its return, and it checks the result. If it shows "the database differs from the scenario", close the tabs and run the seed again.
+
+The seed has 12 accounts (see `scripts/lib/demo.ts` and `docs/HANDOFF-TESTS.md` section 3.3). Each row is a state that the app can reach:
+- Each user has 2 starter pigeons. The other pigeons hatched from eggs or came from breadcrumbs.
+- Each feed and each lure is a `seed_spend` row. The seeds come from landed returns only. The seed does not use `seed_grants` (use `--rich` only to show the drone).
+- `checkFeasible()` builds each flight again with the hunger, the jet lag and the marriage flag of the app.
+
+To change the history, run `SEED_DEBUG=1 npm run seed -- --dry-run`. It lists each message that has no free pigeon, and the deliveries of each pigeon.
 
 Do the rehearsal after §3.2. Jet lag changes the speed of the New York flights in the demo.
 

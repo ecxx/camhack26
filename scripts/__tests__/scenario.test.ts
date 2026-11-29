@@ -4,11 +4,11 @@ import { kmAt, solveCatch } from '../../src/engine';
 import { flightToInsert } from '../../src/api/contract';
 import { DEMO_USERS, FIXTURE_DIR, ROUTES, TOWNS, homeOf, loadWeather } from '../lib/demo';
 import { MIN, buildChaser, buildDelivery } from '../lib/flights';
-import { buildScenario, detId } from '../lib/scenario';
+import { buildScenario, detId, seedBalanceAt } from '../lib/scenario';
 import { BODIES, loadRigged } from '../lib/script';
 
 const NOW = 1_800_000_000_000;
-const userIds = Object.fromEntries(DEMO_USERS.map((u) => [u.username, detId(`test:${u.username}`)]));
+const userIds = Object.fromEntries(DEMO_USERS.map((u) => [u.key, detId(`test:${u.key}`)]));
 const rigged = loadRigged();
 
 describe('fixtures', () => {
@@ -78,9 +78,9 @@ describe('buildScenario', () => {
     expect(again.messages).toEqual(sc.messages);
   });
 
-  it('makes different ids for a different world', () => {
+  it('makes the same timeline in every world (the world is only the clock)', () => {
     const other = buildScenario({ world: 'other', now: NOW, userIds, rigged });
-    expect(other.flights[0].row.id).not.toBe(sc.flights[0].row.id);
+    expect(other.flights.map((f) => [f.label, f.row.departs_at, f.row.arrives_at])).toEqual(sc.flights.map((f) => [f.label, f.row.departs_at, f.row.arrives_at]));
   });
 
   it('writes integer virtual times and valid rows', () => {
@@ -124,6 +124,25 @@ describe('buildScenario', () => {
     const byId = new Map(sc.flights.map((f) => [f.flight.id, f.flight]));
     for (const r of sc.reads) expect(r.read_at).toBeGreaterThanOrEqual(byId.get(r.flight_id)!.arrivesAt);
     for (const f of sc.flights) if (f.flight.parentFlightId) expect(byId.has(f.flight.parentFlightId)).toBe(true);
+  });
+
+  it('gives each user exactly 2 starter pigeons; the other pigeons come from eggs or lures', () => {
+    for (const u of DEMO_USERS) {
+      const mine = sc.pigeons.filter((p) => p.owner_id === userIds[u.key]);
+      expect(mine.filter((p) => p.source === 'starter'), u.username).toHaveLength(2);
+      for (const p of mine.filter((x) => x.source === 'egg')) expect(sc.eggs.some((e) => e.id === p.egg_id), p.name).toBe(true);
+      for (const p of mine.filter((x) => x.source === 'wild')) expect(sc.lures.some((l) => l.id === p.lure_id), p.name).toBe(true);
+    }
+  });
+
+  it('never spends more seeds than the user earned', () => {
+    for (const s of sc.spends) expect(seedBalanceAt(sc, s.user_id, s.at)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('creates nothing after now, except the target that departs at now', () => {
+    for (const f of sc.flights) expect(f.flight.departsAt, f.label).toBeLessThanOrEqual(NOW);
+    for (const e of sc.eggs) expect(e.laid_at).toBeLessThanOrEqual(NOW);
+    for (const s of sc.spends) expect(s.at).toBeLessThanOrEqual(NOW);
   });
 
   it('keeps at least two cam pigeons at home for the stage', () => {

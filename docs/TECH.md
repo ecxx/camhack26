@@ -491,8 +491,8 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
   - The "switch user" debug menu uses `signInWithPassword`. One laptop can then play all sides of a group chat.
 - **Login:** the onboarding page has a "Sign in" form with a username and a password.
   - The app makes the email from the username: `<username>@pigeonpost.test`.
-  - `cam` is the director, so it uses the secret `DEMO_PASSWORD`.
-  - The other demo accounts use their username as the password (for example `edi` / `edi`).
+  - `harriet` is the director, so it uses the secret `DEMO_PASSWORD`.
+  - The other demo accounts use their username as the password (for example `callum` / `callum`).
   - The app shell has a "Log out" button. It opens a confirm dialog. For an anonymous account, the dialog warns that the account will be lost.
   - The Auth API rejects a password with fewer than 6 characters. The seed script sets these passwords with the service-role RPC `set_demo_password` (migration `0007`). Sign-in does not check the length.
 

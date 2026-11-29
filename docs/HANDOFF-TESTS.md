@@ -51,15 +51,18 @@ The smoke script uses these options. Run it first to check the setup:
 PLAYWRIGHT_DIR=$HOME/.claude/skills/gstack node scripts/browser-smoke.mjs <outDir>
 ```
 
-It prints `webgl2: true`, signs in as `cam`, and writes `director-live.png` and `sky.png` to `<outDir>`.
+It prints `webgl2: true`, signs in as `harriet`, and writes `director-live.png` and `sky.png` to `<outDir>`.
 
 SwiftShader logs `GPU stall due to ReadPixels` warnings. These warnings are not bugs.
 
 ### 3.3 Accounts
 | Account | Password | Use |
 |---|---|---|
-| `cam` | `DEMO_PASSWORD` in `.env.seed.local` | The director. Only `cam` can change the shared clock. |
-| `edi`, `bri`, `nyc` | The username (`edi` / `edi`) | Players. |
+| `harriet` | `DEMO_PASSWORD` in `.env.seed.local` | The director. Only `harriet` can change the shared clock. |
+| `callum`, `jess`, `marcus` | The username (`callum` / `callum`) | Players. |
+| `priya`, `tom`, `aisha`, `zara`, `owen`, `freddie`, `niamh`, `lena` | The username (`priya` / `priya`) | Background users. They have chats and flights, but no stage beats. |
+
+The stage accounts had other names before 2026-11-29: `harriet` was `cam`, `callum` was `edi`, `jess` was `bri` and `marcus` was `nyc`. The seed script renamed them. The user ids did not change. The internal keys in `scripts/` are still `cam`, `edi`, `bri` and `nyc`.
 
 - Sign in on `/secrets/users`.
 - The value of `DEMO_PASSWORD` has quotes around it. Remove the quotes before you use it (`scripts/browser-smoke.mjs` shows how). With the quotes, the page shows "Wrong password."
@@ -92,7 +95,7 @@ Each test send uses a pigeon. If a user has no `home` pigeon, use the clock to b
 Do the tests in this order. For each test, record the result (section 6), a screenshot and all console errors.
 
 ### T1. Director view (task 9 map, task 3)
-1. Sign in as `cam`. Open `/secrets/director?world=rehearsal`.
+1. Sign in as `harriet`. Open `/secrets/director?world=rehearsal`.
 2. Select "Live flights". Make sure that the map shows routes, pigeons with names and event labels.
 3. Find the URL of the `404` resource. Find the blank label near Newcastle.
 4. Select a flight in the list. Make sure that the map selects the same flight.
@@ -101,7 +104,7 @@ Do the tests in this order. For each test, record the result (section 6), a scre
 Pass: the map renders in both modes, and no `pageerror` occurs.
 
 ### T2. Tracker page (task 14, D6)
-1. As `cam`, open `/sky?world=rehearsal`. Select a flight card. Select the tracker link.
+1. As `harriet`, open `/sky?world=rehearsal`. Select a flight card. Select the tracker link.
 2. Open the same `/track/<flight id>?world=rehearsal` URL in a new context with no sign-in and a 390 × 844 viewport.
 3. Make sure that the page shows the milestones, the progress bar, the ETA "(unless hawks)", the map and the QR code.
 4. Make sure that no part of the page goes past the right edge at 390 px.
@@ -111,9 +114,9 @@ Pass: the map renders in both modes, and no `pageerror` occurs.
 Pass: the page works with no sign-in, and the layout fits 390 px.
 
 ### T3. Send a 1:1 message (tasks 4, 6, 10)
-1. Context A: sign in as `edi`. Context B: sign in as `cam`.
+1. Context A: sign in as `callum`. Context B: sign in as `harriet`.
 2. In A, open `/loft?world=rehearsal`. Record the pigeons, their status and their hunger.
-3. In A, open `/new`. Start a chat with `cam`.
+3. In A, open `/new`. Start a chat with `harriet`.
 4. Type a short body and then a long body. Make sure that the ETA in the compose box increases with the length.
 5. Make sure that the box stops at 280 characters.
 6. Select a pigeon in the picker. Send `test: hello cam`.
@@ -125,7 +128,7 @@ Pass: the page works with no sign-in, and the layout fits 390 px.
 Pass: the message arrives in B only after the flight lands.
 
 ### T4. Read receipt (task 7)
-1. Continue from T3. In B, open the chat, so that `cam` reads the message.
+1. Continue from T3. In B, open the chat, so that `harriet` reads the message.
 2. Make sure that a return flight starts (on the director map).
 3. Make sure that A does not show "Seen" before the return flight lands.
 4. Use the director clock to make the return flight land.
@@ -135,7 +138,7 @@ Pass: the message arrives in B only after the flight lands.
 Pass: "Seen" shows only after the return flight lands.
 
 ### T5. Stale typing indicator (task 8)
-1. Use A (`edi`) and B (`cam`) in the same chat.
+1. Use A (`callum`) and B (`harriet`) in the same chat.
 2. In B, type for some seconds. Do not send.
 3. Make sure that A does not show the typing indicator at once.
 4. Use the clock to make the typing ping arrive.
@@ -144,30 +147,30 @@ Pass: "Seen" shows only after the return flight lands.
 Pass: the indicator arrives late and shows its age.
 
 ### T6. Group chat order (task 4)
-1. Sign in as `cam`. Start a group chat with `edi` and `bri`.
+1. Sign in as `harriet`. Start a group chat with `callum` and `jess`.
 2. Send two or three `test:` messages one after the other.
 3. Use the clock to make all of the flights land.
-4. Sign in as `edi` and as `bri` in two contexts. Record the order of the messages for each user.
+4. Sign in as `callum` and as `jess` in two contexts. Record the order of the messages for each user.
 5. Make sure that each user sees the messages in the order of arrival for that user.
 
 Pass: each member gets their own flight for each message. A different order is correct if the flights arrived in a different order.
 
 ### T7. Unsend race (task 9)
 The user needs two `home` pigeons: one for the message and one for the chaser.
-1. Sign in as `edi`. Send `test: please do not read this` to `cam`.
+1. Sign in as `callum`. Send `test: please do not read this` to `harriet`.
 2. At once, select "Unsend" on the message.
 3. Make sure that a chaser (interceptor) flight shows on `/sky` and on the director map.
 4. Run the clock at `600×` or slower. Watch the race. The rig gives a launch window of 12 to 53 virtual minutes after the target departs.
 5. Record the outcome:
-   - Caught: `cam` never gets the message.
-   - Not caught: `cam` gets the message and then "please ignore my last message".
+   - Caught: `harriet` never gets the message.
+   - Not caught: `harriet` gets the message and then "please ignore my last message".
 6. Make sure that the chat of each user shows the correct outcome.
 7. Try "Unsend" on a message after the launch window. Make sure that the app does not allow it, or that it gives a clear message.
 
 Pass: the race shows on the map, and the outcome is the same for both users.
 
 ### T8. Shared clock across screens
-1. Context A: `cam` on the director page. Context B: `edi` on `/sky?world=rehearsal`.
+1. Context A: `harriet` on the director page. Context B: `callum` on `/sky?world=rehearsal`.
 2. In A, select "Change the shared server clock" and `600×`.
 3. Make sure that the clock in B changes speed within a few seconds.
 4. In A, select `Reset`. Make sure that B follows.

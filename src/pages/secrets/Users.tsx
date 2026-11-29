@@ -6,14 +6,23 @@ import StaffFrame from '../../components/secrets/StaffFrame';
 import { Button, Card, LinkButton, cx } from '../../ui/kit';
 
 /**
- * Demo accounts from scripts/seed.ts. `cam` (the director) uses DEMO_PASSWORD (not in the repo).
- * The other accounts use their username as the password.
+ * Demo accounts from scripts/seed.ts (scripts/lib/demo.ts). `harriet` (the director) uses DEMO_PASSWORD
+ * (not in the repo). The other accounts use their username as the password. The first 4 are the stage
+ * accounts (cam, edi, bri and nyc before); the others are background users.
  */
 const DEMO_ACCOUNTS = [
-  { username: 'cam', needsDemoPassword: true },
-  { username: 'edi', needsDemoPassword: false },
-  { username: 'bri', needsDemoPassword: false },
-  { username: 'nyc', needsDemoPassword: false },
+  { username: 'harriet', needsDemoPassword: true },
+  { username: 'callum', needsDemoPassword: false },
+  { username: 'jess', needsDemoPassword: false },
+  { username: 'marcus', needsDemoPassword: false },
+  { username: 'priya', needsDemoPassword: false },
+  { username: 'tom', needsDemoPassword: false },
+  { username: 'aisha', needsDemoPassword: false },
+  { username: 'zara', needsDemoPassword: false },
+  { username: 'owen', needsDemoPassword: false },
+  { username: 'freddie', needsDemoPassword: false },
+  { username: 'niamh', needsDemoPassword: false },
+  { username: 'lena', needsDemoPassword: false },
 ] as const;
 
 const PW_KEY = 'pigeonpost.demoPassword';
@@ -70,7 +79,7 @@ export default function SecretsUsers() {
   };
 
   return (
-    <StaffFrame title="Demo users" note="Sign in as a demo account on this laptop. Only @cam needs the demo password.">
+    <StaffFrame title="Demo users" note="Sign in as a demo account on this laptop. Only @harriet needs the demo password.">
       <Card className="space-y-3 p-4">
         <p className="text-sm text-ink-soft">
           Now: {session.profile ? `@${session.profile.username}` : session.userId ? 'no profile yet' : 'signed out'}
@@ -79,7 +88,7 @@ export default function SecretsUsers() {
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Demo password (for @cam)"
+          placeholder="Demo password (for @harriet)"
           autoComplete="off"
           className="w-full rounded-2xl border-2 border-ink bg-white px-3 py-2"
         />

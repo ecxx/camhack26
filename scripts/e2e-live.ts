@@ -1,5 +1,5 @@
 // Live end-to-end check of the data flow. Run with `npm run e2e` (tsx).
-// Drives the real src/api functions against the LIVE Supabase project, as the demo users cam and edi
+// Drives the real src/api functions against the LIVE Supabase project, as the demo users harriet (key cam) and callum (key edi)
 // and as anon. Anon key only: no service role, no deletes, no clock changes. It writes a few rows
 // (a message, a delivery flight, a second message, a system message, an interceptor) for the demo accounts.
 // The breadcrumbs and eggs checks (step 2b) write nothing: a write that is allowed is a duplicate (23505).
@@ -8,8 +8,8 @@
 //   It needs "Confirm email" off in Supabase (task S20). The default run makes no account.
 // `npm run e2e -- --upgrades` also runs the checks of migration 0010 (step 11, task 21). Run it AFTER `supabase db push`.
 //   It needs seeds: seed the demo accounts with `npm run seed -- --rich`. It buys a battery pack (40 seeds) for a pigeon of edi.
-// Env: .env.local (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) and .env.seed.local (DEMO_PASSWORD only, for cam).
-// edi signs in with its username as the password (the seed rule).
+// Env: .env.local (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) and .env.seed.local (DEMO_PASSWORD only, for harriet).
+// callum signs in with its username as the password (the seed rule). In this file, `cam`/`edi`/`bri` are the keys.
 import { readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_USERS } from './lib/demo';
@@ -91,8 +91,8 @@ const TAG = `e2e test ${new Date().toISOString().slice(0, 10)}`;
 const ids = { conversation: '', messages: [] as string[], flights: [] as string[] };
 
 async function main() {
-  const camDemo = DEMO_USERS.find((u) => u.username === 'cam')!;
-  const ediDemo = DEMO_USERS.find((u) => u.username === 'edi')!;
+  const camDemo = DEMO_USERS.find((u) => u.key === 'cam')!;
+  const ediDemo = DEMO_USERS.find((u) => u.key === 'edi')!;
   let camProfile!: UserRow;
   let ediProfile!: UserRow;
 
@@ -110,9 +110,9 @@ async function main() {
     const t = await getTracker(crypto.randomUUID());
     must(t === null, 'expected null');
   });
-  await check('isUsernameAvailable as anon: cam and CAM are taken (migration 0008)', async () => {
-    must((await isUsernameAvailable('cam')) === false, 'cam is available');
-    must((await isUsernameAvailable(' CAM ')) === false, 'CAM is available');
+  await check('isUsernameAvailable as anon: the director name is taken, in any case (migration 0008)', async () => {
+    must((await isUsernameAvailable(camDemo.username)) === false, `${camDemo.username} is available`);
+    must((await isUsernameAvailable(` ${camDemo.username.toUpperCase()} `)) === false, `${camDemo.username.toUpperCase()} is available`);
   });
   await check('isUsernameAvailable as anon: a random name is free', async () => {
     const name = `free${Math.random().toString(36).slice(2, 10)}`;
@@ -137,7 +137,7 @@ async function main() {
 
   // 1c: the seeded flight_swaps row (bri and edi cross near Liverpool). Read-only. TECH 8.9, task 16.
   step = '1c swaps';
-  const briDemo = DEMO_USERS.find((u) => u.username === 'bri')!;
+  const briDemo = DEMO_USERS.find((u) => u.key === 'bri')!;
   let briProfile: UserRow | undefined;
   as(briC);
   await check('sign in bri, profile row', async () => {
