@@ -36,4 +36,6 @@ Do not change these to STE:
 - `docs/INTERFACE.md`: the contract between U1 and U2 (`src/api/contract.ts` is the code version). Change both together.
 - `docs/HANDOFF-U1.md` and `docs/HANDOFF-U2.md`: the state of `main` and the next work of each developer.
 - `docs/HANDOFF-TESTS.md`: how to test the app in a headless browser (with WebGL) against the live database.
+- `docs/detail/FEATURES.md`: the full feature set, with each event, personality and upgrade and their numbers.
+- `docs/detail/ARCHITECTURE.md`: a short summary of the technical side.
 - `docs/TRACKER.md`: all of the tasks and the status of each task. Update it when the status of a task changes.
