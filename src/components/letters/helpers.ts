@@ -1,5 +1,6 @@
 import towns from '../../../fixtures/towns.json';
-import { nearestTown, type EventKind, type Flight, type Position, type Town } from '../../engine';
+import { airspeedKmh, nearestTown, type EventKind, type Flight, type Position, type Town, type UpgradeKind } from '../../engine';
+import type { PigeonRow } from '../../api/contract';
 import { eventText, type EventKind as TextKind, type EventText } from '../../copy/templates';
 import { formatDuration } from '../../api/derive';
 
@@ -52,4 +53,23 @@ export function chaseOutlook(gapKm: number, remainingKm: number, targetKmh: numb
   const catchHours = Math.max(gapKm, 0) / (chaserKmh - targetKmh);
   const landHours = Math.max(remainingKm, 0) / Math.max(targetKmh, 1e-9);
   return catchHours < landHours ? 'catch' : 'far';
+}
+
+/** The urgency of an interceptor (planInterceptFlight). */
+export const CHASE_SPEED_MULT = 1.25;
+
+/**
+ * Pure. The airspeed of `p` as a chaser that leaves at `nowMs`, with the factors that the intercept
+ * flight gets: personality, hunger, upgrades and the urgency. No wind. The caller removes the
+ * upgrades that the player must not see yet (the drone before its reveal).
+ */
+export function chaserKmh(p: PigeonRow, nowMs: number, upgrades: readonly UpgradeKind[] = []): number {
+  return airspeedKmh({
+    kind: 'intercept',
+    pigeon: { id: p.id, personality: p.personality, baseSpeedKmh: p.base_speed_kmh, fedAt: p.fed_at },
+    departsAt: nowMs,
+    chars: 0,
+    speedMult: CHASE_SPEED_MULT,
+    upgrades,
+  });
 }

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { clockWorld, now, useClock, useNow } from '../clock';
+import { clockWorld, useClock, useNow } from '../clock';
 import { hasBackend, useSession, useUsers } from '../api/auth';
 import { useMyFlights } from '../api/flights';
 import { usePigeonsByIds } from '../api/pigeons';
 import type { FlightRec, PigeonRow, UserRow } from '../api/contract';
 import { DirectorPanel, MultiFlightMap } from '../map';
-import { buildDemoWorld } from '../map/demoFlights';
+import { useDemoWorld } from '../map/useDemoWorld';
 import DemoScript from '../components/secrets/DemoScript';
 import FlightList from '../components/secrets/FlightList';
 import StaffFrame from '../components/secrets/StaffFrame';
@@ -64,8 +64,8 @@ export default function Director() {
   const source: Source = !online ? 'demo' : (choice ?? (session.profile ? 'live' : 'demo'));
   const [selected, setSelected] = useState<string | null>(null);
 
-  // Built once so demo departures stay fixed.
-  const [demo] = useState(() => buildDemoWorld(now()));
+  // Departures stay fixed across speed changes. A clock jump (first sync, Reset) builds the world again.
+  const demo = useDemoWorld();
 
   const liveFlights = useMyFlights();
   const liveUserIds = useMemo(() => {
@@ -170,7 +170,7 @@ export default function Director() {
             emptyText={live ? 'No flights visible to this account. Quiet skies.' : 'No demo flights. The demo flock is on strike.'}
             onRetry={live ? () => void liveFlights.refetch() : undefined}
           />
-          {!live && <p className="text-xs text-paper/60">Try 3600x. Select demo-target to watch the race.</p>}
+          {!live && <p className="text-xs text-paper/60">Try 3600x. Select Sloth (Cambridge to Edinburgh) to watch the race.</p>}
           <DemoScript />
           {online && (
             <Link to="/secrets/users" className="inline-flex items-center gap-2 font-display font-semibold text-sun underline">
