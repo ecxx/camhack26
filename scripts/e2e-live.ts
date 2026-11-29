@@ -1,5 +1,5 @@
 // Live end-to-end check of the data flow. Run with `npm run e2e` (tsx).
-// Drives the real src/api functions against the LIVE Supabase project, as the demo users harriet (key cam) and callum (key edi)
+// Drives the real src/api functions against the LIVE Supabase project, as the demo users alice (key cam) and adrian (key edi)
 // and as anon. Anon key only: no service role, no deletes, no clock changes. It writes a few rows
 // (a message, a delivery flight, a second message, a system message, an interceptor) for the demo accounts.
 // The breadcrumbs and eggs checks (step 2b) write nothing: a write that is allowed is a duplicate (23505).
@@ -8,8 +8,8 @@
 //   It needs "Confirm email" off in Supabase (task S20). The default run makes no account.
 // `npm run e2e -- --upgrades` also runs the checks of migration 0010 (step 11, task 21). Run it AFTER `supabase db push`.
 //   It needs seeds: seed the demo accounts with `npm run seed -- --rich`. It buys a battery pack (40 seeds) for a pigeon of edi.
-// Env: .env.local (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) and .env.seed.local (DEMO_PASSWORD only, for harriet).
-// callum signs in with its username as the password (the seed rule). In this file, `cam`/`edi`/`bri` are the keys.
+// Env: .env.local (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) and .env.seed.local (DEMO_PASSWORD only, for alice).
+// adrian signs in with its username as the password (the seed rule). In this file, `cam`/`edi`/`bri` are the keys.
 import { readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_USERS } from './lib/demo';

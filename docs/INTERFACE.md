@@ -151,7 +151,7 @@ Serves TECH.md section 9 (auth) and section 3 (`users`).
 
 `OnboardingInput` is `{ username, homeLat, homeLng, homeLabel, tz }`. The username has 2 to 24 characters. It must match `USERNAME_PATTERN` (`/^[A-Za-z0-9_-]+$/`), because it is part of the email. The password has at least `PASSWORD_MIN` characters (6). `PASSWORD_MIN` must be the same as "Minimum password length" in the Supabase dashboard (task S20). The UI sets `tz` from `Intl.DateTimeFormat().resolvedOptions().timeZone`.
 
-Demo passwords: `harriet` (the director) uses the secret `DEMO_PASSWORD`. The other demo accounts use their username as the password (for example `callum` / `callum`).
+Demo passwords: `alice` (the director) uses the secret `DEMO_PASSWORD`. The other demo accounts use their username as the password (for example `adrian` / `adrian`).
 
 If the `users` insert fails after the sign-in, the session stays. The next call of `signUpAnonymous` must reuse the session. It must not sign in again.
 
@@ -633,7 +633,7 @@ Return flights, receipts, interception, typing pings and seeds are not in milest
 1. **Feed cost.** One feed costs 2 seeds (`FEED_COST_SEEDS`). One breadcrumb lure costs 10 seeds (`BREADCRUMB_COST_SEEDS`). This comes from TECH.md §8.6.
 2. **Anonymous sign-in.** It is on in the live project. The sign-up rate limit is raised (TRACKER.md S3 and S4).
 3. **Group with too few pigeons.** The MVP blocks the send with `not_enough_pigeons`. The queue from TECH.md §8.4 is a stretch task.
-4. **Demo directors.** The seed script inserts the `directors` row. It makes the `harriet` account the director.
+4. **Demo directors.** The seed script inserts the `directors` row. It makes the `alice` account the director.
 
 ### 15.2 Open (owner U2)
 1. **Message and flight are not one transaction.** The send flow uses two requests.

@@ -6,23 +6,21 @@ import StaffFrame from '../../components/secrets/StaffFrame';
 import { Button, Card, LinkButton, cx } from '../../ui/kit';
 
 /**
- * Demo accounts from scripts/seed.ts (scripts/lib/demo.ts). `harriet` (the director) uses DEMO_PASSWORD
+ * Demo accounts from scripts/seed.ts (scripts/lib/demo.ts). `alice` (the director) uses DEMO_PASSWORD
  * (not in the repo). The other accounts use their username as the password. The first 4 are the stage
- * accounts (cam, edi, bri and nyc before); the others are background users.
+ * accounts; the others are background users.
  */
 const DEMO_ACCOUNTS = [
-  { username: 'harriet', needsDemoPassword: true },
-  { username: 'callum', needsDemoPassword: false },
-  { username: 'jess', needsDemoPassword: false },
-  { username: 'marcus', needsDemoPassword: false },
-  { username: 'priya', needsDemoPassword: false },
-  { username: 'tom', needsDemoPassword: false },
-  { username: 'aisha', needsDemoPassword: false },
-  { username: 'zara', needsDemoPassword: false },
-  { username: 'owen', needsDemoPassword: false },
-  { username: 'freddie', needsDemoPassword: false },
-  { username: 'niamh', needsDemoPassword: false },
-  { username: 'lena', needsDemoPassword: false },
+  { username: 'alice', needsDemoPassword: true },
+  { username: 'adrian', needsDemoPassword: false },
+  { username: 'eason', needsDemoPassword: false },
+  { username: 'max', needsDemoPassword: false },
+  { username: 'agam', needsDemoPassword: false },
+  { username: 'andrew', needsDemoPassword: false },
+  { username: 'leo', needsDemoPassword: false },
+  { username: 'peter', needsDemoPassword: false },
+  { username: 'samuel', needsDemoPassword: false },
+  { username: 'aidan', needsDemoPassword: false },
 ] as const;
 
 const PW_KEY = 'pigeonpost.demoPassword';
@@ -79,7 +77,7 @@ export default function SecretsUsers() {
   };
 
   return (
-    <StaffFrame title="Demo users" note="Sign in as a demo account on this laptop. Only @harriet needs the demo password.">
+    <StaffFrame title="Demo users" note="Sign in as a demo account on this laptop. Only @alice needs the demo password.">
       <Card className="space-y-3 p-4">
         <p className="text-sm text-ink-soft">
           Now: {session.profile ? `@${session.profile.username}` : session.userId ? 'no profile yet' : 'signed out'}
@@ -88,7 +86,7 @@ export default function SecretsUsers() {
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Demo password (for @harriet)"
+          placeholder="Demo password (for @alice)"
           autoComplete="off"
           className="w-full rounded-2xl border-2 border-ink bg-white px-3 py-2"
         />

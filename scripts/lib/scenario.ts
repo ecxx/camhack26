@@ -173,11 +173,9 @@ const SIGNUP_H: Record<string, number> = {
   lon: 197.5,
   oxf: 186,
   man: 176,
-  yrk: 170,
   car: 160,
   bto: 150,
   dub: 132,
-  ams: 110,
 };
 
 type Origin =
@@ -224,44 +222,40 @@ const wild = (key: string, name: string | null, lureAtH: number): PigeonDef => (
  * rigged seeds (scripts/rigged-seeds.json). Starter names that are in STARTER_NAMES were not renamed.
  */
 const PIGEONS: PigeonDef[] = [
-  // harriet (cam): Gordon is the interception target, Dot is the chaser.
+  // alice (cam): Gordon is the interception target, Dot is the chaser.
   starter('cam-gordon', 'Gordon', 'lazy'),
   starter('cam-dot', 'Dot', 'loyal'),
   chick('cam-brenda', 'Brenda', 'loyal', 'cam-dot', 1),
   chick('cam-biscuit', 'Biscuit', 'chaotic', 'cam-gordon', 1),
   chick('cam-pavarotti', 'Pavarotti', 'showoff', 'cam-dot', 2),
-  // callum (edi)
+  // adrian (edi)
   starter('edi-nessie', 'Nessie', 'showoff'),
   starter('edi-haggis', 'Haggis', 'loyal'),
   chick('edi-irn', 'Irn', 'showoff', 'edi-nessie', 1),
-  // jess (bri)
+  // eason (bri)
   starter('bri-clifton', 'Clifton', 'lazy'),
   starter('bri-wallace', 'Wallace', 'loyal'),
   chick('bri-banksy', 'Banksy', 'showoff', 'bri-clifton', 1),
   chick('bri-brunel', 'Brunel', 'chaotic', 'bri-wallace', 1),
-  // marcus (nyc)
+  // max (nyc)
   starter('nyc-liberty', 'Liberty', 'loyal'),
   starter('nyc-empire', 'Empire', 'showoff'),
   // background users
   starter('lon-mango', 'Mango', 'fussy'),
   starter('lon-flaps', 'Sir Flaps', 'showoff'),
-  // Mango laid 2 eggs. priya renamed the second chick (both were "Mango Jr.").
+  // Mango laid 2 eggs. agam renamed the second chick (both were "Mango Jr.").
   chick('lon-kiwi', 'Kiwi', null, 'lon-mango', 2),
   starter('oxf-trev', 'Big Trev', 'lazy'),
   starter('oxf-beryl', 'Beryl', 'loyal'),
   starter('man-pidge', 'Pidge', 'chaotic'),
   starter('man-coolee', 'Coo Lee', 'disorganised'),
   wild('man-wild', null, 70),
-  starter('yrk-feathers', 'Feathers McGraw', 'fussy'),
-  starter('yrk-nigel', 'Nigel', 'loyal'),
   starter('car-dai', 'Dai', 'showoff'),
   starter('car-bara', 'Bara Brith', 'lazy'),
   starter('bto-squab', 'Squab Marley', 'chaotic'),
   starter('bto-dave', 'Dave', 'showoff'),
   starter('dub-crumbs', 'Crumbs', 'loyal'),
   starter('dub-wingco', 'Wing Commander', 'disorganised'),
-  starter('ams-stroop', 'Stroopwafel', 'fussy'),
-  starter('ams-greg', 'Gregory Peck', 'lazy'),
 ];
 
 /**
@@ -325,10 +319,8 @@ const HISTORY_CONVS: ConvDef[] = [
   { label: 'formal', creator: 'lon', members: ['lon', 'cam', 'oxf'], title: 'Formal hall reunion' },
   { label: 'lon-oxf', creator: 'lon', members: ['lon', 'oxf'], title: null },
   { label: 'quiz', creator: 'oxf', members: ['oxf', 'lon', 'bto'], title: 'Pub quiz legends' },
-  { label: 'man-yrk', creator: 'man', members: ['man', 'yrk'], title: null },
   { label: 'bri-car', creator: 'car', members: ['car', 'bri'], title: null },
   { label: 'edi-dub', creator: 'dub', members: ['dub', 'edi'], title: null },
-  { label: 'lon-ams', creator: 'ams', members: ['ams', 'lon'], title: null },
   { label: 'car-bto', creator: 'car', members: ['car', 'bto'], title: null },
   { label: 'man-dub', creator: 'man', members: ['man', 'dub'], title: null },
 ];
@@ -337,12 +329,12 @@ const one = (user: string, readMin: number | null = 20) => [{ user, readMin }];
 
 /** The history. Times are hours before now. The builder places it in time order. */
 const HISTORY: HistorySend[] = [
-  // ---- harriet (cam) and callum (edi): the first messages after the sign-up.
+  // ---- alice (cam) and adrian (edi): the first messages after the sign-up.
   { label: 'c0', conv: 'cam-edi', from: 'cam', body: 'Hello from the Fens! Is this thing on?', atH: 199.5, to: one('edi', 25), via: ['cam-dot'] },
   { label: 'c1', conv: 'cam-edi', from: 'edi', body: 'Loud and clear. Nessie found you without a map.', atH: 190, to: one('cam', 40) },
 
-  // ---- harriet and priya (London): short hops, so the pigeons of harriet fly a lot.
-  { label: 'p1', conv: 'cam-lon', from: 'cam', body: 'Priya! Look, a pigeon. An actual pigeon.', atH: 197, to: one('lon', 10), via: ['cam-gordon'] },
+  // ---- alice and agam (London): short hops, so the pigeons of alice fly a lot.
+  { label: 'p1', conv: 'cam-lon', from: 'cam', body: 'Agam! Look, a pigeon. An actual pigeon.', atH: 197, to: one('lon', 10), via: ['cam-gordon'] },
   { label: 'p2', conv: 'cam-lon', from: 'lon', body: 'I screamed. Mango is outraged that yours is faster.', atH: 194, to: one('cam', 15) },
   { label: 'p3', conv: 'cam-lon', from: 'cam', body: 'Gordon is not fast. Gordon is determined.', atH: 183, to: one('lon', 30), via: ['cam-dot'] },
   { label: 'p4', conv: 'cam-lon', from: 'cam', body: 'Coffee on Thursday? I am in London for a meeting.', atH: 172, to: one('lon', 45), via: ['cam-dot'] },
@@ -358,9 +350,9 @@ const HISTORY: HistorySend[] = [
   // Gordon's 10th delivery: it lands about 3.9 h before now, so his egg (milestone 2) hatches just after now.
   { label: 'p15', conv: 'cam-lon', from: 'cam', body: 'Gordon says the bow tie is non-negotiable.', atH: 5.21, to: one('lon', 10), via: ['cam-gordon'] },
 
-  // ---- harriet and tom (Oxford)
-  { label: 't1', conv: 'cam-oxf', from: 'oxf', body: 'Harriet, is that you? Tom from the boat club.', atH: 185.5, to: one('cam', 35) },
-  { label: 't2', conv: 'cam-oxf', from: 'cam', body: 'Tom! It has been years. How is the other place?', atH: 179, to: one('oxf', 20), via: ['cam-dot'] },
+  // ---- alice and andrew (Oxford)
+  { label: 't1', conv: 'cam-oxf', from: 'oxf', body: 'Alice, is that you? Andrew from the boat club.', atH: 185.5, to: one('cam', 35) },
+  { label: 't2', conv: 'cam-oxf', from: 'cam', body: 'Andrew! It has been years. How is the other place?', atH: 179, to: one('oxf', 20), via: ['cam-dot'] },
   { label: 't3', conv: 'cam-oxf', from: 'oxf', body: 'Still better than yours. Big Trev agrees.', atH: 176, to: one('cam', 50) },
   { label: 't4', conv: 'cam-oxf', from: 'cam', body: 'Big Trev has never rowed a stroke in his life.', atH: 165, to: one('oxf', 15), via: ['cam-gordon'] },
   { label: 't5', conv: 'cam-oxf', from: 'cam', body: 'Are you coming to the reunion in March?', atH: 120, to: one('oxf', 40), via: ['cam-dot'] },
@@ -368,7 +360,7 @@ const HISTORY: HistorySend[] = [
   { label: 't7', conv: 'cam-oxf', from: 'oxf', body: 'Booked. Beryl is coming as my plus one.', atH: 40, to: one('cam', 30) },
   { label: 't8', conv: 'cam-oxf', from: 'cam', body: 'Beryl is the only sensible one in your house.', atH: 18, to: one('oxf', 20), via: ['cam-pavarotti'] },
 
-  // ---- Formal hall reunion (priya, harriet, tom)
+  // ---- Formal hall reunion (agam, alice, andrew)
   { label: 'f1', conv: 'formal', from: 'lon', body: 'Formal hall reunion! March 14th. Who is in?', atH: 155, to: [{ user: 'cam', readMin: 30 }, { user: 'oxf', readMin: 55 }] },
   { label: 'f2', conv: 'formal', from: 'cam', body: 'In! I will bring the photos from second year.', atH: 146, to: [{ user: 'lon', readMin: 20 }, { user: 'oxf', readMin: 35 }], via: ['cam-gordon', 'cam-dot'] },
   { label: 'f3', conv: 'formal', from: 'oxf', body: 'Please do not bring the photos from second year.', atH: 141.5, to: [{ user: 'lon', readMin: 10 }, { user: 'cam', readMin: 25 }] },
@@ -376,12 +368,12 @@ const HISTORY: HistorySend[] = [
   { label: 'f5', conv: 'formal', from: 'lon', body: 'Dress code is black tie. Pigeons optional.', atH: 30, to: [{ user: 'cam', readMin: 40 }, { user: 'oxf', readMin: 25 }] },
   { label: 'f6', conv: 'formal', from: 'cam', body: 'Gordon has a tiny bow tie. He is coming.', atH: 26, to: [{ user: 'lon', readMin: 10 }, { user: 'oxf', readMin: 20 }], via: ['cam-gordon', 'cam-dot'] },
 
-  // ---- jess (bri) and harriet: the chat of the lost flight.
-  { label: 'j1', conv: 'bri-cam', from: 'bri', body: 'Harriet! Callum says you are on here too.', atH: 196, to: one('cam', 30) },
-  { label: 'j2', conv: 'bri-cam', from: 'cam', body: 'Jess! Yes, and it is gloriously slow.', atH: 192, to: one('bri', 20), via: ['cam-gordon'] },
+  // ---- eason (bri) and alice: the chat of the lost flight.
+  { label: 'j1', conv: 'bri-cam', from: 'bri', body: 'Alice! Adrian says you are on here too.', atH: 196, to: one('cam', 30) },
+  { label: 'j2', conv: 'bri-cam', from: 'cam', body: 'Eason! Yes, and it is gloriously slow.', atH: 192, to: one('bri', 20), via: ['cam-gordon'] },
 
-  // ---- jess and owen (Cardiff): short hops across the Severn.
-  { label: 'o1', conv: 'bri-car', from: 'car', body: 'Jess, I can see Bristol from my window. Is that weird?', atH: 159, to: one('bri', 15) },
+  // ---- eason and peter (Cardiff): short hops across the Severn.
+  { label: 'o1', conv: 'bri-car', from: 'car', body: 'Eason, I can see Bristol from my window. Is that weird?', atH: 159, to: one('bri', 15) },
   { label: 'o2', conv: 'bri-car', from: 'bri', body: 'Only on a clear day. So, twice a year.', atH: 157, to: one('car', 10), via: ['bri-clifton'] },
   { label: 'o3', conv: 'bri-car', from: 'bri', body: 'Rugby on Saturday? I will get the first round.', atH: 150, to: one('car', 20), via: ['bri-wallace'] },
   { label: 'o4', conv: 'bri-car', from: 'car', body: 'You always say that and then you lose your wallet.', atH: 148, to: one('bri', 30) },
@@ -397,8 +389,8 @@ const HISTORY: HistorySend[] = [
   { label: 'o14', conv: 'bri-car', from: 'bri', body: 'And the flask. The good flask.', atH: 20, to: one('car', 10), via: ['bri-wallace'] },
   { label: 'o15', conv: 'bri-car', from: 'bri', body: 'Actually bring both flasks.', atH: 12, to: one('car', 30), via: ['bri-wallace'] },
 
-  // ---- callum and niamh (Dublin)
-  { label: 'n1', conv: 'edi-dub', from: 'dub', body: 'Callum, hello from Dublin! Crumbs flew over the Irish Sea for you.', atH: 131, to: one('edi', 40) },
+  // ---- adrian and aidan (Dublin)
+  { label: 'n1', conv: 'edi-dub', from: 'dub', body: 'Adrian, hello from Dublin! Crumbs flew over the Irish Sea for you.', atH: 131, to: one('edi', 40) },
   { label: 'n2', conv: 'edi-dub', from: 'edi', body: 'Respect to Crumbs. That is a long way for a small bird.', atH: 74, to: one('dub', 30), via: ['edi-nessie'] },
   { label: 'n3', conv: 'edi-dub', from: 'dub', body: 'Are you still coming over for the festival?', atH: 68, to: one('edi', 60) },
   { label: 'n4', conv: 'edi-dub', from: 'edi', body: 'Wouldn\'t miss it. Booking the ferry now.', atH: 62, to: one('dub', 25), via: ['edi-nessie'] },
@@ -406,50 +398,34 @@ const HISTORY: HistorySend[] = [
   { label: 'n6', conv: 'edi-dub', from: 'edi', body: 'Is it true that it never stops raining there?', atH: 40, to: one('dub', 35), via: ['edi-haggis'] },
   { label: 'n7', conv: 'edi-dub', from: 'dub', body: 'Says the man from Edinburgh.', atH: 34, to: one('edi', 20) },
 
-  // ---- priya and tom
-  { label: 'lo1', conv: 'lon-oxf', from: 'oxf', body: 'Did Harriet really bring the second year photos?', atH: 135, to: one('lon', 15) },
+  // ---- agam and andrew
+  { label: 'lo1', conv: 'lon-oxf', from: 'oxf', body: 'Did Alice really bring the second year photos?', atH: 135, to: one('lon', 15) },
   { label: 'lo2', conv: 'lon-oxf', from: 'lon', body: 'She has a whole scrapbook. You are on page four.', atH: 141, to: one('oxf', 10) },
   { label: 'lo3', conv: 'lon-oxf', from: 'oxf', body: 'I need to see page four before anyone else does.', atH: 131, to: one('lon', 25) },
   { label: 'lo4', conv: 'lon-oxf', from: 'lon', body: 'Lunch on Sunday? Sir Flaps needs a day out.', atH: 74, to: one('oxf', 40) },
   { label: 'lo5', conv: 'lon-oxf', from: 'oxf', body: 'Only if we go to the place with the good chips.', atH: 72, to: one('lon', 15) },
+  { label: 'lo6', conv: 'lon-oxf', from: 'lon', body: 'Deal. Mango wants the window seat.', atH: 100, to: one('oxf', 40), via: ['lon-mango'] },
+  { label: 'lo7', conv: 'lon-oxf', from: 'lon', body: 'Are you still coming down for the December lights?', atH: 50, to: one('oxf', 60), via: ['lon-mango'] },
 
-  // ---- Pub quiz legends (tom, priya, freddie)
+  // ---- Pub quiz legends (andrew, agam, samuel)
   { label: 'q1', conv: 'quiz', from: 'oxf', body: 'Quiz team name ideas? Mine is Quiz Akabusi.', atH: 149, to: [{ user: 'lon', readMin: 20 }, { user: 'bto', readMin: 45 }] },
   { label: 'q2', conv: 'quiz', from: 'bto', body: 'Let\'s Get Quizzical. Final answer.', atH: 136, to: [{ user: 'oxf', readMin: 15 }, { user: 'lon', readMin: 30 }] },
-  { label: 'q3', conv: 'quiz', from: 'lon', body: 'We came third! Freddie knew every flag.', atH: 88, to: [{ user: 'oxf', readMin: 25 }, { user: 'bto', readMin: 10 }] },
+  { label: 'q3', conv: 'quiz', from: 'lon', body: 'We came third! Samuel knew every flag.', atH: 88, to: [{ user: 'oxf', readMin: 25 }, { user: 'bto', readMin: 10 }] },
   { label: 'q4', conv: 'quiz', from: 'bto', body: 'Next week we win. I am revising capitals.', atH: 52, to: [{ user: 'oxf', readMin: 35 }, { user: 'lon', readMin: 40 }] },
 
-  // ---- aisha (Manchester) and zara (York)
-  { label: 'my1', conv: 'man-yrk', from: 'man', body: 'Zara, is the York Christmas market open yet?', atH: 169, to: one('yrk', 30) },
-  { label: 'my2', conv: 'man-yrk', from: 'yrk', body: 'Opens on Friday. Mulled wine is on me.', atH: 165, to: one('man', 20) },
-  { label: 'my3', conv: 'man-yrk', from: 'man', body: 'Deal. I will get the early train over the Pennines.', atH: 150, to: one('yrk', 45) },
-  { label: 'my4', conv: 'man-yrk', from: 'yrk', body: 'Feathers McGraw refuses to fly in the rain. Diva.', atH: 120, to: one('man', 30) },
-  { label: 'my5', conv: 'man-yrk', from: 'man', body: 'Pidge flew through a hailstorm yesterday. No fear.', atH: 100, to: one('yrk', 15) },
-  { label: 'my6', conv: 'man-yrk', from: 'yrk', body: 'Pidge has no fear because Pidge has no brain.', atH: 96, to: one('man', 25) },
-  { label: 'my7', conv: 'man-yrk', from: 'man', body: 'I have a new pigeon! It followed my breadcrumbs home.', atH: 62, to: one('yrk', 20) },
-  { label: 'my8', conv: 'man-yrk', from: 'yrk', body: 'Name it after me. Please. I am begging.', atH: 58, to: one('man', 30) },
+  // ---- leo and aidan
+  { label: 'md1', conv: 'man-dub', from: 'dub', body: 'Leo! Adrian gave me your name. Hello from across the water.', atH: 124, to: one('man', 50) },
+  { label: 'md2', conv: 'man-dub', from: 'man', body: 'Hello! Any friend of Adrian is a friend of Pidge.', atH: 108, to: one('dub', 35) },
 
-  // ---- aisha and niamh
-  { label: 'md1', conv: 'man-dub', from: 'dub', body: 'Aisha! Callum gave me your name. Hello from across the water.', atH: 124, to: one('man', 50) },
-  { label: 'md2', conv: 'man-dub', from: 'man', body: 'Hello! Any friend of Callum is a friend of Pidge.', atH: 108, to: one('dub', 35) },
-
-  // ---- lena (Amsterdam) and priya
-  { label: 'la1', conv: 'lon-ams', from: 'ams', body: 'Priya, hoi! Stroopwafel crossed the North Sea for this.', atH: 109, to: one('lon', 30) },
-  { label: 'la2', conv: 'lon-ams', from: 'lon', body: 'Lena! Tell Stroopwafel she is a hero.', atH: 100, to: one('ams', 40) },
-  { label: 'la3', conv: 'lon-ams', from: 'ams', body: 'She knows. She has been insufferable all day.', atH: 80, to: one('lon', 20) },
-  { label: 'la4', conv: 'lon-ams', from: 'lon', body: 'Are you still coming to London in December?', atH: 50, to: one('ams', 60) },
-
-  // ---- owen and freddie
-  { label: 'cb1', conv: 'car-bto', from: 'bto', body: 'Owen, surfing in Cornwall next summer? Yes or yes.', atH: 149, to: one('car', 40) },
+  // ---- peter and samuel
+  { label: 'cb1', conv: 'car-bto', from: 'bto', body: 'Peter, surfing in Cornwall next summer? Yes or yes.', atH: 149, to: one('car', 40) },
   { label: 'cb2', conv: 'car-bto', from: 'car', body: 'Yes. Obviously yes.', atH: 145, to: one('bto', 15) },
   { label: 'cb3', conv: 'car-bto', from: 'bto', body: 'I bought a wetsuit. It is very orange.', atH: 75, to: one('car', 25) },
 
   // ---- in the air at now: background flights, so the map is busy during the demo.
-  { label: 'air1', conv: 'lon-ams', from: 'ams', body: 'Yes! Landing on the 12th. Save me a croissant.', atH: 2.5, to: one('lon', null), inAir: true },
-  { label: 'air2', conv: 'man-yrk', from: 'yrk', body: 'The market is packed. Where are you?', atH: 0.6, to: one('man', null), inAir: true },
   { label: 'air3', conv: 'car-bto', from: 'car', body: 'The wetsuit photo is now my phone background.', atH: 1.5, to: one('bto', null), inAir: true },
-  { label: 'air4', conv: 'quiz', from: 'oxf', body: 'Quiz tonight. Freddie, bring the flag book.', atH: 1.2, to: [{ user: 'lon', readMin: 15 }, { user: 'bto', readMin: null }], inAir: true },
-  { label: 'air5', conv: 'man-dub', from: 'man', body: 'Callum says the festival is sold out. Is that true?', atH: 3, to: one('dub', null), inAir: true },
+  { label: 'air4', conv: 'quiz', from: 'oxf', body: 'Quiz tonight. Samuel, bring the flag book.', atH: 1.2, to: [{ user: 'lon', readMin: 15 }, { user: 'bto', readMin: null }], inAir: true },
+  { label: 'air5', conv: 'man-dub', from: 'man', body: 'Adrian says the festival is sold out. Is that true?', atH: 3, to: one('dub', null), inAir: true },
   { label: 'air6', conv: 'lon-oxf', from: 'lon', body: 'Chips were excellent. Same again next week?', atH: 4, to: one('oxf', 25), inAir: true },
   { label: 'air7', conv: 'edi-dub', from: 'dub', body: 'Shortbread received. All of it is gone.', atH: 5, to: one('edi', null), inAir: true },
 ];
@@ -842,7 +818,7 @@ export function buildScenario(input: ScenarioInput): Scenario {
     },
     { label: 'g2', conv: 'group', from: 'edi', body: 'Tent: I have one. It has a hole.', atH: 130, replyTo: 'g1', to: [{ user: 'cam', readMin: 15 }, { user: 'bri', readMin: null }] },
     { label: 'g3', conv: 'group', from: 'bri', body: 'Can someone bring a stove?', atH: 129, to: [{ user: 'cam', readMin: 60 }, { user: 'edi', readMin: 20 }] },
-    { label: 'g4', conv: 'group', from: 'cam', body: 'I will bring the stove. Jess, can you bring a kettle?', atH: 113, replyTo: 'g3', to: [{ user: 'edi', readMin: 90 }, { user: 'bri', readMin: 25 }], via: ['cam-dot', 'cam-brenda', 'cam-gordon'] },
+    { label: 'g4', conv: 'group', from: 'cam', body: 'I will bring the stove. Eason, can you bring a kettle?', atH: 113, replyTo: 'g3', to: [{ user: 'edi', readMin: 90 }, { user: 'bri', readMin: 25 }], via: ['cam-dot', 'cam-brenda', 'cam-gordon'] },
     { label: 'g5', conv: 'group', from: 'edi', body: 'Stove sorted then. Which day are we going?', atH: 98, replyTo: 'g4', to: [{ user: 'cam', readMin: 10 }, { user: 'bri', readMin: 70 }] },
     {
       label: 'g6',

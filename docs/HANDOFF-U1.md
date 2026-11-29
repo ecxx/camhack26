@@ -289,7 +289,7 @@ The Vercel deploy (S15 and S16) is live at https://crossedwings.vercel.app (2026
 | D6 | Test `/track/:id` on a phone (390 px). |
 | D8 | Prepare a phone hotspot as a backup network. |
 
-Caution: run the seed again 15 minutes before the demo. The stage events are relative to the time of the seed. The interception target departs at the seed time. The "Seen" return lands 3 minutes later, the egg of Gordon hatches 11 minutes later and the hawk takes the flight of `jess` 45 minutes later.
+Caution: run the seed again 15 minutes before the demo. The stage events are relative to the time of the seed. The interception target departs at the seed time. The "Seen" return lands 3 minutes later, the egg of Gordon hatches 11 minutes later and the hawk takes the flight of `eason` 45 minutes later.
 
 Caution: close all app tabs of the demo accounts before you run the seed. An open tab runs sweepers that react to the new rows. The seed inserts each delivery with its return, and it checks the result. If it shows "the database differs from the scenario", close the tabs and run the seed again.
 

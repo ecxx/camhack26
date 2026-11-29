@@ -15,7 +15,7 @@ export const TOWNS = JSON.parse(readFileSync(resolve(ROOT, 'fixtures/towns.json'
 export interface DemoUser {
   /** Internal key for ids, routes and fixtures (for example `cam`). Never shown in the app. Do not change it. */
   key: string;
-  /** Login and display name. The auth email is `<username>@pigeonpost.test` (src/api/auth.ts emailForUsername). */
+  /** Login, display name and password. The auth email is `<username>@pigeonpost.test` (src/api/auth.ts emailForUsername). */
   username: string;
   email: string;
   /** Earlier auth emails of the same account. The seed renames such an account in place (same user id). */
@@ -27,36 +27,53 @@ export interface DemoUser {
   tz: string;
   /** true for the 4 accounts of the stage beats (TECH.md section 10). The others are background users. */
   scripted: boolean;
+  /** The seed balance of the account just after the seed (a seed_grants row tops it up). Unset: no grant. */
+  seeds?: number;
 }
 
-const user = (key: string, username: string, lat: number, lng: number, label: string, tz: string, scripted: boolean): DemoUser => ({
+const user = (
+  key: string,
+  username: string,
+  earlier: string[],
+  lat: number,
+  lng: number,
+  label: string,
+  tz: string,
+  scripted: boolean,
+  seeds?: number,
+): DemoUser => ({
   key,
   username,
   email: `${username}@pigeonpost.test`,
-  legacyEmails: scripted ? [`${key}@pigeonpost.test`] : [],
+  legacyEmails: earlier.map((n) => `${n}@pigeonpost.test`),
   lat,
   lng,
   label,
   tz,
   scripted,
+  seeds,
 });
 
 export const DEMO_USERS: DemoUser[] = [
-  // The stage accounts. `cam` (harriet) is the director.
-  user('cam', 'harriet', 52.2053, 0.1218, 'Cambridge, England, United Kingdom', 'Europe/London', true),
-  user('edi', 'callum', 55.9533, -3.1883, 'Edinburgh, Scotland, United Kingdom', 'Europe/London', true),
-  user('bri', 'jess', 51.4545, -2.5879, 'Bristol, England, United Kingdom', 'Europe/London', true),
-  user('nyc', 'marcus', 40.7128, -74.006, 'New York, United States', 'America/New_York', true),
+  // The stage accounts. `cam` (alice) is the director.
+  user('cam', 'alice', ['harriet', 'cam'], 52.2053, 0.1218, 'Cambridge, England, United Kingdom', 'Europe/London', true),
+  user('edi', 'adrian', ['callum', 'edi'], 55.9533, -3.1883, 'Edinburgh, Scotland, United Kingdom', 'Europe/London', true, 1000),
+  user('bri', 'eason', ['jess', 'bri'], 51.4545, -2.5879, 'Bristol, England, United Kingdom', 'Europe/London', true),
+  user('nyc', 'max', ['marcus', 'nyc'], 40.7128, -74.006, 'New York, United States', 'America/New_York', true),
   // Background users: they make the directory and the map look lived-in.
-  user('lon', 'priya', 51.5072, -0.1276, 'London, England, United Kingdom', 'Europe/London', false),
-  user('oxf', 'tom', 51.752, -1.2577, 'Oxford, England, United Kingdom', 'Europe/London', false),
-  user('man', 'aisha', 53.4808, -2.2426, 'Manchester, England, United Kingdom', 'Europe/London', false),
-  user('yrk', 'zara', 53.96, -1.0873, 'York, England, United Kingdom', 'Europe/London', false),
-  user('car', 'owen', 51.4816, -3.1791, 'Cardiff, Wales, United Kingdom', 'Europe/London', false),
-  user('bto', 'freddie', 50.8225, -0.1372, 'Brighton, England, United Kingdom', 'Europe/London', false),
-  user('dub', 'niamh', 53.3498, -6.2603, 'Dublin, Ireland', 'Europe/Dublin', false),
-  user('ams', 'lena', 52.3676, 4.9041, 'Amsterdam, Netherlands', 'Europe/Amsterdam', false),
+  user('lon', 'agam', ['priya'], 51.5072, -0.1276, 'London, England, United Kingdom', 'Europe/London', false),
+  user('oxf', 'andrew', ['tom'], 51.752, -1.2577, 'Oxford, England, United Kingdom', 'Europe/London', false),
+  user('man', 'leo', ['aisha'], 53.4808, -2.2426, 'Manchester, England, United Kingdom', 'Europe/London', false),
+  user('car', 'peter', ['owen'], 51.4816, -3.1791, 'Cardiff, Wales, United Kingdom', 'Europe/London', false),
+  user('bto', 'samuel', ['freddie'], 50.8225, -0.1372, 'Brighton, England, United Kingdom', 'Europe/London', false),
+  user('dub', 'aidan', ['niamh'], 53.3498, -6.2603, 'Dublin, Ireland', 'Europe/Dublin', false),
 ];
+
+/**
+ * Auth emails of earlier demo accounts that the seed no longer uses (York and Amsterdam). The seed deletes
+ * their data and their accounts, so the directory shows only the accounts above.
+ */
+export const RETIRED_EMAILS = ['zara@pigeonpost.test', 'lena@pigeonpost.test'];
 
 export const demoUser = (key: string): DemoUser => {
   const u = DEMO_USERS.find((x) => x.key === key);
@@ -68,10 +85,11 @@ export const demoUser = (key: string): DemoUser => {
 export const DIRECTOR_KEY = 'cam';
 
 /**
- * Sign-in password rule. The director (`harriet`, key `cam`) uses the secret DEMO_PASSWORD.
- * All other demo accounts use their username as the password (for example `callum` / `callum`).
+ * Sign-in password rule. The director (`alice`, key `cam`) uses the secret DEMO_PASSWORD (.env.seed.local).
+ * All other demo accounts use their username as the password (for example `adrian` / `adrian`).
  */
-export const usesSharedPassword = (key: string): boolean => key === DIRECTOR_KEY;
+export const usesDemoPassword = (u: DemoUser): boolean => u.key === DIRECTOR_KEY;
+export const passwordOf = (u: DemoUser, demoPassword: string): string => (usesDemoPassword(u) ? demoPassword : u.username);
 
 /** Home of a demo user, by key. */
 export const homeOf = (key: string): LngLat => {

@@ -16,16 +16,21 @@
 //   .env.seed.local:
 //     SUPABASE_URL=https://xxxx.supabase.co
 //     SUPABASE_SERVICE_ROLE_KEY=...
-//     DEMO_PASSWORD=...            (the password of `cam`, the director)
+//     DEMO_PASSWORD=...            (the password of `alice`, the director)
 //
-// Passwords: the director `harriet` uses DEMO_PASSWORD. Every other demo account uses its username
-// (`callum` / `callum`). The Auth API rejects a password under 6 characters, so the script sets those
-// with the service-role RPC `set_demo_password` (migration 0007).
+// Passwords: the director `alice` uses DEMO_PASSWORD. Every other demo account uses its username
+// (`adrian` / `adrian`). The Auth API rejects a password under 6 characters, so the script sets all of
+// them with the service-role RPC `set_demo_password` (migration 0007).
 //
-// Accounts: scripts/lib/demo.ts. The 4 stage accounts were called cam, edi, bri and nyc before. The
-// script renames such an account in place (same user id, new email and username), so the director row stays.
+// Accounts: scripts/lib/demo.ts. An account under an earlier name (legacyEmails, for example harriet or cam)
+// is renamed in place (same user id, new email and username), so the director row stays. The accounts in
+// RETIRED_EMAILS are deleted with their data.
 //
-// What it makes (TECH.md section 10): 12 demo users (4 stage accounts and 8 background users), their
+// Seeds: a demo user with `seeds` (adrian: 1000) gets one seed_grants row that brings the balance at the
+// virtual now of the world to that value. The script signs in as the user (anon key from .env.local) and reads
+// seed_balance() from the server. Returns that land later add to it, as in the app.
+//
+// What it makes (TECH.md section 10): 10 demo users (4 stage accounts and 6 background users), their
 // pigeons (2 starters each, chicks from eggs, wild pigeons from lures), the conversations, messages,
 // flights, reads, eggs, lures and seed_spend rows (feeds and breadcrumbs). Every row is a state that the
 // app can reach: scripts/lib/scenario.ts checkFeasible() throws before anything is written if one is not.
@@ -34,13 +39,14 @@
 //
 // Re-running is safe. The script first deletes the previous seed data of the demo accounts
 // (and only theirs), then inserts the same rows again. All ids come from the label, so every world gets the same rows.
-// With --rich: also seed_grants rows (an admin grant, not a user action).
+// seed_grants rows (the `seeds` top-up and --rich) are an admin grant, not a user action.
 import { readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { DEMO_USERS, DIRECTOR_KEY, usesSharedPassword } from './lib/demo';
+import { DEMO_USERS, DIRECTOR_KEY, RETIRED_EMAILS, passwordOf, usesDemoPassword } from './lib/demo';
 import { HOUR as HOUR_MS, MIN } from './lib/flights';
-import { buildScenario, detId, round, swapPairOnly, type Scenario } from './lib/scenario';
+import { buildScenario, detId, round, seedBalanceAt, swapPairOnly, type Scenario } from './lib/scenario';
 import { loadRigged } from './lib/script';
+import { STARTING_SEEDS } from '../src/api/contract';
 
 // ---------------------------------------------------------------- CLI
 const args = process.argv.slice(2);
@@ -137,38 +143,31 @@ async function must<T>(label: string, p: PromiseLike<{ data: T; error: { message
   return (data ?? []) as NonNullable<T>;
 }
 
-async function ensureUser(sb: SupabaseClient, sharedPassword: string, u: (typeof DEMO_USERS)[number]): Promise<string> {
-  const shared = usesSharedPassword(u.key);
+async function ensureUser(sb: SupabaseClient, demoPassword: string, u: (typeof DEMO_USERS)[number]): Promise<string> {
   const { data: list, error: e0 } = await sb.auth.admin.listUsers({ perPage: 1000 });
   if (e0) throw e0;
   let id = list.users.find((x) => x.email === u.email)?.id;
   const legacy = id ? undefined : list.users.find((x) => x.email && u.legacyEmails.includes(x.email));
   if (legacy) {
-    // The same account under its old name (for example cam@pigeonpost.test): rename it in place. The user id stays.
+    // The same account under its old name (for example harriet@pigeonpost.test): rename it in place. The user id stays.
     id = legacy.id;
     const { error: e1 } = await sb.auth.admin.updateUserById(id, { email: u.email, email_confirm: true, user_metadata: { username: u.username } });
     if (e1) throw new Error(`rename ${legacy.email} -> ${u.email}: ${e1.message}`);
     console.log(`renamed ${legacy.email} -> ${u.email}`);
   }
   if (!id) {
-    // A new account without the shared password gets a random strong password first. set_demo_password replaces it below.
+    // A new account gets a random strong password first. set_demo_password replaces it below.
     const { data, error } = await sb.auth.admin.createUser({
       email: u.email,
-      password: shared ? sharedPassword : `${crypto.randomUUID()}A1!`,
+      password: `${crypto.randomUUID()}A1!`,
       email_confirm: true,
       user_metadata: { username: u.username },
     });
     if (error || !data.user) throw new Error(`create ${u.username}: ${error?.message}`);
     id = data.user.id;
-  } else if (shared) {
-    // Set the shared password again (DEMO_PASSWORD can change).
-    const { error: e3 } = await sb.auth.admin.updateUserById(id, { password: sharedPassword });
-    if (e3) throw new Error(`set password of ${u.username}: ${e3.message}`);
   }
-  if (!shared) {
-    const { error: e4 } = await sb.rpc('set_demo_password', { p_user: id, p_password: u.username });
-    if (e4) throw new Error(`set password of ${u.username}: ${e4.message} (is migration 0007_demo_passwords.sql on the database?)`);
-  }
+  const { error: e4 } = await sb.rpc('set_demo_password', { p_user: id, p_password: passwordOf(u, demoPassword) });
+  if (e4) throw new Error(`set password of ${u.username}: ${e4.message} (is migration 0007_demo_passwords.sql on the database?)`);
   const { error: pErr } = await sb.from('users').upsert({
     id,
     username: u.username,
@@ -179,6 +178,22 @@ async function ensureUser(sb: SupabaseClient, sharedPassword: string, u: (typeof
   });
   if (pErr) throw pErr;
   return id!;
+}
+
+/** Ids of the retired demo accounts (RETIRED_EMAILS) that still exist. */
+async function retiredIds(sb: SupabaseClient): Promise<{ id: string; email: string }[]> {
+  const { data: list, error } = await sb.auth.admin.listUsers({ perPage: 1000 });
+  if (error) throw error;
+  return list.users.filter((x) => x.email && RETIRED_EMAILS.includes(x.email)).map((x) => ({ id: x.id, email: x.email! }));
+}
+
+/** Delete the retired accounts after the reset removed their data (public.users goes with auth.users by cascade). */
+async function deleteRetired(sb: SupabaseClient, retired: { id: string; email: string }[]) {
+  for (const r of retired) {
+    const { error } = await sb.auth.admin.deleteUser(r.id);
+    if (error) throw new Error(`delete ${r.email}: ${error.message}`);
+    console.log(`  deleted the retired account ${r.email}`);
+  }
 }
 
 /** Virtual now of a world. A missing throwaway world is created at real time, 1x (same as reset_clock). */
@@ -380,6 +395,40 @@ async function verifySeed(sb: SupabaseClient, sc: Scenario) {
   }
 }
 
+/**
+ * The seed balance that the app shows: seed_balance() called as the user (it reads auth.uid()). The top-up asks
+ * the server, so it always matches the live formula (for example the STARTING_SEEDS of migration 0011).
+ * Without VITE_SUPABASE_ANON_KEY (.env.local), it falls back to the scenario model plus STARTING_SEEDS.
+ */
+async function serverBalance(url: string, demoPassword: string, u: (typeof DEMO_USERS)[number], sc: Scenario): Promise<number> {
+  const anon = process.env.VITE_SUPABASE_ANON_KEY;
+  if (!anon) return STARTING_SEEDS + seedBalanceAt(sc, sc.userIds[u.key], sc.now) + (RICH ? RICH_SEEDS : 0);
+  const c = createClient(url, anon, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { error: e1 } = await c.auth.signInWithPassword({ email: u.email, password: passwordOf(u, demoPassword) });
+  if (e1) throw new Error(`sign in as ${u.username}: ${e1.message}`);
+  const n = Number(await must(`seed_balance of ${u.username}`, c.rpc('seed_balance')));
+  await c.auth.signOut();
+  return n;
+}
+
+/**
+ * `seeds` of a demo user: one grant that brings seed_balance() at now to that value. A grant applies in all
+ * worlds (no world column), so seed one world only when you use this.
+ */
+async function insertTopUps(sb: SupabaseClient, url: string, demoPassword: string, sc: Scenario) {
+  for (const u of DEMO_USERS) {
+    if (u.seeds == null) continue;
+    const have = await serverBalance(url, demoPassword, u, sc);
+    const amount = u.seeds - have;
+    if (amount <= 0) {
+      console.log(`  ${u.username} already has ${have} seeds (target ${u.seeds}): no top-up`);
+      continue;
+    }
+    await must('insert seed_grants', sb.from('seed_grants').insert({ user_id: sc.userIds[u.key], amount, reason: `seed: ${u.seeds} seeds`, at: sc.now }).select());
+    console.log(`  ${u.username}: ${have} seeds + a grant of ${amount} = ${u.seeds} seeds at now`);
+  }
+}
+
 /** --rich: one grant of RICH_SEEDS seeds for each demo account. A grant applies in all worlds (no world column). */
 async function insertGrants(sb: SupabaseClient, userIds: Record<string, string>, now: number) {
   const rows = Object.values(userIds).map((user_id) => ({ user_id, amount: RICH_SEEDS, reason: 'seed --rich', at: now }));
@@ -429,12 +478,14 @@ async function main() {
     const sc = buildScenario({ world: WORLD, now, userIds, rigged, targetDepartsInMin: TARGET_IN_MIN, swapTag: SWAP_NOW ? `:now${now}` : undefined });
     if (SWAP_NOW) return insertSwapPair(null, sc);
     printSummary(sc);
+    for (const u of DEMO_USERS) if (u.seeds != null) console.log(`\n${u.username}: ${seedBalanceAt(sc, userIds[u.key], now)} seeds earned at now; a grant tops it up to ${u.seeds}.`);
     if (RICH) console.log(`\n--rich: would insert ${DEMO_USERS.length} seed_grants rows of ${RICH_SEEDS} seeds (one for each demo account).`);
     console.log('\nAll rows validated with flightToInsert. Nothing was written.');
     return;
   }
 
   loadEnv('.env.seed.local');
+  loadEnv('.env.local'); // VITE_SUPABASE_ANON_KEY: the top-up reads seed_balance() as the user
   const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
@@ -452,7 +503,7 @@ async function main() {
   const userIds: Record<string, string> = {};
   for (const u of DEMO_USERS) {
     userIds[u.key] = await ensureUser(sb, password, u);
-    console.log(`user ${u.username} -> ${userIds[u.key]} (password: ${usesSharedPassword(u.key) ? 'DEMO_PASSWORD' : 'the username'})`);
+    console.log(`user ${u.username} -> ${userIds[u.key]} (password: ${usesDemoPassword(u) ? 'DEMO_PASSWORD' : 'the username'})`);
   }
   const director = DEMO_USERS.find((u) => u.key === DIRECTOR_KEY)!;
 
@@ -473,9 +524,12 @@ async function main() {
   printSummary(sc);
 
   console.log(`\nResetting the seed data of the demo accounts, then inserting (world "${WORLD}")...`);
-  await resetDemoData(sb, Object.values(userIds));
+  const retired = await retiredIds(sb);
+  await resetDemoData(sb, [...Object.values(userIds), ...retired.map((r) => r.id)]);
+  await deleteRetired(sb, retired);
   await insertAll(sb, sc);
   if (RICH) await insertGrants(sb, userIds, now);
+  await insertTopUps(sb, url, password, sc);
   await verifySeed(sb, sc);
 
   // The director account drives the clock (set_clock / reset_clock check this table).

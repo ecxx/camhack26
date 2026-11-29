@@ -30,9 +30,9 @@ You do these steps one time. Use your own Supabase project.
 4. Run `npx supabase db push`.
 5. Open Authentication, then Sign In / Providers. Enable "Allow anonymous sign-ins".
 6. Raise the anonymous sign-in rate limit. The default is 30 per hour for each IP address. A venue network uses one IP address.
-7. Put `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `DEMO_PASSWORD` in `.env.seed.local`. Do not give the key to the browser. `DEMO_PASSWORD` is the password of `harriet`, the director. The other demo accounts use their username as the password.
+7. Put `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `DEMO_PASSWORD` in `.env.seed.local`. Do not give the key to the browser. `DEMO_PASSWORD` is the password of `alice`, the director. The other demo accounts use their username as the password.
 8. Run `npm run seed`.
-9. The seed script makes the `harriet` demo account the director. Only the director can change the clock.
+9. The seed script makes the `alice` demo account the director. Only the director can change the clock.
 
 ## Scripts
 
