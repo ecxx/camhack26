@@ -145,7 +145,7 @@ export function Detail({ v, ctx, race, onClose }: { v: FlightView; ctx: SkyCtx; 
       </div>
 
       <div>
-        <h3 className="mb-2 font-semibold">Flight log (as told by the pigeon)</h3>
+        <h3 className="mb-2 font-semibold">Flight log</h3>
         <ol className="relative space-y-2 border-l-[3px] border-dashed border-ink/25 pl-4">
           {/* The newest entry is at the top, so the unknown next event goes above it. */}
           {!v.over && (

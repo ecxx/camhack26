@@ -336,3 +336,67 @@ The user decided that the UI uses icons everywhere and no emoji (2026-11-29). Th
 - T8: the agent did not select `Reset`. The `rehearsal` clock is at `1×`, about 3 days ahead of real time.
 - Task 26: do the browser test again.
 - M2: a check needs a new swapped pair (`npm run seed -- --swap-now`).
+
+## 12. Full test run with the new accounts (2026-11-29)
+
+The demo accounts have new names (commit `5bb733f`). The director is `alice`. The players are `adrian`, `eason` and `max`. The background users are `agam`, `andrew`, `leo`, `peter`, `samuel` and `aidan`. Three test agents ran at the same time on `5bb733f`:
+- Agent A: the world `rehearsal`, with `alice`, `adrian` and `eason`. It did the smoke test, T1 to T9, task 16 and the checks of N1 to N5.
+- Agent B: the world `qa-jetlag2`, with two new accounts (`qajl2nyjp9b` in New York, `qajl2ukrvdq` in the UK). It did tasks 17 and 21c.
+- Agent C: the world `qa-loft2`, with `agam`, `leo`, `aidan` and `peter`. It did tasks 18, 19, 25 and 26.
+
+The static checks passed before the run: typecheck, lint, 492 unit tests, the build, the seed dry run and the rig check. No `pageerror` occurred. The only HTTP errors were three `409` responses (see the observations).
+
+| Test | Result | Notes |
+|---|---|---|
+| Smoke | Pass | `alice` signs in. The director page shows 123 live flights. |
+| T1 Director | Pass | "Demo flights": 3 of 6 flights are in the air, and the race of Sloth ends "Caught!" at `3600×` (N1 is fixed). |
+| T2 Tracker | Pass (part) | 390 px with no overflow, the milestones, the ETA, the map and the QR code. A lost flight was not reached. |
+| T3 to T6 | Pass | The send, the receipt, the stale typing indicator and the group order. |
+| T7 Unsend race | Pass (part) | "Caught" occurred two times. "Not caught" did not occur in this run. |
+| T8 Clock follow | Pass | `/sky` followed `600×` and `1×` in 2 s. `Reset` was not selected. |
+| T9 Rain damage | Pass | |
+| Task 16, swap label and swap card | Pass | The `eason` and `adrian` pair. |
+| Task 17, jet lag | Pass | The return flight was ×0.7. The chip, the stamps and the UK loft in the jet lag window are correct. |
+| Task 17, compose ETA of a jet-lagged pigeon | Blocked | This case cannot occur. The pigeon is not at home until the jet lag ends. `estimateEta` has no jet lag input. |
+| Task 18, breadcrumbs | Pass | The scatter, the card, the wild pigeon toast and the lost path. |
+| Task 19, eggs | Pass | The egg card and the hatch toast. |
+| Task 21c, starting seeds | Pass | Each new account started with 16 seeds. |
+| Task 25, new personalities | Pass | `fussy` and `disorganised` on the loft, and a wrong turn on a tracker. |
+| Task 26, new events and marriage | Pass | All of the new events and the marriage on live flights. |
+| No emoji | Pass | Only the MapLibre © was found. |
+
+### How agent C made the rare events occur
+The flight id is the engine seed. The app makes the id with `crypto.randomUUID`. The agent found ids with the wanted events in the engine. Then it replaced `crypto.randomUUID` in the test browser, so that the app used these ids. The app code did not change.
+
+### Marriage result (task 26)
+- The sender sees the receipt "lost (eloped)" and a card: "Kiwi met someone special, got married and retired. An egg is on its way to your loft."
+- The loft shows Kiwi as "Married, retired", and an egg card. The egg hatched as Kiwi Jr.
+- The recipient gets nothing.
+- The "(lost)" label in §11 was this receipt. It was not a bug.
+- Not tested live: no marriage in a small loft.
+
+### Bugs that are still open
+- **N3 (task 12):** after a `/loft` reload, the scatter button shows "Scatter for 10 seeds" for 80 to 1700 ms. Then it shows "Crumbs are out".
+- **N4 (task 21b):** the compose ETA ignores the upgrades. For a drone, the compose box showed 9h 28m, and `/sky` showed about 2h 17m. The compose box also uses the straight-line distance. The auto-pick and the picker tooltip use the base speed, so the auto-pick selected a starving pigeon.
+- **N5 (tasks 3 and 9):** the director caption says "every pigeon in this world". The RLS rule `flights_select` shows only the flights of `alice`.
+
+### Observations
+- After a "Caught" result, the sender sees "You: please ignore my last message". The recipient gets nothing.
+- For a marriage flight, the tracker headline is "Lost on the way". The chat says "eloped".
+- The loft shows "0 seeds in the jar" for about 1 s while it loads.
+- Three HTTP `409` responses had no visible effect: two `POST /rest/v1/flights` for `leo` and one `/rest/v1/pigeons` for `aidan`. They are possibly duplicate inserts from two tabs.
+
+### Changes to the live data
+The flights table has no clock world column, so these rows also show in the `main` world:
+- `adrian` bought the drone for Haggis Jr. and scattered breadcrumbs. He has 490 seeds and 5 pigeons.
+- Kiwi (`agam`) is married and retired.
+- New pigeons: Kiwi Jr. and Sir Flaps Jr. (`agam`), Crumbs Jr. (`aidan`) and Crumb Thief (`leo`).
+- `leo` has 7 seeds.
+- New `test:` chats: `agam` and `leo`, `aidan` and `peter`, and the chats of agent A.
+
+After the run, `npm run seed -- --world main --yes-main` reset the data of the demo accounts (2026-11-29). The script verified 211 flights, 32 pigeons and 12 eggs. The two `qajl2` accounts of agent B are not demo accounts, so they stay.
+
+### Clocks after the run
+- `rehearsal`: `1×`, about 6.5 days ahead of real time.
+- `qa-jetlag2`: `1×`, about 22 days ahead of real time. Two return flights are in the air.
+- `qa-loft2`: `1×`, about 1.5 days ahead of real time.
