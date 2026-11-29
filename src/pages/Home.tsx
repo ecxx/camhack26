@@ -148,12 +148,7 @@ export default function Home() {
           />
         ) : (
           <div className="space-y-4">
-            <div>
-              <h1 className="text-2xl font-bold">The sky</h1>
-              <p className="text-sm text-ink-soft">
-                Tap a pigeon to see how it’s getting on.
-              </p>
-            </div>
+            <h1 className="text-2xl font-bold">The sky</h1>
             <Legend />
             {inAir.length === 0 ? (
               <EmptySky />

@@ -28,7 +28,6 @@ export interface PigeonCardProps {
   jetlag: boolean;
   /** Delivered trips. */
   deliveries: number;
-  note: string;
   busy: boolean;
   canFeed: boolean;
   onFeed: () => void;
@@ -42,7 +41,7 @@ export interface PigeonCardProps {
   onUpgrades?: () => void;
 }
 
-export function PigeonCard({ pigeon, status, hunger, jetlag, deliveries, note, busy, canFeed, onFeed, onRename, upgrades = [], droneRevealed = false, onUpgrades }: PigeonCardProps) {
+export function PigeonCard({ pigeon, status, hunger, jetlag, deliveries, busy, canFeed, onFeed, onRename, upgrades = [], droneRevealed = false, onUpgrades }: PigeonCardProps) {
   const per = PERSONALITY[pigeon.personality];
   const st = STATUS[status];
   const away = status !== 'home';
@@ -114,7 +113,6 @@ export function PigeonCard({ pigeon, status, hunger, jetlag, deliveries, note, b
               </button>
             </h3>
           )}
-          <p className="text-sm text-ink-soft">{note}</p>
         </div>
         <dl className="grid grid-cols-3 gap-2 text-center">
           {stats.map(([k, v, u]) => (

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   BREADCRUMB_COST_SEEDS,
   ContractError,
@@ -18,7 +18,6 @@ import {
   useSession,
   usePigeonStatuses,
   useUsers,
-  type UserRow,
 } from '../api/contract';
 import { usePigeonUpgrades, droneRevealed as isDroneRevealed } from '../api/upgrades';
 import { useNow } from '../clock';
@@ -28,20 +27,58 @@ import { droneRevealSeen } from '../components/loft/revealState';
 import { EggCard } from '../components/loft/EggCard';
 import { LureCard } from '../components/loft/LureCard';
 import { PigeonCard, type CardStatus } from '../components/loft/PigeonCard';
-import { breadcrumbsToast, fedToast, loftTitle, pigeonNote } from '../copy/templates';
-import towns from '../../fixtures/towns.json';
-import { hungry, nearestTown, positionAt, type Town } from '../engine';
+import { breadcrumbsToast, fedToast, loftTitle } from '../copy/templates';
+import { hungry } from '../engine';
 import Icon from '../ui/Icon';
 import { useToast } from '../ui/Shell';
-import { Button, Card, SectionTitle, Squiggle } from '../ui/kit';
+import { Button, Card, SectionTitle, Squiggle, cx } from '../ui/kit';
 
-const townList = towns as Town[];
 /** A lost lure stays on /loft for this long (virtual ms) after its flight ended. */
 const LOST_LURE_SHOWN_MS = 24 * 3_600_000;
 
 function errorText(e: unknown): string {
   if (e instanceof ContractError && e.code === 'invalid') return 'Not enough seeds. Wait for a pigeon to bring some home.';
   return e instanceof Error ? e.message : 'Something ruffled the loft. Try again.';
+}
+
+/** The seed balance. Hover or tap it for a bubble that says how pigeons earn seeds. */
+function SeedJar({ seeds, className }: { seeds: number; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const tipId = useId();
+  return (
+    <div
+      className={cx('relative', className)}
+      // Hover is for a mouse only. A tap also fires pointerenter, and the click toggle would then close the bubble again.
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setOpen(true)}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(false)}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-describedby={open ? tipId : undefined}
+        onClick={() => setOpen((o) => !o)}
+        onBlur={() => setOpen(false)}
+        className="flex w-full items-center gap-3 rounded-3xl border-2 border-ink bg-sun-soft px-4 py-3 text-left shadow-sticker transition hover:-translate-y-0.5 xl:gap-4 xl:px-5 xl:py-4"
+      >
+        <Icon name="grain" size={32} />
+        <div className="flex-1">
+          <p className="font-display text-2xl leading-none font-bold">{seeds}</p>
+          <p className="text-xs font-bold text-ink-soft">seeds in the jar</p>
+        </div>
+        <Icon name="question" size={16} stroke={2.4} className="text-ink-soft" />
+      </button>
+      {open && (
+        <div
+          id={tipId}
+          role="tooltip"
+          className="absolute top-full right-0 z-20 mt-3 w-64 rounded-2xl border-2 border-ink bg-white p-3 text-sm shadow-sticker-sm"
+        >
+          <span aria-hidden className="absolute -top-[9px] right-8 h-4 w-4 rotate-45 border-t-2 border-l-2 border-ink bg-white" />
+          Pigeons earn seeds when they get home. Longer trips pay more. Nobody has told the union.
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** /loft: my pigeons, their hunger and status, and the seed jar. */
@@ -63,7 +100,7 @@ export default function Pigeons() {
 
   const recById = useMemo(() => new Map(flights.data.map((r) => [r.flight.id, r])), [flights.data]);
 
-  // People named in the notes: the other end of each pigeon's current flight.
+  // The users at each end of my flights: their time zones decide the jet lag.
   const userIds = useMemo(() => {
     const ids = new Set<string>();
     if (session.userId) ids.add(session.userId);
@@ -74,7 +111,6 @@ export default function Pigeons() {
     return [...ids].sort();
   }, [flights.data, session.userId]);
   const users = useUsers(userIds);
-  const usersById = useMemo(() => new Map<string, UserRow>(users.data.map((u) => [u.id, u])), [users.data]);
   const tzByUser = useMemo(() => Object.fromEntries(users.data.map((u) => [u.id, u.tz])), [users.data]);
 
   // The egg rule count (TECH 8.6): delivered deliveries that no interceptor caught.
@@ -93,32 +129,12 @@ export default function Pigeons() {
         const lost = item.status === 'returning' && parent?.flight.outcome === 'lost' && t >= parent.flight.arrivesAt;
         const status: CardStatus = lost ? 'limping' : item.status;
         const jetlag = isPigeonJetLagged(pigeon.id, flights.data, tzByUser, t);
-        // The delivery or return that decides the status names the person on the other end.
-        const other = status === 'returning' || status === 'limping' ? (parent ?? rec) : rec;
-        const personId = other?.meta.toUser && other.meta.toUser !== session.userId ? other.meta.toUser : other?.meta.fromUser;
-        const person = personId ? usersById.get(personId)?.username : undefined;
-        const lostPoint = parent?.flight.path[parent.flight.path.length - 1];
-        // A retired pigeon married at the end of its last delivery (rec).
-        const wedding = item.status === 'retired' && rec ? positionAt(rec.flight, rec.flight.arrivesAt) : null;
-        const lostOver = wedding
-          ? nearestTown(townList, [wedding.lng, wedding.lat], 80)?.town.name
-          : lost && lostPoint
-            ? nearestTown(townList, lostPoint, 80)?.town.name
-            : undefined;
-        const note = pigeonNote({
-          name: pigeon.name,
-          personality: pigeon.personality,
-          status: status === 'incoming' ? 'home' : status,
-          person,
-          lostOver,
-          jetlag,
-        });
         const deliveries = counts.get(pigeon.id) ?? 0;
-        return { item, status, jetlag, note, deliveries, hunger: hungry(t, pigeon.fed_at) };
+        return { item, status, jetlag, deliveries, hunger: hungry(t, pigeon.fed_at) };
       })
       // Retired pigeons go to the end of the flock.
       .sort((a, b) => Number(a.status === 'retired') - Number(b.status === 'retired')),
-    [pigeons.data, recById, flights.data, tzByUser, usersById, session.userId, t, counts],
+    [pigeons.data, recById, flights.data, tzByUser, t, counts],
   );
 
   // Lures in the air, and lost lures of the last day. A lure that arrived is a pigeon now.
@@ -163,15 +179,6 @@ export default function Pigeons() {
     }
   };
 
-  const jar = (
-    <>
-      <Icon name="grain" size={32} />
-      <div>
-        <p className="font-display text-2xl leading-none font-bold">{seeds}</p>
-        <p className="text-xs font-bold text-ink-soft">seeds in the jar</p>
-      </div>
-    </>
-  );
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 md:px-8 xl:max-w-[1500px] xl:px-10">
@@ -180,9 +187,7 @@ export default function Pigeons() {
           <h1 className="text-3xl font-bold md:text-4xl">{profile ? loftTitle(profile.username) : 'Your loft'}</h1>
           <Squiggle color="var(--color-mint)" />
         </div>
-        <Card tone="sun" className="flex items-center gap-3 px-4 py-3 xl:hidden">
-          {jar}
-        </Card>
+        <SeedJar seeds={seeds} className="xl:hidden" />
       </header>
 
       {(pigeons.error || error) && (
@@ -199,7 +204,7 @@ export default function Pigeons() {
             {lureCards.map((v) => (
               <LureCard key={v.lure.id} view={v} nowMs={t} />
             ))}
-            {items.map(({ item, status, jetlag, note, deliveries, hunger }) => (
+            {items.map(({ item, status, jetlag, deliveries, hunger }) => (
               <PigeonCard
                 key={item.pigeon.id}
                 pigeon={item.pigeon}
@@ -207,7 +212,6 @@ export default function Pigeons() {
                 hunger={hunger}
                 jetlag={jetlag}
                 deliveries={deliveries}
-                note={note}
                 busy={busyId === item.pigeon.id}
                 canFeed={status !== 'retired' && seeds >= FEED_COST_SEEDS}
                 onFeed={() =>
@@ -225,9 +229,7 @@ export default function Pigeons() {
         </section>
 
         <div className="space-y-10 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:space-y-6 xl:overflow-y-auto xl:p-1">
-          <Card tone="sun" className="hidden items-center gap-4 px-5 py-4 xl:flex">
-            {jar}
-          </Card>
+          <SeedJar seeds={seeds} className="hidden xl:block" />
 
           <section>
             <SectionTitle>Get more pigeons</SectionTitle>
@@ -264,7 +266,6 @@ export default function Pigeons() {
           </section>
 
           {/* TODO(port): the seed jar ledger needs a hook that lists seed_spend rows. None exists, so only the balance shows. */}
-          <p className="max-w-xl text-xs text-ink-soft">Pigeons earn seeds when they get home. Longer trips pay more. Nobody has told the union.</p>
         </div>
       </div>
       {sheetPigeon && (

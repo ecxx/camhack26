@@ -227,7 +227,7 @@ export function RaceBanner({ target, chaser, ctx }: { target: FlightRec; chaser:
 export function EmptySky() {
   return (
     <div className="space-y-3 rounded-3xl border-2 border-dashed border-ink/30 bg-white p-4 text-sm text-ink-soft">
-      <p>No pigeons in the air right now. The sky is suspiciously quiet. Write a letter and one will take off.</p>
+      <p>Suspiciously quiet.</p>
       <LinkButton to="/new" tone="coral" size="sm">
         <Icon name="send" size={16} /> New letter
       </LinkButton>

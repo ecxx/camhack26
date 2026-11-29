@@ -11,7 +11,6 @@ import {
   lureLostToast,
   marriedCard,
   pigeonHomeToast,
-  pigeonNote,
   wildArrivedToast,
 } from '../../copy/templates';
 import { EGG_HATCH_MS, MARRIAGE_EGG_MILESTONE, type EggRow, type FlightRec, type PigeonRow } from '../../api/contract';
@@ -213,7 +212,6 @@ function LoftCards() {
         hunger={0}
         jetlag={false}
         deliveries={7}
-        note={pigeonNote({ name: FAKE_RETIRED.name, personality: FAKE_RETIRED.personality, status: 'retired', lostOver: 'Swindon' })}
         busy={false}
         canFeed={false}
         onFeed={() => undefined}

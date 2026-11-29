@@ -20,7 +20,7 @@ import { getClock, now, useNow } from '../clock';
 import { MAP_STYLE } from './FlightMap';
 import { BirdPin, SwapPin, type PinBubble } from './BirdPin';
 import { createPinHost, type PinHost } from './pinHost';
-import { addRouteLayers, warmUpStyle } from './mapStyle';
+import { addRouteLayers, goofUpStyle, warmUpStyle } from './mapStyle';
 import { TEXT_KIND, stripEmoji, textOfEvent } from './eventKinds';
 import { eventText } from '../copy/templates';
 import { FLIGHT_COLOR, flightColorKey, skinOf } from '../ui/meta';
@@ -137,9 +137,12 @@ export function MultiFlightMap({
 
     const markers = new Map<string, Mk>();
     const swapMarkers = new Map<string, { marker: maplibregl.Marker; host: PinHost }>();
+    // The classified tracker puts its own "night vision" filter on the canvas. It keeps the plain warm style.
+    const classified = !!container.current.closest('.night-vision');
     let ready = false;
     map.on('load', () => {
       warmUpStyle(map);
+      if (!classified) goofUpStyle(map);
       map.addSource('remaining', { type: 'geojson', data: fc([]) });
       map.addSource('flown', { type: 'geojson', data: fc([]) });
       addRouteLayers(map, 'remaining', 'flown');
