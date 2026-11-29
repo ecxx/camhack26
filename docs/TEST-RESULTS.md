@@ -279,3 +279,60 @@ The user did this test by hand in a browser. The user reported that the governme
 ### Notes for the upgrades test
 - The first drone flight of Tunnock used the first drone rules (×1.5 speed). The user then made the drone stronger (TECH §8.11). An engine flight does not change after it departs, so that flight kept the old timeline.
 - A script moved that old flight back in time and added a return flight, so Tunnock was `home` again. Thus the message from `edi` to `bri` shows a delivery time before its send time. This applies to that one test message only.
+
+## 11. Full test run (2026-11-29)
+
+Three test agents ran at the same time on `6b97802`. Each agent used its own clock world and its own users, so no agent changed the clock of a different agent:
+- Agent A: the world `rehearsal`, with `cam`, `edi` and `bri`. It did the smoke test, T1 to T9 and the checks of tasks 10, 12, 16 and 21b.
+- Agent B: the world `qa-jetlag`, with two new accounts (`qajlnygkic` in New York, `qajlukgkic` in the UK). It did the live test of task 17.
+- Agent C: the worlds `qa-loft` and `qa-loft-rt`, with new accounts (`qalf…`). It did the checks of tasks 18, 19, 25 and 26. The user stopped it before the end.
+
+The static checks passed before the run: typecheck, lint, 476 unit tests, the build, the seed dry run, the rig check and `npm run e2e` (33 pass, 0 fail). No `pageerror` and no HTTP status of 400 or more occurred in the browser tests.
+
+| Test | Result | Bugs |
+|---|---|---|
+| Smoke, T2 to T5, T8 (speed), task 10, task 12 | Pass | N3 (minor) |
+| T1 Director | Pass for "Live flights". Fail for "Demo flights" | N1, N5 |
+| T6 Group chat order | Pass for 2 messages. `edi` had 1 pigeon at home for the third message | – |
+| T7 Unsend race | Pass. Both outcomes ("Caught" and "Not caught") occurred | N2 |
+| T9 Rain damage | Pass (part) | – |
+| Task 16, swap label and swap card | Pass | – |
+| Task 16, swap icon z-order (M2) | Blocked. No swapped pair was in the air. A new pair needs `npm run seed -- --swap-now` | – |
+| Task 17, jet lag (all 6 checks) | Pass | – |
+| Task 18, the wild pigeon toast and the lost path | Pass | – |
+| Task 19, the egg and the hatch toast | Pass | – |
+| Task 21b, the drone on `/sky`, the director map and the tracker | Pass | N4 |
+| Task 25, the new personalities | Pass (part). The loft shows `fussy`. The tracker shows `disorganised` | – |
+| Task 26, the new events | Not complete. The agent stopped before the end | – |
+
+### N1. The "Demo flights" map is empty (tasks 3 and 9)
+- **Steps:** open `/secrets/director?world=rehearsal` as `cam` when the world is days ahead of real time. Select "Demo flights".
+- **Expected:** the demo flights are in the air, and the race of Sloth shows at `3600×`.
+- **Actual:** all of the demo flights show "caught" or "landed", and the map has no pins.
+- **Cause:** the page built the demo world one time at mount, before the clock sync. The demo departures used the real time.
+- **Fix:** `useDemoWorld` (`src/map/useDemoWorld.ts`) builds the demo world again when the virtual time jumps by more than 1 minute. A speed change does not build it again. The hint now names "Sloth", not `demo-target`.
+- **Check:** in the browser, 3 of the 6 demo flights are in the air in the `rehearsal` world.
+
+### N2. The Unsend sheet says "can catch up" for a hungry chaser (task 9)
+- **Steps:** send a message, and select "Unsend" when the fastest pigeon at home is starving.
+- **Expected:** the chip uses the real speed of the chaser.
+- **Actual:** the chip said "can catch up" at a 33 km gap, and the chase failed. The chip used `base_speed_kmh × 1.25`. The sheet also selected the starving pigeon first.
+- **Fix:** `airspeedKmh` in `src/engine/timeline.ts` is now the one formula for `buildFlight` and for the sheet. The sheet uses hunger, the personality, the upgrades and the urgency. The drone counts only after its reveal on this device. The list sorts by the real speed. The rig check shows no change to the flights.
+- **Check:** in the browser, Tunnock Jr. (lazy, well fed) shows "90 km/h when rushed" (80 × 0.9 × 1.25). The old sheet showed 100.
+
+### N3. The scatter button is enabled for a short time after a reload (task 12, minor)
+- After a loft reload, the scatter button shows "Scatter for 10 seeds" for up to a few seconds while the lures load. Then it shows "Crumbs are out". Not fixed.
+
+### Observations
+- **N4:** for a drone flight, the compose ETA was 6h 34m. `/sky` and the tracker showed about 2h 23m. The compose box does not use the upgrades.
+- **N5:** the director map shows only the flights of `cam` (the RLS rule `flights_select`). The caption says "every pigeon in this world".
+- After a "Caught" result, the sender sees "You: please ignore my last message". The recipient gets nothing.
+- The loft shows a "jet-lagged" chip for jet lag. The plan said 😵‍💫. The UI uses icons, not emoji, so the plan is changed.
+
+### Change: icons in place of emoji
+The user decided that the UI uses icons everywhere and no emoji (2026-11-29). The time stamp, the swap label and the toast close button now use icons. The engine labels have no emoji. `flightFromRow` removes the emoji from old labels in the database. A browser check of the inbox, the chat, `/sky`, the loft, the director page and three tracker pages found no emoji.
+
+### Not done
+- T8: the agent did not select `Reset`. The `rehearsal` clock is at `1×`, about 3 days ahead of real time.
+- Task 26: do the browser test again.
+- M2: a check needs a new swapped pair (`npm run seed -- --swap-now`).
