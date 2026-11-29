@@ -33,7 +33,7 @@ export default function PigeonPicker({ pigeons, value, need, onChange }: PigeonP
               disabled={busy}
               aria-pressed={on}
               onClick={() => toggle(p.id)}
-              title={busy ? STATUS[status].label : `${Math.round(p.base_speed_kmh)} km/h`}
+              data-tip={busy ? STATUS[status].label : `${Math.round(p.base_speed_kmh)} km/h`}
               className={cx(
                 'flex shrink-0 items-center gap-1 rounded-full border-2 py-0.5 pr-3 pl-1 font-display text-sm font-semibold transition',
                 on ? 'border-ink bg-sun shadow-sticker-sm' : 'border-ink/30 bg-white',

@@ -104,9 +104,10 @@ export default function Icon({ name, size = 18, stroke = 2, className, style, ti
       className={className ? `inline-block shrink-0 ${className}` : 'inline-block shrink-0'}
       style={style}
       role={title ? 'img' : undefined}
+      aria-label={title}
+      data-tip={title}
       aria-hidden={title ? undefined : true}
     >
-      {title && <title>{title}</title>}
       <path d={PATHS[name]} />
     </svg>
   );

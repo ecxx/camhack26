@@ -167,16 +167,12 @@ export function PigeonCard({ pigeon, status, hunger, jetlag, deliveries, busy, c
             </span>
           </Button>
           {onUpgrades && (
-            <Button
-              tone="paper"
-              size="sm"
-              onClick={onUpgrades}
-              disabled={busy || status !== 'home'}
-              title={status !== 'home' ? upgradeCopy.homeOnly : undefined}
-              className="flex-1"
-            >
-              <Icon name="battery" size={16} /> {upgradeCopy.button}
-            </Button>
+            // The tip is on a wrapper: a disabled Button has no pointer events, and the tip explains why it is disabled.
+            <span className="flex flex-1" data-tip={status !== 'home' ? upgradeCopy.homeOnly : undefined}>
+              <Button tone="paper" size="sm" onClick={onUpgrades} disabled={busy || status !== 'home'} className="flex-1">
+                <Icon name="battery" size={16} /> {upgradeCopy.button}
+              </Button>
+            </span>
           )}
         </div>
       </div>

@@ -356,7 +356,7 @@ export const signupCopy = {
   nameHint: (min: number, max: number) => `${min} to ${max} characters. Letters, digits, - and _ only. No feathers.`,
   nameChecking: 'Checking the loft register...',
   nameFree: (name: string) => `${name} is free. No other pigeon fancier has it.`,
-  nameTaken: (name: string) => `${name} is taken. Another pigeon fancier got there first, so try another one.`,
+  nameTaken: (name: string) => `${name} is taken; another pigeon fancier got there first`,
   nameUnknown: 'We could not check the loft register. Carry on: we check again at the end.',
 };
 

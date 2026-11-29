@@ -18,6 +18,7 @@ import SecretsUsers from './pages/secrets/Users';
 import SecretsKit from './pages/secrets/Kit';
 import Shell, { ToastProvider } from './ui/Shell';
 import LettersLayout from './ui/LettersLayout';
+import TooltipLayer from './ui/Tooltip';
 
 startClockSync(supabase);
 
@@ -36,6 +37,7 @@ function ChatRedirect() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <TooltipLayer />
     <BrowserRouter>
       <Routes>
         <Route

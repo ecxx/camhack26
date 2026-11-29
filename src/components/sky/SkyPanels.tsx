@@ -8,6 +8,7 @@ import Icon from '../../ui/Icon';
 import Pigeon from '../../ui/Pigeon';
 import { IconButton, LinkButton, Meter, cx } from '../../ui/kit';
 import { FLIGHT_COLOR, FLIGHT_LABEL, flightColorKey, skinOf, type Tone } from '../../ui/meta';
+import { clockWorld, DEFAULT_WORLD } from '../../clock';
 import { clockText, durText } from '../../ui/time';
 import { naiveEtaMin, placeOf, stallOf, viewOf, windOf, type FlightView } from './flightView';
 
@@ -67,7 +68,7 @@ export function FlightRow({ v, ctx, onPick }: { v: FlightView; ctx: SkyCtx; onPi
         <Meter value={v.frac} tone="sky" className="mt-1 !h-2.5" label="Progress" />
       </span>
       {stall && (
-        <span className="text-coral" title={stall.text}>
+        <span className="text-coral" data-tip={stall.text}>
           <Icon name={stall.icon} size={22} />
         </span>
       )}
@@ -169,7 +170,8 @@ export function Detail({ v, ctx, race, onClose }: { v: FlightView; ctx: SkyCtx; 
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <LinkButton to={`/track/${flight.id}`} tone="sky" size="sm">
+        {/* A new tab has no sessionStorage from this tab, so the URL carries the clock world (except 'main'). */}
+        <LinkButton to={`/track/${flight.id}${clockWorld() === DEFAULT_WORLD ? '' : `?world=${clockWorld()}`}`} tone="sky" size="sm" newTab>
           <Icon name="box" size={16} /> Track it like a parcel
         </LinkButton>
         {meta.conversationId && (

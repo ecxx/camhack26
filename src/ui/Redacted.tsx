@@ -11,7 +11,7 @@ export function Redacted({ text, min = 3, max = 14, peek = 'nice try', className
       tabIndex={0}
       role="img"
       aria-label="Redacted"
-      title="Need-to-know basis"
+      data-tip="Need-to-know basis"
       className={cx('group relative inline-block cursor-help rounded-[2px] bg-black leading-none text-black ring-1 ring-paper/25 select-none', className)}
     >
       <span aria-hidden className="font-mono">{'█'.repeat(n)}</span>

@@ -29,8 +29,7 @@ export interface PigeonProps {
 export function Drone({ size = 64, flying, flip, className, title }: Pick<PigeonProps, 'size' | 'flying' | 'flip' | 'className' | 'title'>) {
   const rotor = flying ? 'animate-rotor' : undefined;
   return (
-    <svg viewBox="0 0 64 64" width={size} height={size} className={className} role={title ? 'img' : undefined} aria-hidden={title ? undefined : true} style={{ overflow: 'visible' }}>
-      {title && <title>{title}</title>}
+    <svg viewBox="0 0 64 64" width={size} height={size} className={className} role={title ? 'img' : undefined} aria-label={title} data-tip={title} aria-hidden={title ? undefined : true} style={{ overflow: 'visible' }}>
       <g transform={flip ? 'translate(64 0) scale(-1 1)' : undefined} stroke="#2d2552" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
         {/* arms */}
         <path d="M14 20 L26 28 M50 20 L38 28" fill="none" strokeWidth="3" />
@@ -73,10 +72,11 @@ function Bird({ skin = 'classic', personality, size = 64, flying, flip, mood = '
       height={size}
       className={className}
       role={title ? 'img' : undefined}
+      aria-label={title}
+      data-tip={title}
       aria-hidden={title ? undefined : true}
       style={{ overflow: 'visible' }}
     >
-      {title && <title>{title}</title>}
       <defs>
         <linearGradient id={`neck-${gid}`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={c.neck[0]} />
