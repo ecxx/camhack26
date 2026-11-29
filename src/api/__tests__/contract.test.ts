@@ -87,6 +87,13 @@ describe('flightFromRow', () => {
     expect('parentFlightId' in f).toBe(false);
   });
 
+  it('removes the emoji from labels that were stored before the icon change', () => {
+    const old = [timeline[0], { ...timeline[1], label: String.fromCodePoint(0x1f35e) + ' Toddler with bread over York' }];
+    const f = flightFromRow({ ...base, timeline: old });
+    expect(f.timeline[1].label).toBe('Toddler with bread over York');
+    expect(f.timeline[0]).toBe(old[0]);
+  });
+
   it('reads bigint columns that arrive as strings', () => {
     const f = flightFromRow({ ...base, departs_at: '1800000000000' as unknown as number });
     expect(f.departsAt).toBe(1_800_000_000_000);
