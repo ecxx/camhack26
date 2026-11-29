@@ -392,6 +392,8 @@ export const newId = (): string => {
 
 /** A group has at most 4 members including the creator (TECH 8.4). */
 export const MAX_GROUP_MEMBERS = 4;
+/** Each user starts with this many seeds (a constant in seed_balance, migration 0011). */
+export const STARTING_SEEDS = 16;
 /** Seed cost of one feed (TECH.md §8.6). */
 export const FEED_COST_SEEDS = 2;
 /** Seed cost of one breadcrumb lure (TECH.md §8.6). */

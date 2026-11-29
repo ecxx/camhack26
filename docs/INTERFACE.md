@@ -509,6 +509,7 @@ Database rules:
 - The parameter `p_at` is the virtual time of the client in ms. `buyUpgrade` sends `toVirtualMs(now())`. If `p_at` is null, the RPC uses `now_virtual()` of the world `main`.
 - Table `seed_grants (id, user_id, amount, reason, at)` has no world column. A grant applies in all worlds. Only the service role inserts rows (`npm run seed -- --rich`). RLS lets only the owner select rows.
 - `seed_balance()` is now the sum of the landed returns, plus the sum of the grants, minus the spend.
+- Migration `0011` adds 16 starting seeds (`STARTING_SEEDS`) to `seed_balance()`. All users get them, and a re-seed does not remove them.
 
 Rules for the flows:
 - `sendMessage`, `retryDeliveries` and `unsendMessage` call `pigeonUpgrades` and give the result to the planner. `unsendMessage` does this before the first insert (section 9).

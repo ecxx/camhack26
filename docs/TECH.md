@@ -381,7 +381,7 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
 - Show a QR code (`qrcode.react`) for the current flight on the demo screen. The judges can then follow it on their phones.
 
 ### 8.6 How to get more pigeons
-- **Seeds:** the system derives them and does not store them. The value is `Σ ceil(distance_km / 10)` over the landed return flights of the user, minus the `seed_spend` ledger. Food costs 2 seeds. Breadcrumbs cost ~10 seeds.
+- **Seeds:** the system derives them and does not store them. The value is 16 (the starting seeds), plus `Σ ceil(distance_km / 10)` over the landed return flights of the user, minus the `seed_spend` ledger. Food costs 2 seeds. Breadcrumbs cost ~10 seeds.
 - **Breadcrumbs (wild pigeons):**
   - Insert a `seed_spend` row, a `lures` row, and a `kind='wild'` flight. The flight goes from a random point 20–80 km away to the loft of the user and departs at `now()`.
   - It uses the flight engine and the events in full. The work takes ~2h.
