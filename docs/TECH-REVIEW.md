@@ -161,7 +161,7 @@ A unique `(parent_flight_id, kind)` prevents duplicate flights. But these proble
    - A segment that crosses an hour boundary needs its own bucket. Or snap the buckets to ≤ 10 km and look up each one.
    - If `cross ≥ V`, the system clamps the bird to the 5 km/h minimum. This is acceptable, but write it in a log.
 9. **Jet lag.**
-   - Store `sender_tz` on the message, so "sent 09:14 🕰️" stays correct when a user changes home.
+   - Store `sender_tz` on the message, so "sent 09:14" stays correct when a user changes home.
    - The return flight departs inside the groggy window by construction. Because of this, the rule works.
    - State the exact formula: `offsetHours = |offset(tzA, t) − offset(tzB, t)|`. Compute it with `Intl.DateTimeFormat` at `arrives_at`.
    - The geocoding result of Open-Meteo already includes `timezone`. For places that the user types in, no extra call is necessary.

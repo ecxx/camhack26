@@ -213,17 +213,17 @@ export function buildFlight(input: BuildInput): Flight {
 
     if (overLand) {
       if (u.greggs < P.greggs * stallMult * evMult * up.greggsMult * scale) {
-        addStall('stalled', rng.range(20, 90) * MIN, `\u{1F950} Distracted by a Greggs${where(midPt)}`, 'greggs');
+        addStall('stalled', rng.range(20, 90) * MIN, `Distracted by a Greggs${where(midPt)}`, 'greggs');
       }
       if (u.bread < P.bread * stallMult * evMult * up.breadMult * scale) {
-        addStall('stalled', rng.range(10, 30) * MIN, `\u{1F35E} Toddler with bread${where(midPt)}`, 'bread');
+        addStall('stalled', rng.range(10, 30) * MIN, `Toddler with bread${where(midPt)}`, 'bread');
         postSpeed *= 0.97;
       }
       if (v.spoons < P.spoons * stallMult * evMult * scale) {
         addStall('stalled', rngMore.range(30, 120) * MIN, `Stopped at a Wetherspoons beer garden${inTown(midPt)}`, 'spoons');
       }
       if (u.turbine < P.turbine * evMult * scale) {
-        addStall('detour', (5 / groundKmh) * HOUR_MS, `\u{1F32C}️ Dodged a wind turbine, +5 km${where(midPt)}`, 'turbine');
+        addStall('detour', (5 / groundKmh) * HOUR_MS, `Dodged a wind turbine, +5 km${where(midPt)}`, 'turbine');
       }
       // One roll for tree and max, so max adds no draw and never shifts the events-more stream.
       if (v.tree < (P.tree + P.max) * evMult * scale) {
@@ -244,10 +244,10 @@ export function buildFlight(input: BuildInput): Flight {
       }
       if (u.rival < P.rival * mods.rivalMult * evMult * scale) {
         if (rng.chance(0.5)) {
-          addStall('stalled', rng.range(5, 20) * MIN, `\u{1F3E2} Raced corporate pigeons and lost${where(midPt)}`, 'rival');
+          addStall('stalled', rng.range(5, 20) * MIN, `Raced corporate pigeons and lost${where(midPt)}`, 'rival');
         } else {
           postSpeed *= 1.05;
-          pendingLabel = { label: `\u{1F3E2} Beat corporate pigeons, +5% speed${where(midPt)}`, event: 'rival' };
+          pendingLabel = { label: `Beat corporate pigeons, +5% speed${where(midPt)}`, event: 'rival' };
         }
       }
       // Only a delivery carries a message that can lose words.
@@ -261,15 +261,15 @@ export function buildFlight(input: BuildInput): Flight {
           const part = len * rng.range(0.2, 0.9);
           pushFlying(part);
           const at = positionAtKm(idx, km);
-          addStall('stalled', 1, `\u{1F985} Lost to a hawk. Last seen${where([at.lng, at.lat])}`, 'lost');
+          addStall('stalled', 1, `Lost to a hawk. Last seen${where([at.lng, at.lat])}`, 'lost');
           lost = true;
         } else {
           const extra = rng.range(20, 60);
-          addStall('detour', (extra / groundKmh) * HOUR_MS, `\u{1F985} Scared by a hawk, detour +${Math.round(extra)} km`, 'hawk');
+          addStall('detour', (extra / groundKmh) * HOUR_MS, `Scared by a hawk, detour +${Math.round(extra)} km`, 'hawk');
         }
       }
       if (!lost && turn.roll < mods.wrongTurnP * evMult * scale) {
-        addStall('detour', (turn.km / groundKmh) * HOUR_MS, `\u{1F9ED} Took a wrong turn${where(midPt)}, +${Math.round(turn.km)} km`, 'wrongturn');
+        addStall('detour', (turn.km / groundKmh) * HOUR_MS, `Took a wrong turn${where(midPt)}, +${Math.round(turn.km)} km`, 'wrongturn');
       }
       if (!lost && input.canMarry && v.married < P.married * evMult * scale) {
         // Flies part of the bucket, meets someone and retires. Timeline is truncated here, like a hawk loss.
@@ -290,7 +290,7 @@ export function buildFlight(input: BuildInput): Flight {
 
     // Grounded by storms (weather driven, no rng draws). A fussy pigeon (stormMm < 8) also stops for heavy rain.
     if (wx.precipMm >= mods.stormMm && km >= stormCooldownKm) {
-      const label = wx.precipMm >= 8 ? `⛈️ Grounded by a storm${where(midPt)}` : `☔ Refused to fly in this rain${where(midPt)}`;
+      const label = wx.precipMm >= 8 ? `Grounded by a storm${where(midPt)}` : `Refused to fly in this rain${where(midPt)}`;
       addStall('stalled', HOUR_MS, label, 'storm');
       stormCooldownKm = km + 60;
     }
@@ -299,7 +299,7 @@ export function buildFlight(input: BuildInput): Flight {
     // Label at the start of each wet stretch (TECH 8.8). No rng draws. If another label is pending,
     // retry in the next wet bucket instead of dropping the rain label.
     if (wet && !prevRainy && !pendingLabel) {
-      pendingLabel = { label: `⛈️ Heavy rain${where(midPt)}, message getting soggy`, event: 'rain' };
+      pendingLabel = { label: `Heavy rain${where(midPt)}, message getting soggy`, event: 'rain' };
       prevRainy = true;
     } else if (!wet) {
       prevRainy = false;

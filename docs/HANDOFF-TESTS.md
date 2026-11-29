@@ -177,7 +177,7 @@ Pass: B follows A with no page reload.
 ### T9. Rain damage (task 15), optional
 1. Find a delivered message whose flight had rain (the director flight list or the tracker shows "Heavy rain over …").
 2. Make sure that the recipient sees a smudged body.
-3. Make sure that the sender sees "Your message arrived a bit soggy 💧" only after the return pigeon lands.
+3. Make sure that the sender sees "Your message arrived a bit soggy" only after the return pigeon lands.
 
 ## 6. Report
 

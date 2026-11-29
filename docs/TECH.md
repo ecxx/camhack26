@@ -177,7 +177,7 @@ Notes:
   - Compute `distance_km` from the final polyline. Keep the stored paths to ≤150 points.
 - **Return / interception paths:** a return is the delivery path in reverse. After an interception, both pigeons fly home from the catch point. Use `lineSliceAlong(path, 0, catchKm)` in reverse.
 - **Pigeon sprite:**
-  - Use a MapLibre `Marker` with a DOM element (an emoji or a 2-frame CSS flap).
+  - Use a MapLibre `Marker` with a DOM element (the pigeon sprite or a 2-frame CSS flap). Do not use emoji.
   - Rotate it by `turf.bearing(pos, posAhead)`. Update it in `requestAnimationFrame` from `positionAt(flight, now())`.
   - Draw the flown part of the path as a solid line and the rest as a dashed line.
   - Use a different tint for each flight kind: delivery, return (carries ✓✓) and interceptor (red, "urgent"). The map does not show wild flights (§8.6).
@@ -306,7 +306,7 @@ The default values are `rainSpeed: 0.6`, `stormMm: 8`, `hawkMult: 1` and `wrongT
   - the **sender** client for a **lost** delivery (the "limping home" flight), and after an **interception** (both pigeons fly home from the catch point).
 - `departs_at` comes from stored values. The seed is `hash(parentId + 'return')`. The system reads the weather and the hunger at creation time, so two clients can compute returns that are slightly different. The unique constraint keeps the first return. The loser selects it again (§3.1).
 - **What the sender sees:**
-  1. `🕊 in flight`.
+  1. `in flight`.
   2. Nothing, because the sender cannot know the result yet.
   3. When the return lands: `✓✓ Seen` or `✓ delivered, not read`.
 - The sender learns about a loss only when the pigeon limps home. The client of the sender can compute all results early, but the UI must show them only when the return flight lands.
@@ -347,7 +347,7 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
 - **Caught:**
   - The system updates no row. All clients derive the effective end of the target from the `caught_at` of the interceptor.
   - The client of the sender creates return flights from the catch point for both pigeons (§8.1).
-  - The recipient gets a teaser notice: *"🕵️ A message to you was intercepted near Stevenage."*
+  - The recipient gets a teaser notice: *"A message to you was intercepted near Stevenage."*
 - **Escaped:**
   - The target delivers as normal.
   - The chaser continues and delivers the "please ignore" message. This message lands after the original.
@@ -359,7 +359,7 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
 - A message to a group creates one delivery flight for each other member. The sender needs the same number of `home` pigeons.
 - If the sender does not have enough pigeons, the app shows: *"You need 3 free pigeons. Scatter some breadcrumbs?"* (Stretch: put the other flights in a queue until pigeons return. This increases the desync.)
 - The view of each member is the messages, sorted by **their** flight's `arrives_at`. The view shows only the messages that arrived.
-- **Reply placeholders:** if `reply_to` did not arrive for this viewer yet, show *"🙈 replying to a message still in the air"*. This also works in 1:1 chats.
+- **Reply placeholders:** if `reply_to` did not arrive for this viewer yet, show *"replying to a message still in the air"*. This also works in 1:1 chats.
 - Limit groups to 4 members for the MVP.
 
 ### 8.5 Parcel-tracker page
@@ -372,7 +372,7 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
   1. "Scroll collected from Cambridge".
   2. "Took to the skies".
   3. "Spotted over <town>" (each time the nearest town changes, with a minimum of ~20 km between milestones).
-  4. Event entries ("⚠️ Delayed: distracted by a Greggs").
+  4. Event entries ("Delayed: distracted by a Greggs").
   5. "Out for delivery, circling for the window" (last 10 km).
   6. Delivered / Lost / Intercepted.
 - **ETA:**
@@ -401,7 +401,7 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
   - 280 characters is the hard cap ("that's all that fits on the scroll"). It gives ×0.65.
   - Each character between 40 and 280 counts.
   - The system applies the value to the airspeed before the wind.
-- The compose box shows a live weight meter and an ETA while the user types. Example: "🪶 light · ETA 6h 05m" → "📦 heavy · ETA 8h 40m".
+- The compose box shows a live weight meter and an ETA while the user types. Example: "light · ETA 6h 05m" → "heavy · ETA 8h 40m". An icon shows before each weight.
   - Fetch the wind once, when the user picks the recipient.
   - Then compute the value locally on each keystroke.
   - The estimate does not include events. It is optimistic by design.

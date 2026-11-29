@@ -179,7 +179,7 @@ The decision is stored. Do not call `planSwap` again for a flight that has a swa
 1. Add `swaps` to `BuildViewerMessagesInput` in `src/api/derive.ts`. `useMessages` gives it from `useSwaps`.
 2. For a received delivery, show the body of `carriedMessageId(rec, swap, otherRec)`.
 3. Smudge the carried body with the damage of the flight that delivers it (`rec.flight`), not the damage of the other flight.
-4. Show the label *"🔀 This pigeon seems to have swapped scrolls with another pigeon"*. `swapCard()` in `src/copy/templates.ts` has the card text.
+4. Show the label *"This pigeon seems to have swapped scrolls with another pigeon"*, with the `swap` icon. `swapCard()` in `src/copy/templates.ts` has the card text.
 5. Do not show `near_label` to the recipient. The recipient must not learn the route of the pigeon of another user.
 6. Do not change the receipts of the sender. The return pigeon still brings back "Seen ✓✓".
 

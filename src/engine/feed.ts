@@ -34,10 +34,10 @@ export function flightEndInfo(f: Flight, children: readonly Flight[] = []): Flig
 }
 
 const DELIVERED: Record<FlightKind, string> = {
-  delivery: '\u{1F4EC} Delivered',
-  return: '\u{1F3E0} Home with the receipt',
-  intercept: '\u{1F4EC} Delivered the urgent message',
-  wild: '\u{1F4EC} Landed',
+  delivery: 'Delivered',
+  return: 'Home with the receipt',
+  intercept: 'Delivered the urgent message',
+  wild: 'Landed',
 };
 
 /**
@@ -64,7 +64,7 @@ export function feedWithOutcome(
   };
   if (end.how === 'delivered') out.push({ atMs: end.atMs, label: DELIVERED[f.kind], event: 'delivered' });
   else if (end.how === 'intercepted') {
-    out.push({ atMs: end.atMs, label: `\u{1F575}️ Intercepted${where()}`, event: 'intercepted' });
-  } else out.push({ atMs: end.atMs, label: `\u{1F3AF} Caught the target${where()}`, event: 'caught' });
+    out.push({ atMs: end.atMs, label: `Intercepted${where()}`, event: 'intercepted' });
+  } else out.push({ atMs: end.atMs, label: `Caught the target${where()}`, event: 'caught' });
   return out;
 }

@@ -234,7 +234,7 @@ describe('rain damage (task 15)', () => {
       rainMm: damage / 0.04,
       timeline: [
         { durMs: H / 2, kmPerMs: 111 / H, state: 'flying', startKm: 0 },
-        { durMs: H / 2, kmPerMs: 111 / H, state: 'flying', startKm: 55.5, label: '⛈️ Heavy rain over Ely, message getting soggy', event: 'rain' },
+        { durMs: H / 2, kmPerMs: 111 / H, state: 'flying', startKm: 55.5, label: 'Heavy rain over Ely, message getting soggy', event: 'rain' },
       ],
     });
 
@@ -245,7 +245,7 @@ describe('rain damage (task 15)', () => {
     expect(r!.body).not.toBe(body);
     expect(r!.body.length).toBe(body.length);
     expect(r!.damage).toBe(0.4);
-    expect(r!.label).toBe('⛈️ Heavy rain over Ely, message getting soggy');
+    expect(r!.label).toBe('Heavy rain over Ely, message getting soggy');
     // Pure: the same flight gives the same copy.
     expect(rainDamage(body, wet('w', 'seed-1'))).toEqual(r);
   });

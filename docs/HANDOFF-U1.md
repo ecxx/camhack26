@@ -75,7 +75,7 @@ Caution: Do not delete the tests that check the behavior of `sendMessage`, `unse
 Read TECH.md §8.10 first. The U1 part is done: `isPigeonJetLagged`, and `jetLagged?` in the plan inputs. The loft (`src/pages/Pigeons.tsx`) already shows the jet lag. These parts are not done:
 
 - `messages.ts`, `receipts.ts` and `unsend.ts` do not pass `jetLagged` to the planners.
-- The chat timestamp has no 🕰️ marker, and a tap does not show the real local time.
+- The chat timestamp has no clock icon, and a tap does not show the real local time.
 
 Steps for the flows:
 1. Write a helper `pigeonJetLagged(pigeonId, departsAt, known)` in a new file `src/api/jetlag.ts`.
@@ -91,12 +91,12 @@ Steps for the flows:
 
 Steps for the timestamps (`src/components/chat/MessageBubble.tsx`):
 1. `formatSentAt` already shows the time in `message.sender_tz`. This is the body clock.
-2. If `sender_tz` and the time zone of the viewer give a different time, add 🕰️ after the stamp ("sent 09:14 🕰️").
+2. If `sender_tz` and the time zone of the viewer give a different time, add the `clock` icon after the stamp ("sent 09:14" and the icon).
 3. When the user taps the stamp, show the real local time of the viewer. A second tap shows the body clock again.
 4. If the two times are the same, show no marker and no tap action.
 5. Put the new text in `src/copy/templates.ts`. Follow the tone of the rebrand.
 
-Test the flows with `edi` and `nyc` at a high clock speed. The New York route is about 66 virtual hours. Make sure that the return of a New York delivery is slower (×0.7) and that the loft shows 😵‍💫.
+Test the flows with `edi` and `nyc` at a high clock speed. The New York route is about 66 virtual hours. Make sure that the return of a New York delivery is slower (×0.7) and that the loft shows the "jet-lagged" chip.
 
 ### 3.3 Task 6: check the hunger values
 In browser test T3, most pigeons were "starving" at the start. Nobody checked whether this was correct.

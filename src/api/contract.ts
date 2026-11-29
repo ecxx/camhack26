@@ -621,7 +621,7 @@ export interface Receipt {
   /**
    * Set by useMessages only (deriveReceipt does not set it). The copy of the message that this
    * member got, when rain changed it and the return flight landed. Copy: "Your message arrived a
-   * bit soggy 💧" (TECH 8.8).
+   * bit soggy" (TECH 8.8).
    */
   rain?: RainDamage | null;
 }
@@ -632,7 +632,7 @@ export interface RainDamage {
   body: string;
   /** flight.damage, 0..0.4. */
   damage: number;
-  /** The first rain label of the timeline, e.g. "⛈️ Heavy rain over Peterborough, message getting soggy". */
+  /** The first rain label of the timeline, e.g. "Heavy rain over Peterborough, message getting soggy". */
   label: string | null;
   /** The pigeon dropped part of the scroll on the way (event 'dropped'), so some of the damage is lost words. */
   dropped: boolean;
