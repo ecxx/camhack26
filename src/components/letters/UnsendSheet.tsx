@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { FlightRec, PigeonRow, PigeonWithStatus } from '../../api/contract';
 import { unsendFailLine, unsendTargetLine } from '../../copy/templates';
-import { hasDrone, positionAt } from '../../engine';
+import { hasDrone, positionAt, type UpgradeKind } from '../../engine';
 import Icon from '../../ui/Icon';
 import Pigeon from '../../ui/Pigeon';
 import { Button, Card, Chip, cx } from '../../ui/kit';
 import { skinOf } from '../../ui/meta';
-import { chaseOutlook, stallOf } from './helpers';
+import { chaseOutlook, chaserKmh, stallOf } from './helpers';
+import { droneRevealSeen } from '../loft/revealState';
 
 export interface UnsendTarget {
   rec: FlightRec;
@@ -21,6 +22,8 @@ export interface UnsendSheetProps {
   targets: readonly UnsendTarget[];
   /** My pigeons at home. */
   chasers: readonly PigeonWithStatus[];
+  /** The upgrades of my pigeons (usePigeonUpgrades). The drone counts only after its reveal on this device. */
+  upgradesById?: Readonly<Record<string, readonly UpgradeKind[]>>;
   nowMs: number;
   onClose: () => void;
   /** Resolve an error text, or null on success. The first pair is the lead chaser. */
@@ -28,8 +31,11 @@ export interface UnsendSheetProps {
 }
 
 /** The confirm sheet of an unsend. You cannot delete a pigeon: you chase it. */
-export default function UnsendSheet({ body, targets, chasers, nowMs, onClose, onChase }: UnsendSheetProps) {
-  const sorted = [...chasers].sort((a, b) => b.pigeon.base_speed_kmh - a.pigeon.base_speed_kmh);
+export default function UnsendSheet({ body, targets, chasers, nowMs, upgradesById = {}, onClose, onChase }: UnsendSheetProps) {
+  // The real chase speed (hunger, personality, upgrades), so the fastest pigeon is the default pick.
+  const seen = (id: string) => (upgradesById[id] ?? []).filter((k) => k !== 'gov_drone' || droneRevealSeen(id));
+  const speedOf = new Map(chasers.map((c) => [c.pigeon.id, chaserKmh(c.pigeon, nowMs, seen(c.pigeon.id))]));
+  const sorted = [...chasers].sort((a, b) => (speedOf.get(b.pigeon.id) ?? 0) - (speedOf.get(a.pigeon.id) ?? 0));
   const [pick, setPick] = useState<string | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(targets.map((t) => t.rec.flight.id)));
   const [busy, setBusy] = useState(false);
@@ -128,7 +134,7 @@ export default function UnsendSheet({ body, targets, chasers, nowMs, onClose, on
         {sorted.length === 0 && <p className="text-sm text-ink-soft">No pigeon is at home to give chase. Everyone is out on a job.</p>}
         <div className="space-y-2">
           {sorted.map(({ pigeon: p }) => {
-            const urgent = Math.round(p.base_speed_kmh * 1.25);
+            const urgent = Math.round(speedOf.get(p.id) ?? 0);
             const outlook = pos ? chaseOutlook(pos.km, remainingKm, shownSpeed, urgent) : 'catch';
             const on = leadChaser?.pigeon.id === p.id;
             return (

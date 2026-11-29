@@ -60,6 +60,16 @@ export function skewFromServerNow(serverNowMs: number, sentAt: number, receivedA
 }
 
 
+/**
+ * Pure. How far virtual "now" moves at real time `realMs` when the clock state changes from `a` to `b`.
+ * A speed change re-anchors at the current virtual time, so it gives about 0. The first sync with the
+ * server, a Reset or a switch of world gives a jump.
+ */
+export function clockJumpMs(a: ClockState, b: ClockState, realMs: number): number {
+  const at = (s: ClockState) => s.anchorVirtual + (realMs - s.anchorReal) * s.mult;
+  return at(b) - at(a);
+}
+
 export function applyClockRow(row: ClockRow) {
   state = {
     anchorReal: Number(row.anchor_real),

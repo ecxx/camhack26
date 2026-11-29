@@ -31,6 +31,7 @@ import ComposeBox from "../components/compose/ComposeBox";
 import InfoRail from "../components/letters/InfoRail";
 import DroneReveal from "../components/loft/DroneReveal";
 import { useDroneRevealTrigger } from "../components/loft/revealState";
+import { usePigeonUpgrades } from "../api/upgrades";
 import UnsendSheet, { type UnsendTarget } from "../components/letters/UnsendSheet";
 import { townName } from "../components/letters/helpers";
 import Icon from "../ui/Icon";
@@ -91,6 +92,7 @@ export default function Conversation() {
   const [sending, setSending] = useState(false);
   const [sheetFor, setSheetFor] = useState<string | null>(null);
   const drone = useDroneRevealTrigger();
+  const pigeonUpgrades = usePigeonUpgrades();
   /** Where to go when the reveal sheet closes (an unsend with the drone). */
   const afterReveal = useRef<string | null>(null);
 
@@ -420,6 +422,7 @@ export default function Conversation() {
             body={sheet.body}
             targets={sheet.targets}
             chasers={homePigeons}
+            upgradesById={pigeonUpgrades.data}
             nowMs={nowMs}
             onClose={() => setSheetFor(null)}
             onChase={chase}

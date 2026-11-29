@@ -102,6 +102,31 @@ export function drawScenicWaypoints(rng: Rng): ScenicWaypoint[] {
   return wps;
 }
 
+/** The inputs of buildFlight that decide the still-air speed. */
+export type AirspeedInput = Pick<BuildInput, 'kind' | 'pigeon' | 'departsAt' | 'chars' | 'speedMult' | 'jetLagged' | 'upgrades'>;
+
+/**
+ * Pure. The still-air speed (km/h) of a flight at departure: base x payload x personality x hunger x
+ * upgrades x jet lag x speedMult (x the return factor). No wind, no events, no ground speed cap.
+ * buildFlight uses it, so a preview (for example the Unsend sheet) shows the speed that the flight gets.
+ */
+export function airspeedKmh(input: AirspeedInput): number {
+  const mods = PERSONALITIES[input.pigeon.personality];
+  const up = combineUpgrades(normalizeUpgrades(input.upgrades));
+  const pMult = up.ignorePayload ? 1 : payloadMult(input.chars ?? 0);
+  const jetLagged = !!input.jetLagged && !up.ignoreJetLag;
+  return (
+    (input.pigeon.baseSpeedKmh || BASE_AIRSPEED) *
+    pMult *
+    mods.speed *
+    (up.ignoreHunger ? 1 : hungerSpeedMult(input.departsAt, input.pigeon.fedAt)) *
+    up.speed *
+    (jetLagged ? 0.7 : 1) *
+    (input.speedMult ?? 1) *
+    (input.kind === 'return' ? mods.returnSpeed : 1)
+  );
+}
+
 export function buildFlight(input: BuildInput): Flight {
   const seed = input.seed ?? input.id;
   const mods = PERSONALITIES[input.pigeon.personality];
@@ -139,15 +164,7 @@ export function buildFlight(input: BuildInput): Flight {
   // --- airspeed ---
   const pMult = up.ignorePayload ? 1 : payloadMult(input.chars ?? 0);
   const jetLagged = !!input.jetLagged && !up.ignoreJetLag;
-  const airBase =
-    (input.pigeon.baseSpeedKmh || BASE_AIRSPEED) *
-    pMult *
-    mods.speed *
-    (up.ignoreHunger ? 1 : hungerSpeedMult(input.departsAt, input.pigeon.fedAt)) *
-    up.speed *
-    (jetLagged ? 0.7 : 1) *
-    (input.speedMult ?? 1) *
-    (input.kind === 'return' ? mods.returnSpeed : 1);
+  const airBase = airspeedKmh(input);
 
   // A faster upgrade raises the ground speed cap by the same factor, so the cap does not eat the buff.
   const maxGround = MAX_GROUND_KMH * Math.max(up.speed, 1);
