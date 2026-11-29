@@ -9,6 +9,7 @@ import { DirectorPanel, MultiFlightMap } from '../map';
 import { useDemoWorld } from '../map/useDemoWorld';
 import DemoScript from '../components/secrets/DemoScript';
 import FlightList from '../components/secrets/FlightList';
+import ForceEvent from '../components/secrets/ForceEvent';
 import StaffFrame from '../components/secrets/StaffFrame';
 import Icon from '../ui/Icon';
 import { cx } from '../ui/kit';
@@ -171,6 +172,7 @@ export default function Director() {
             onRetry={live ? () => void liveFlights.refetch() : undefined}
           />
           {!live && <p className="text-xs text-paper/60">Try 3600x. Select Sloth (Cambridge to Edinburgh) to watch the race.</p>}
+          <ForceEvent />
           <DemoScript />
           {online && (
             <Link to="/secrets/users" className="inline-flex items-center gap-2 font-display font-semibold text-sun underline">

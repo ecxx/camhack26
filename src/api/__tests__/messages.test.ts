@@ -15,7 +15,9 @@ import { resetFlightStoreForTests } from '../flights';
 import { setClientForTests } from '../internal';
 import { pigeonJetLagged } from '../jetlag';
 import { pigeonUpgrades } from '../upgrades';
-import { planFlightImpl } from '../plan';
+import { planFlightImpl, planForcedFlightImpl } from '../plan';
+import { FORCE_EVENT_KEY, readForcedEvent, writeForcedEvent } from '../forceEvent';
+import { fakeStorage } from './fakeStorage';
 import { failedMessageId, retryDeliveries, sameViewerMessages, sendMessage, validateBody } from '../messages';
 import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from './fakeSupabase';
 
@@ -23,9 +25,10 @@ import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from
 // so a mock of '../contract' does not reach messages.ts. Mock the implementation in '../plan' instead.
 vi.mock('../plan', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../plan')>();
-  return { ...mod, planFlightImpl: vi.fn(mod.planFlightImpl) };
+  return { ...mod, planFlightImpl: vi.fn(mod.planFlightImpl), planForcedFlightImpl: vi.fn(mod.planForcedFlightImpl) };
 });
 const planFlightMock = vi.mocked(planFlightImpl);
+const planForcedMock = vi.mocked(planForcedFlightImpl);
 // The jet lag check is tested in jetlag.test.ts. Here it only gives an answer.
 vi.mock('../jetlag', () => ({ pigeonJetLagged: vi.fn(async () => false) }));
 const jetLagMock = vi.mocked(pigeonJetLagged);
@@ -101,7 +104,9 @@ function setup(opts: Opts = {}) {
       return { data: members.map((user_id) => ({ conversation_id: CONV, user_id })), error: null };
     }
     if (call.table === 'pigeons') {
-      const ids = filterValue(call, 'id', 'in') as string[];
+      const ids = filterValue(call, 'id', 'in') as string[] | undefined;
+      // No id filter: the loft read of the marriage check (owner_id = me).
+      if (!ids) return { data: pigeons.filter((p) => p.owner_id === ME), error: null };
       return { data: pigeons.filter((p) => ids.includes(p.id)), error: null };
     }
     if (call.table === 'users') return { data: USERS.filter((u) => members.includes(u.id)), error: null };
@@ -128,6 +133,7 @@ beforeEach(() => {
 afterEach(() => {
   setClientForTests(undefined);
   planFlightMock.mockReset();
+  planForcedMock.mockReset();
   jetLagMock.mockClear();
   vi.restoreAllMocks();
 });
@@ -264,6 +270,85 @@ describe('sendMessage', () => {
     );
     expect(err.code).toBe('network');
     expect(failedMessageId(err)).toEqual(expect.any(String));
+  });
+});
+
+describe('sendMessage with a forced event (demo)', () => {
+  const send = () => sendMessage({ conversationId: CONV, body: 'hi', pigeonByRecipient: { [BOB]: 'p1', [CAROL]: 'p2' } });
+  const forcedFlight = (input: PlanDeliveryInput): Flight => ({ ...plannedFlight(input), id: 'forced-1', seed: 'forced-1' });
+  const insertedRows = (calls: FakeCall[]) => calls.find((c) => c.table === 'flights' && c.op === 'insert')!.payload as FlightInsert[];
+
+  beforeEach(() => vi.stubGlobal('localStorage', fakeStorage()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('forces the event on the first delivery only, then clears the key', async () => {
+    const { calls, plan } = setup();
+    planForcedMock.mockImplementation(async (input) => ({ flight: forcedFlight(input), tries: 7, early: true }));
+    writeForcedEvent('max');
+    await send();
+    expect(planForcedMock).toHaveBeenCalledTimes(1);
+    expect(planForcedMock.mock.calls[0][0]).toMatchObject({ pigeon: { id: 'p1' } });
+    expect(planForcedMock.mock.calls[0][1]).toBe('max');
+    // The other recipient goes through the normal planner.
+    expect(plan).toHaveBeenCalledTimes(1);
+    expect(plan.mock.calls[0][0].pigeon.id).toBe('p2');
+    const rows = insertedRows(calls);
+    expect(rows.find((r) => r.to_user === BOB)!.id).toBe('forced-1');
+    expect(rows.find((r) => r.to_user === CAROL)!.id).not.toBe('forced-1');
+    expect(readForcedEvent()).toBeNull();
+    // Consumed: the next send is normal.
+    await send();
+    expect(planForcedMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing without the key', async () => {
+    const { plan } = setup();
+    await send();
+    expect(planForcedMock).not.toHaveBeenCalled();
+    expect(plan).toHaveBeenCalledTimes(2);
+  });
+
+  it('plans the normal way when the hunt finds nothing, and keeps the key when the insert fails', async () => {
+    const { plan } = setup({ flightsInsert: () => ({ data: null, error: pgError('42501', 'rls') }) });
+    planForcedMock.mockImplementation(async () => null);
+    writeForcedEvent('max');
+    await expect(send()).rejects.toBeInstanceOf(ContractError);
+    expect(plan).toHaveBeenCalledTimes(2);
+    expect(readForcedEvent()).toBe('max');
+  });
+
+  it('skips a forced marriage when the loft cannot marry, and still consumes the key', async () => {
+    // 2 pigeons: no marriage slot.
+    const { plan } = setup({ members: [ME, BOB], pigeons: [pigeon('p1'), pigeon('p2')] });
+    writeForcedEvent('married');
+    await sendMessage({ conversationId: CONV, body: 'hi', pigeonByRecipient: { [BOB]: 'p1' } });
+    expect(planForcedMock).not.toHaveBeenCalled();
+    expect(plan).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(FORCE_EVENT_KEY)).toBeNull();
+  });
+
+  it('a real forced marriage (fixture weather) is kept and counts toward the slots', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    // 3 pigeons, no flights: one slot. The real hunt runs for Bob; Carol's planner would marry too.
+    const { calls } = setup();
+    planForcedMock.mockImplementation(async (...args) => (await vi.importActual<typeof import('../plan')>('../plan')).planForcedFlightImpl(...args));
+    const married = (input: PlanDeliveryInput): Flight => {
+      const f = plannedFlight(input);
+      const last = { ...f.timeline[0], durMs: 1, kmPerMs: 0, state: 'stalled' as const, event: 'married' as const };
+      return input.canMarry ? { ...f, outcome: 'lost', timeline: [...f.timeline, last] } : f;
+    };
+    const plan = vi.fn(async (input: PlanDeliveryInput) => married(input));
+    planFlightMock.mockImplementation(plan);
+    writeForcedEvent('married');
+    await send();
+    const rows = insertedRows(calls);
+    const bob = flightRecFromRow(asDb(rows.find((r) => r.to_user === BOB)!)).flight;
+    const carol = flightRecFromRow(asDb(rows.find((r) => r.to_user === CAROL)!)).flight;
+    expect(bob.timeline.at(-1)!.event).toBe('married');
+    expect(bob.outcome).toBe('lost');
+    // Carol was planned again without marriage: the forced one took the only slot.
+    expect(carol.outcome).toBe('delivered');
+    expect(plan.mock.calls.at(-1)![0]).toMatchObject({ canMarry: false, pigeon: { id: 'p2' } });
   });
 });
 

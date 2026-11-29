@@ -5,8 +5,10 @@ import towns from '../../fixtures/towns.json';
 import { realNow } from '../clock';
 import {
   buildFlight,
+  decimate,
   detectSwap,
   effectiveEnd,
+  greatCirclePath,
   haversineKm,
   indexPath,
   isMarried,
@@ -18,8 +20,10 @@ import {
   slicePath,
   solveCatch,
   wildPersonality,
+  type BuildInput,
   type Flight,
   type LngLat,
+  type Segment,
   type Swap,
   type Town,
   type WeatherPoint,
@@ -36,6 +40,7 @@ import type {
   PlanReturnInput,
   PlanWildInput,
 } from './contract';
+import type { ForcedEvent } from './forceEvent';
 
 const TOWNS = towns as Town[];
 
@@ -88,10 +93,9 @@ export async function weatherForPath(path: LngLat[]): Promise<WeatherPoint[]> {
   }
 }
 
-export async function planFlightImpl(
-  input: PlanDeliveryInput,
-): Promise<Flight> {
-  const base = {
+/** The build input of a delivery, without path and weather. */
+function deliveryBase(input: PlanDeliveryInput) {
+  return {
     id: input.id,
     kind: 'delivery' as const,
     pigeon: input.pigeon,
@@ -104,11 +108,110 @@ export async function planFlightImpl(
     upgrades: input.upgrades,
     towns: TOWNS,
   };
+}
+
+export async function planFlightImpl(
+  input: PlanDeliveryInput,
+): Promise<Flight> {
+  const base = deliveryBase(input);
   // First pass only yields the path (its scenic roll has its own RNG stream, so it is stable).
   const path = buildFlight(base).path;
   const weather = await weatherForPath(path);
   // Weather is sampled at REAL time: the base is realNow(), not the virtual departure.
   return buildFlight({ ...base, path, weather, weatherBaseMs: realNow() });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Forced events (demo only, see forceEvent.ts)
+// ---------------------------------------------------------------------------------------------
+
+/** Candidate ids per forced send. One buildFlight is about 0.1 ms (Cambridge to Edinburgh). */
+export const FORCE_MAX_TRIES = 5000;
+/** Max must start in this first part of the flight time, or the beat comes too late under warp. */
+export const FORCE_MAX_BY = 0.2;
+/** The marriage must end the flight before this part of the time the flight takes without it. */
+export const FORCE_MARRIED_BY = 0.6;
+
+const samePath = (a: readonly LngLat[], b: readonly LngLat[]) =>
+  a.length === b.length && a.every((p, i) => p[0] === b[i][0] && p[1] === b[i][1]);
+
+/** The path of a delivery that is not scenic (the same as buildFlight builds). */
+export const directPath = (origin: LngLat, dest: LngLat): LngLat[] => decimate(greatCirclePath(origin, dest));
+
+/** Virtual ms from departure to the start of the first segment with this event, or null. */
+function eventStartMs(f: Flight, event: Segment['event']): number | null {
+  let t = 0;
+  for (const s of f.timeline) {
+    if (s.event === event) return t;
+    t += s.durMs;
+  }
+  return null;
+}
+
+export interface ForcedHunt {
+  flight: Flight;
+  /** Candidates built (for the log). */
+  tries: number;
+  /** False when no candidate met the time limit and the best one was taken. */
+  early: boolean;
+}
+
+/**
+ * Pure. Try new flight ids until buildFlight gives the wanted event early in the flight. `weather` was
+ * fetched for directPath(origin, dest), so only a candidate that takes that path counts (a scenic one
+ * would fly in weather sampled for another path). Thus the result is exactly what planFlightImpl gives
+ * for its id with this weather: seed = id, nothing else changes. Null when no candidate has the event,
+ * or for 'married' when the input cannot marry.
+ */
+export function huntForcedFlight(
+  base: Omit<BuildInput, 'id' | 'path'>,
+  want: ForcedEvent,
+  nextId: () => string,
+  maxTries = FORCE_MAX_TRIES,
+): ForcedHunt | null {
+  if (want === 'married' && !base.canMarry) return null;
+  const direct = directPath(base.origin, base.dest);
+  // Best fallback: lower rank wins (0 = clean, 1 = lost or married for 'max'), then the earlier event.
+  let best: { flight: Flight; rank: number; frac: number } | null = null;
+  for (let tries = 1; tries <= maxTries; tries++) {
+    const f = buildFlight({ ...base, id: nextId() });
+    if (!samePath(f.path, direct)) continue;
+    const total = f.arrivesAt - f.departsAt;
+    let frac: number;
+    let rank = 0;
+    let limit: number;
+    if (want === 'max') {
+      const at = eventStartMs(f, 'max');
+      if (at == null || total <= 0) continue;
+      frac = at / total;
+      rank = f.outcome === 'delivered' ? 0 : 1;
+      limit = FORCE_MAX_BY;
+    } else {
+      if (!isMarried(f)) continue;
+      // The events before the marriage do not depend on canMarry, so this is the flight without it.
+      const full = buildFlight({ ...base, id: f.id, canMarry: false });
+      frac = total / Math.max(1, full.arrivesAt - full.departsAt);
+      limit = FORCE_MARRIED_BY;
+    }
+    if (rank === 0 && frac <= limit) return { flight: f, tries, early: true };
+    if (!best || rank < best.rank || (rank === best.rank && frac < best.frac)) best = { flight: f, rank, frac };
+  }
+  return best ? { flight: best.flight, tries: maxTries, early: false } : null;
+}
+
+/**
+ * A delivery with a forced event. Fetches the weather ONCE (for the direct path) and hunts with it.
+ * Null when the hunt finds nothing: the caller plans the normal way.
+ */
+export async function planForcedFlightImpl(
+  input: PlanDeliveryInput,
+  want: ForcedEvent,
+  nextId: () => string,
+): Promise<ForcedHunt | null> {
+  const base = deliveryBase(input);
+  if (want === 'married' && !base.canMarry) return null;
+  const weather = await weatherForPath(directPath(base.origin, base.dest));
+  return huntForcedFlight({ ...base, weather, weatherBaseMs: realNow() }, want, nextId);
 }
 
 export async function planReturnFlightImpl(
