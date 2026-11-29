@@ -26,12 +26,8 @@ export const TEXT_KIND: Record<EventKind, TextKind> = {
 /** Template text of an engine event. */
 export const textOfEvent = (e: EventKind): EventText => eventText({ kind: TEXT_KIND[e], variant: 0 });
 
-/** Remove emoji from engine labels (the UI uses icons instead). */
-export const stripEmoji = (s: string): string =>
-  s
-    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+/** Remove emoji from engine labels (the UI uses icons instead). It lives in the engine now. */
+export { stripEmoji } from '../engine';
 
 /** The icon of a feed entry (engine event or end of the flight). The UI shows it in place of the emoji of the label. */
 export function feedIcon(event: FeedKind | string | undefined): IconName {

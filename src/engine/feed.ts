@@ -68,3 +68,13 @@ export function feedWithOutcome(
   } else out.push({ atMs: end.atMs, label: `Caught the target${where()}`, event: 'caught' });
   return out;
 }
+
+/**
+ * Pure. Remove emoji from a label. The engine labels have no emoji now, but the flights that are
+ * in the database from before still have them (design/README.md "Icons").
+ */
+export const stripEmoji = (s: string): string =>
+  s
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();

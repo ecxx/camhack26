@@ -20,6 +20,7 @@ import type {
   UpgradeKind,
 } from '../engine';
 import { normalizeUpgrades } from '../engine/upgrades';
+import { stripEmoji } from '../engine/feed';
 import type { ClockRow } from '../clock';
 import { getTrackerImpl } from './tracker';
 import {
@@ -274,7 +275,8 @@ export function flightFromRow(row: FlightCoreRow): Flight {
     pigeonId: row.pigeon_id,
     seed: row.seed,
     path: row.path,
-    timeline: row.timeline,
+    // Flights from before the icon change have emoji in their labels. The UI shows icons instead.
+    timeline: row.timeline.map((seg) => (seg.label ? { ...seg, label: stripEmoji(seg.label) } : seg)),
     departsAt: Number(row.departs_at),
     arrivesAt: Number(row.arrives_at),
     outcome: row.outcome,
