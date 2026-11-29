@@ -94,7 +94,7 @@ const now = () =>
 - **Rehearsal drift:**
   - After a warp, virtual time stays ahead of real time. This makes the night-before flights land early.
   - To prevent this, `clock` uses `world_id` as its key.
-  - Rehearse in a throwaway world (the seed script creates one). Keep the `main` world at 1× until the pitch.
+  - The seed script creates a throwaway world. For the rehearsal rules, see [DEMO.md §6.1](DEMO.md#61-cautions).
   - `reset_clock(world)` sets a world back to real time at 1×. This moves time backwards, so seed the data again after it.
 - **Weather uses real time.**
   - Open-Meteo covers only the period from ~92 days before to 16 days after *real* time.
@@ -103,7 +103,7 @@ const now = () =>
 - **Latency is multiplied.**
   - A new flight reaches other clients 0.1–0.5s later. At 3600×, this is 6–30 virtual minutes.
   - Positions are derived, so nothing breaks. But a short interceptor flight can end before anyone sees it.
-  - Run the interception beat at ≤600×.
+  - For the clock speed of the interception beat, see [DEMO.md §1.3](DEMO.md#13-the-clock-plan).
 - **Every** read of time goes through `now()`. Use a lint rule to ban `Date.now()` and `new Date()` without arguments outside the clock module.
 
 ### 2.4 Pigeon status (derived, never stored)
@@ -498,7 +498,9 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
 
 ---
 
-## 10. Demo-day plan
+## 10. Demo data and offline fallback
+
+The steps to run the demo (the pre-send, the backups and the rehearsal) are in [DEMO.md](DEMO.md). This section gives only the data and the fallbacks.
 
 1. **Seed script** (`npm run seed`).
    - It creates 4 users (for example Cambridge, Edinburgh, Bristol, New York, with at least one outside UK time for jet lag). Each user has 3–4 pigeons.
@@ -513,19 +515,16 @@ function solveCatch(target: Flight, chaser: Flight): { t: number; km: number } |
      - a **3-person group** with ~6 messages that already arrived in different orders
      - a return flight that carries "Seen ✓✓" and lands at the correct moment in the script
      - one lost flight, one wild pigeon on its way to a loft, one egg that is about to hatch
-2. **Pre-send the night before** with real weather. Also make a live send on stage with warp 600×–3600× (Cambridge→Edinburgh ≈ 500 km ≈ 6h ≈ 6–36s).
-3. **Rig the interception and the swap.** The seed script can try seeds again until it finds two seeds:
+   - The times of these beats after a seed are in [DEMO.md §5.1](DEMO.md#51-the-rigged-beats-occur-one-time-for-each-seed).
+2. **Rig the interception and the swap.** The seed script can try seeds again until it finds two seeds:
    - one where the chaser catches the target at the Greggs;
    - one where the crossing pigeons swap.
 
    The system is deterministic, so it plays the same in all rehearsals.
-4. **Offline fallback:**
+3. **Offline fallback:**
    - Commit recorded Open-Meteo responses as fixtures behind `?offline=1`. Include **one rainy route**, because the demo day can be dry.
    - Pre-cache the tiles, or keep a plain fallback style with bundled country outlines.
-   - Record a 60s screen capture as the last backup.
-   - Keep a phone hotspot as a second network.
-5. **Supabase failover:** the offline fallback covers the weather and the tiles, but not Supabase. Keep a local `supabase start` stack with seed data on the demo laptop.
-6. Rehearse the script in [IDEA.md §6](IDEA.md) in a **throwaway clock world**. Never use `main` (§2.3). Use the director panel to control the clock. Run the interception beat at ≤600×.
+4. **Supabase failover:** the offline fallback covers the weather and the tiles, but not Supabase. The backup for Supabase is in [DEMO.md §6.2](DEMO.md#62-the-week-before-the-event).
 
 ---
 
@@ -584,7 +583,7 @@ Aim for a vertical slice by hour ~8: send one message, see a pigeon fly, see it 
 - **Auth limits:** anonymous sign-ups have a limit of ~30/h for each IP (shared wifi at a venue). You cannot recover anonymous accounts. Demo accounts use email and password (§9).
 - **Rehearsal drift:** a warp of `main` destroys the pre-sent flights. Rehearse in a throwaway world (§2.3).
 - **Supabase:** free projects pause after about one week without use. Create or wake the project shortly before the event. Make sure that the Realtime publication is set up.
-- **Venue wifi:** tiles, Supabase and Open-Meteo all need it. Use the fixtures, a local `supabase start` and a phone hotspot (§10).
+- **Venue wifi:** tiles, Supabase and Open-Meteo all need it. Use the fixtures (§10). For the local `supabase start` stack and the phone hotspot, see [DEMO.md §6.2](DEMO.md#62-the-week-before-the-event).
 - **Old phones:** WebGL can fail. Because of this, the tracker shows a list view by default on small screens.
 - **Interception edge cases:**
   - the target is already lost;

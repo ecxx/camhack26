@@ -128,27 +128,9 @@ For hour estimates and the order to cut features, see [TECH.md §11](TECH.md).
 
 ---
 
-## 6. Demo script (draft, ~3 min)
+## 6. Demo script
 
-1. **Hook (15s):** "Every messaging app is racing to be instant. We went the other way."
-2. **Send a message live (20s):**
-   - While you type, the ETA grows with the weight of the message.
-   - The pigeon takes off. The live map shows an ETA in hours. The audience laughs.
-   - Show a QR code on the screen. The judges use it to open the **parcel tracker** on their phones.
-3. **Time warp (30s):**
-   - Drag the slider and watch the pigeon fly.
-   - A headwind over the Pennines slows it down.
-   - Then a **"distracted by a Greggs"** event appears.
-4. **Panic, unsend! (30s):**
-   - Launch an interceptor.
-   - Two pigeons race on the map.
-   - The chaser catches the first pigeon while it is stopped at the Greggs.
-5. **Group desync (40s):**
-   - Open the 3-person group chat on two screens.
-   - Each person saw a different conversation. Rain fell on the copy of Sam over Peterborough.
-   - Show *"Alex was typing… (4 hours ago)"*.
-6. **Receipts (15s):** a pigeon arrives home with "Seen ✓✓". *"She read it at lunchtime. We've only just found out."*
-7. **Close (15s):** a message that the team sent last night arrives live on stage. *"…and that one's been in the air since 9pm yesterday."*
+The demo script is in [DEMO.md §1](DEMO.md#1-the-script).
 
 ---
 
@@ -159,6 +141,6 @@ For hour estimates and the order to cut features, see [TECH.md §11](TECH.md).
 - Do we use the real locations of users (this needs permission), or do users pick a home loft on a map?
 - What is the maximum group size? (Proposed: 4, because each member costs the sender one pigeon.)
 - ~~Mid-air gossip privacy~~ **Decided:** swaps happen only inside one conversation. A message never leaves the chat that it was sent to.
-- Spare demo beats, if the pitch has time: a mid-air swap, or a jet-lagged pigeon that comes back from New York.
+- ~~Spare demo beats~~ **Decided:** see [DEMO.md §2](DEMO.md#2-spare-beats).
 
 > For the technical plan, see **[TECH.md](TECH.md)**. For parked ideas, see **[BACKLOG.md](BACKLOG.md)**.

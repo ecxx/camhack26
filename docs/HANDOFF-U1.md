@@ -276,31 +276,18 @@ Follow `design/README.md`.
 5. Do the browser test of §3.5.7. Record the result in [TEST-RESULTS.md](TEST-RESULTS.md).
 6. Update task 21 in [TRACKER.md](TRACKER.md).
 
-## 4. Demo preparation
+## 4. Demo and seed data
 
 The Vercel deploy (S15 and S16) is live at https://crossedwings.vercel.app (2026-11-29). The tracker QR code and the phone test (D6) can now use the public URL.
 
-| Task | What to do |
-|---|---|
-| 12c, D7 | Rehearse the demo script in the `rehearsal` world. Run the interception at 600× or slower. The rig gives a launch window of 12 to 53 virtual minutes after the target departs. |
-| D1, D3 | The night before the demo, record the fixtures again and run the rig. Seed the `main` world: `npm run seed -- --world main --yes-main`. Run the seed again 15 minutes before the demo (see the caution below this table). |
-| D4 | Make a local `supabase start` stack with the seed data. This needs Docker (S17). |
-| D5 | Record a 60-second screen capture. |
-| D6 | Test `/track/:id` on a phone (390 px). |
-| D8 | Prepare a phone hotspot as a backup network. |
+The demo script, the preparation checklist (12c, D1 to D9), the seed steps and the cautions are in [DEMO.md](DEMO.md). The times of the stage beats after a seed are in [DEMO.md §5.1](DEMO.md#51-the-rigged-beats-occur-one-time-for-each-seed).
 
-Caution: run the seed again 15 minutes before the demo. The stage events are relative to the time of the seed. The interception target departs at the seed time. The "Seen" return lands 3 minutes later, the egg of Gordon hatches 11 minutes later and the hawk takes the flight of `eason` 45 minutes later.
-
-Caution: close all app tabs of the demo accounts before you run the seed. An open tab runs sweepers that react to the new rows. The seed inserts each delivery with its return, and it checks the result. If it shows "the database differs from the scenario", close the tabs and run the seed again.
-
-The seed has 12 accounts (see `scripts/lib/demo.ts` and `docs/HANDOFF-TESTS.md` section 3.3). Each row is a state that the app can reach:
+The seed has 10 accounts (see `scripts/lib/demo.ts` and `docs/HANDOFF-TESTS.md` section 3.3). Each row is a state that the app can reach:
 - Each user has 2 starter pigeons. The other pigeons hatched from eggs or came from breadcrumbs.
-- Each feed and each lure is a `seed_spend` row. The seeds come from landed returns only. The seed does not use `seed_grants` (use `--rich` only to show the drone).
+- Each feed and each lure is a `seed_spend` row. The seeds come from landed returns only. The seed uses `seed_grants` only for the top-up of `adrian` to 1000 seeds and for `--rich`.
 - `checkFeasible()` builds each flight again with the hunger, the jet lag and the marriage flag of the app.
 
 To change the history, run `SEED_DEBUG=1 npm run seed -- --dry-run`. It lists each message that has no free pigeon, and the deliveries of each pigeon.
-
-Do the rehearsal after §3.2. Jet lag changes the speed of the New York flights in the demo.
 
 ## 5. Known points
 - Headless browser tests with WebGL are possible. Use new headless mode with SwiftShader. See [HANDOFF-TESTS.md §3.2](HANDOFF-TESTS.md).

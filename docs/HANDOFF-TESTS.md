@@ -174,7 +174,7 @@ The user needs two `home` pigeons: one for the message and one for the chaser.
 1. Sign in as `adrian`. Send `test: please do not read this` to `alice`.
 2. At once, select "Unsend" on the message.
 3. Make sure that a chaser (interceptor) flight shows on `/sky` and on the director map.
-4. Run the clock at `600×` or slower. Watch the race. The rig gives a launch window of 12 to 53 virtual minutes after the target departs.
+4. Run the clock at `600×` or slower. Watch the race. The rig gives a launch window of 12 to 17 virtual minutes after the departure of the rigged target (`scripts/rigged-seeds.json`).
 5. Record the outcome:
    - Caught: `alice` never gets the message.
    - Not caught: `alice` gets the message and then "please ignore my last message".
