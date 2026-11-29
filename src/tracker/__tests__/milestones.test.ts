@@ -92,6 +92,35 @@ describe('computeEta', () => {
     expect(eta.remainingKm).toBeCloseTo(pathLengthKm(f.path) - kmAt(f, t).km, 3);
     expect(eta.speedKmh).toBeGreaterThan(0);
   });
+  it('uses the next flying speed when the flight starts with a stall (a forced Max), and adds no future stall', () => {
+    const MIN = 60_000;
+    const base = mk('eta-stall');
+    const km = pathLengthKm(base.path);
+    const v = 60 / 3_600_000; // 60 km/h
+    const plane = 800 / 3_600_000;
+    const f: Flight = {
+      ...base,
+      outcome: 'delivered',
+      timeline: [
+        { durMs: 10 * MIN, kmPerMs: 0, state: 'stalled', startKm: 0, event: 'max', label: 'Flew into Max' },
+        { durMs: 30 * MIN, kmPerMs: plane, state: 'flying', startKm: 0, event: 'plane' },
+        { durMs: Math.round(100 / v), kmPerMs: v, state: 'flying', startKm: 400 },
+        { durMs: 30 * MIN, kmPerMs: 0, state: 'stalled', startKm: 500, event: 'greggs' },
+        { durMs: Math.round((km - 500) / v), kmPerMs: v, state: 'flying', startKm: 500 },
+      ],
+    };
+    f.arrivesAt = f.departsAt + f.timeline.reduce((s, x) => s + x.durMs, 0);
+    const t = T0 + 5 * MIN;
+    const eta = computeEta(f, t)!;
+    expect(eta).not.toBeNull();
+    // The 747 hop is skipped: the speed is the next normal flying speed.
+    expect(eta.speedKmh).toBeCloseTo(60, 6);
+    expect(eta.remainingKm).toBeCloseTo(km, 6);
+    // Remaining km over that speed: the Greggs stall later in the flight is not in it.
+    expect(eta.etaMs).toBeCloseTo(t + km / v, 0);
+    // A flight with no flying segment at all still has no ETA.
+    expect(computeEta({ ...f, timeline: [f.timeline[0]], arrivesAt: T0 + 10 * MIN }, t)).toBeNull();
+  });
 });
 
 describe('progressFraction', () => {

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { applyClockRow, getClock, resetLocalClock, setLocalMult, setSkew, skewFromServerNow, type ClockRow } from './clock';
+import { applyClockRow, getClock, jumpLocalClock, now, realNow, resetLocalClock, setLocalMult, setSkew, skewFromServerNow, type ClockRow } from './clock';
 
 export const DEFAULT_WORLD = 'main';
 const WORLD_RE = /^[a-z0-9_-]{1,32}$/;
@@ -102,6 +102,61 @@ export async function resetClock(sb: SupabaseClient | null): Promise<void> {
   if (!sb) return resetLocalClock();
   const { error } = await sb.rpc('reset_clock', { p_world: clockWorld() });
   if (error) throw error;
+}
+
+/** The highest multiplier that set_clock accepts. */
+export const MAX_CLOCK_MULT = 100_000;
+/** warpClockTo stops this close (virtual ms) to the target: at 1x the clock is there a moment later. */
+export const WARP_CLOSE_MS = 1000;
+/** Real ms that one pass of warpClockTo aims to take. */
+export const WARP_REAL_MS = 4000;
+
+/** set_clock, and the row it returns (applied at once, so this tab does not wait for Realtime). */
+async function setClockRow(sb: SupabaseClient, mult: number): Promise<ClockRow> {
+  const { data, error } = await sb.rpc('set_clock', { p_mult: mult, p_world: clockWorld() });
+  if (error) throw error;
+  const row = (Array.isArray(data) ? data[0] : data) as ClockRow | null;
+  if (!row || row.anchor_real == null) throw new Error('set_clock returned no clock row');
+  applyClockRow(row);
+  return row;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export interface WarpOptions {
+  /** Real ms that one pass aims to take. Default WARP_REAL_MS. */
+  realMs?: number;
+  /** For tests. */
+  wait?: (ms: number) => Promise<void>;
+}
+
+/**
+ * Director action: move virtual time FORWARD to `targetMs`, then 1x. It never moves time back (it is not
+ * a Reset). With the server it is a short warp with set_clock: a multiplier so that the warp takes about
+ * `realMs`, a stop at 1x when the anchors of the new row say the target is reached, and a slower pass
+ * if the stop came early. So every screen of the world sees the pigeons fly home fast. Offline: a local jump.
+ */
+export async function warpClockTo(sb: SupabaseClient | null, targetMs: number, opts: WarpOptions = {}): Promise<void> {
+  if (!sb) return jumpLocalClock(targetMs);
+  const realMs = opts.realMs ?? WARP_REAL_MS;
+  const wait = opts.wait ?? sleep;
+  for (let pass = 0; pass < 4; pass++) {
+    const left = targetMs - now();
+    // Under a second short: 1x gets there by itself.
+    if (left <= WARP_CLOSE_MS) break;
+    const mult = Math.min(MAX_CLOCK_MULT, Math.max(2, Math.ceil(left / realMs)));
+    const sent = realNow();
+    const row = await setClockRow(sb, mult);
+    // First pass: stop half a round trip early, the time the stop call takes to reach the server.
+    // A correction pass stops late on purpose (250 ms more each time), so the loop ends.
+    const lead = pass === 0 ? Math.max(0, (realNow() - sent) / 2) : -250 * pass;
+    // Server real ms at which virtual time reaches the target, from the anchors of the new row.
+    const reachAt = Number(row.anchor_real) + (targetMs - Number(row.anchor_virtual)) / mult;
+    await wait(Math.max(0, reachAt - realNow() - lead));
+    const stop = await setClockRow(sb, 1);
+    if (Number(stop.anchor_virtual) >= targetMs - WARP_CLOSE_MS) return;
+  }
+  if (getClock().mult !== 1) await setClockRow(sb, 1);
 }
 
 export { getClock };

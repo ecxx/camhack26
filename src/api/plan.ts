@@ -125,12 +125,20 @@ export async function planFlightImpl(
 // Forced events (demo only, see forceEvent.ts)
 // ---------------------------------------------------------------------------------------------
 
-/** Candidate ids per forced send. One buildFlight is about 0.1 ms (Cambridge to Edinburgh). */
-export const FORCE_MAX_TRIES = 5000;
+/** Wall ms that one forced hunt can take. One buildFlight is about 0.03 ms (London to Oxford) to 0.07 ms (Cambridge to Edinburgh) in Node. */
+export const FORCE_BUDGET_MS = 1500;
+/** Upper limit of candidates per hunt, whatever the time. */
+export const FORCE_MAX_TRIES = 100_000;
+/** Wall ms of one slice of the hunt. After each slice the hunt yields a macrotask, so the page can paint. */
+export const FORCE_SLICE_MS = 25;
 /** Max must start in this first part of the flight time, or the beat comes too late under warp. */
 export const FORCE_MAX_BY = 0.2;
-/** The marriage must end the flight before this part of the time the flight takes without it. */
-export const FORCE_MARRIED_BY = 0.6;
+/** A marriage or a hawk loss before this part of the flight stops the hunt at once (the preferred result). */
+export const FORCE_END_EARLY_BY = 0.3;
+/** A marriage or a hawk loss up to this part counts as in time ('done'). Later is 'late'. */
+export const FORCE_END_BY = 0.6;
+/** A forced catch at least this many virtual ms after the chaser launches stops the hunt (the race shows under warp). */
+export const FORCE_CATCH_MIN_MS = 10 * 60_000;
 
 const samePath = (a: readonly LngLat[], b: readonly LngLat[]) =>
   a.length === b.length && a.every((p, i) => p[0] === b[i][0] && p[1] === b[i][1]);
@@ -148,55 +156,126 @@ function eventStartMs(f: Flight, event: Segment['event']): number | null {
   return null;
 }
 
+/** True when the flight ended with a hawk loss (event 'lost', outcome 'lost'), not a marriage. */
+export function isHawkLoss(f: Pick<Flight, 'outcome' | 'timeline'>): boolean {
+  return f.outcome === 'lost' && f.timeline.at(-1)?.event === 'lost';
+}
+
+export interface HuntBudget {
+  /** Upper limit of candidates. Default FORCE_MAX_TRIES. */
+  maxTries?: number;
+  /** Wall ms. Default FORCE_BUDGET_MS. */
+  budgetMs?: number;
+  /** Wall ms per slice before a yield. Default FORCE_SLICE_MS. */
+  sliceMs?: number;
+  /** Wall clock in ms (tests). Default performance.now. */
+  clock?: () => number;
+}
+
+export interface HuntRun {
+  tries: number;
+  /** Wall ms. */
+  ms: number;
+}
+
+const wallMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
+const yieldMacrotask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/**
+ * Call `tryOne` until it returns true (found), or the budget of tries or wall time ends. After each
+ * slice of FORCE_SLICE_MS it waits for a macrotask, so a long hunt does not freeze the page.
+ */
+export async function runTimeBoxed(tryOne: () => boolean, budget: HuntBudget = {}): Promise<HuntRun> {
+  const maxTries = budget.maxTries ?? FORCE_MAX_TRIES;
+  const budgetMs = budget.budgetMs ?? FORCE_BUDGET_MS;
+  const sliceMs = budget.sliceMs ?? FORCE_SLICE_MS;
+  const clock = budget.clock ?? wallMs;
+  const start = clock();
+  let tries = 0;
+  for (;;) {
+    const sliceStart = clock();
+    while (tries < maxTries) {
+      tries++;
+      if (tryOne()) return { tries, ms: clock() - start };
+      // Read the clock every 64 tries only: it costs more than a short candidate check.
+      if ((tries & 63) === 0 && clock() - sliceStart >= sliceMs) break;
+    }
+    if (tries >= maxTries || clock() - start >= budgetMs) return { tries, ms: clock() - start };
+    await yieldMacrotask();
+    if (clock() - start >= budgetMs) return { tries, ms: clock() - start };
+  }
+}
+
 export interface ForcedHunt {
   flight: Flight;
   /** Candidates built (for the log). */
   tries: number;
-  /** False when no candidate met the time limit and the best one was taken. */
+  /** Wall ms of the hunt. */
+  ms: number;
+  /** True when the event is inside its limit (Max: FORCE_MAX_BY; marriage and hawk loss: FORCE_END_BY). */
   early: boolean;
+  /** When the event happens: Max start / flight time; marriage end / time of the same flight without it; hawk loss km / path km. */
+  frac: number;
+}
+
+/** How a candidate scores for the wanted event: lower rank wins, then the lower frac. Null: not a candidate. */
+function scoreForced(base: Omit<BuildInput, 'id' | 'path'>, f: Flight, want: ForcedEvent, direct: LngLat[]): { rank: number; frac: number } | null {
+  const total = f.arrivesAt - f.departsAt;
+  if (want === 'max') {
+    const at = eventStartMs(f, 'max');
+    if (at == null || total <= 0) return null;
+    // 0 = delivered with Max, 1 = Max and then lost or married.
+    return { rank: f.outcome === 'delivered' ? 0 : 1, frac: at / total };
+  }
+  if (want === 'married') {
+    if (!isMarried(f)) return null;
+    // The events before the marriage do not depend on canMarry, so this is the flight without it.
+    const full = buildFlight({ ...base, id: f.id, path: direct, canMarry: false });
+    return { rank: 0, frac: total / Math.max(1, full.arrivesAt - full.departsAt) };
+  }
+  if (!isHawkLoss(f)) return null;
+  // The hawk roll is in the main event stream, so "the same flight without the loss" does not exist.
+  // The part of the path flown before the loss is the measure.
+  return { rank: 0, frac: f.timeline.at(-1)!.startKm / Math.max(1e-9, f.distanceKm) };
 }
 
 /**
- * Pure. Try new flight ids until buildFlight gives the wanted event early in the flight. `weather` was
- * fetched for directPath(origin, dest), so only a candidate that takes that path counts (a scenic one
- * would fly in weather sampled for another path). Thus the result is exactly what planFlightImpl gives
- * for its id with this weather: seed = id, nothing else changes. Null when no candidate has the event,
- * or for 'married' when the input cannot marry.
+ * Try new flight ids until buildFlight gives the wanted event early in the flight, inside a wall time
+ * budget (see runTimeBoxed). `weather` was fetched for directPath(origin, dest), so only a candidate
+ * that takes that path counts (a scenic one would fly in weather sampled for another path). Thus the
+ * result is exactly what planFlightImpl gives for its id with this weather: seed = id, nothing else
+ * changes. The candidates are built on the direct path (faster); a winner is built again without a path
+ * and is kept only when it is the same, so a scenic id never wins.
+ * - max: a delivered flight with Max in the first FORCE_MAX_BY of the flight time stops the hunt.
+ * - married, lost: an end before FORCE_END_EARLY_BY stops the hunt. Otherwise the earliest one found.
+ * Null when no candidate has the event, or for 'married' when the input cannot marry.
  */
-export function huntForcedFlight(
+export async function huntForcedFlight(
   base: Omit<BuildInput, 'id' | 'path'>,
   want: ForcedEvent,
   nextId: () => string,
-  maxTries = FORCE_MAX_TRIES,
-): ForcedHunt | null {
+  budget: HuntBudget = {},
+): Promise<ForcedHunt | null> {
   if (want === 'married' && !base.canMarry) return null;
   const direct = directPath(base.origin, base.dest);
-  // Best fallback: lower rank wins (0 = clean, 1 = lost or married for 'max'), then the earlier event.
+  const stopBy = want === 'max' ? FORCE_MAX_BY : FORCE_END_EARLY_BY;
+  const okBy = want === 'max' ? FORCE_MAX_BY : FORCE_END_BY;
   let best: { flight: Flight; rank: number; frac: number } | null = null;
-  for (let tries = 1; tries <= maxTries; tries++) {
-    const f = buildFlight({ ...base, id: nextId() });
-    if (!samePath(f.path, direct)) continue;
-    const total = f.arrivesAt - f.departsAt;
-    let frac: number;
-    let rank = 0;
-    let limit: number;
-    if (want === 'max') {
-      const at = eventStartMs(f, 'max');
-      if (at == null || total <= 0) continue;
-      frac = at / total;
-      rank = f.outcome === 'delivered' ? 0 : 1;
-      limit = FORCE_MAX_BY;
-    } else {
-      if (!isMarried(f)) continue;
-      // The events before the marriage do not depend on canMarry, so this is the flight without it.
-      const full = buildFlight({ ...base, id: f.id, canMarry: false });
-      frac = total / Math.max(1, full.arrivesAt - full.departsAt);
-      limit = FORCE_MARRIED_BY;
-    }
-    if (rank === 0 && frac <= limit) return { flight: f, tries, early: true };
-    if (!best || rank < best.rank || (rank === best.rank && frac < best.frac)) best = { flight: f, rank, frac };
-  }
-  return best ? { flight: best.flight, tries: maxTries, early: false } : null;
+  const run = await runTimeBoxed(() => {
+    const id = nextId();
+    const f = buildFlight({ ...base, id, path: direct });
+    const s = scoreForced(base, f, want, direct);
+    if (!s) return false;
+    if (best && (s.rank > best.rank || (s.rank === best.rank && s.frac >= best.frac))) return false;
+    // The real flight of this id: without a path, as planFlightImpl builds it. A scenic id differs.
+    const real = buildFlight({ ...base, id });
+    if (!samePath(real.path, direct) || real.arrivesAt !== f.arrivesAt) return false;
+    best = { flight: real, ...s };
+    return s.rank === 0 && s.frac <= stopBy;
+  }, budget);
+  const found = best as { flight: Flight; rank: number; frac: number } | null;
+  if (!found) return null;
+  return { flight: found.flight, tries: run.tries, ms: run.ms, early: found.rank === 0 && found.frac <= okBy, frac: found.frac };
 }
 
 /**
@@ -207,11 +286,12 @@ export async function planForcedFlightImpl(
   input: PlanDeliveryInput,
   want: ForcedEvent,
   nextId: () => string,
+  budget?: HuntBudget,
 ): Promise<ForcedHunt | null> {
   const base = deliveryBase(input);
   if (want === 'married' && !base.canMarry) return null;
   const weather = await weatherForPath(directPath(base.origin, base.dest));
-  return huntForcedFlight({ ...base, weather, weatherBaseMs: realNow() }, want, nextId);
+  return huntForcedFlight({ ...base, weather, weatherBaseMs: realNow() }, want, nextId, budget);
 }
 
 export async function planReturnFlightImpl(
@@ -241,11 +321,12 @@ export async function planReturnFlightImpl(
   });
 }
 
-export async function planInterceptFlightImpl(
-  input: PlanInterceptInput,
-): Promise<Flight> {
+/**
+ * Pure. The chaser of an intercept, with caughtAt and catchKm when it catches the target. `weather`
+ * was fetched for target.path at real time `weatherBaseMs`.
+ */
+export function buildInterceptFlight(input: PlanInterceptInput, weather: WeatherPoint[], weatherBaseMs: number): Flight {
   const { target } = input;
-  const weather = await weatherForPath(target.path);
   const chaser = buildFlight({
     id: input.id,
     kind: 'intercept',
@@ -256,7 +337,7 @@ export async function planInterceptFlightImpl(
     departsAt: input.departsAt,
     chars: 0,
     weather,
-    weatherBaseMs: realNow(),
+    weatherBaseMs,
     towns: TOWNS,
     speedMult: 1.25,
     jetLagged: input.jetLagged,
@@ -266,6 +347,58 @@ export async function planInterceptFlightImpl(
   const hit = solveCatch(target, chaser);
   if (!hit) return chaser;
   return { ...chaser, caughtAt: Math.round(hit.t), catchKm: hit.km };
+}
+
+export async function planInterceptFlightImpl(
+  input: PlanInterceptInput,
+): Promise<Flight> {
+  const weather = await weatherForPath(input.target.path);
+  return buildInterceptFlight(input, weather, realNow());
+}
+
+export interface CatchHunt {
+  flight: Flight;
+  tries: number;
+  /** Wall ms of the hunt. */
+  ms: number;
+  /** True when the catch is at least FORCE_CATCH_MIN_MS after the launch. */
+  early: boolean;
+}
+
+/**
+ * Pure apart from the time box. Try chaser ids until the chaser catches the target, at least
+ * FORCE_CATCH_MIN_MS after the launch if possible (else the catch with the longest race). Every
+ * candidate is buildInterceptFlight with the same weather, so the result is exactly what
+ * planInterceptFlightImpl gives for its id. Null when no candidate catches (the target is too far ahead).
+ */
+export async function huntCatchFlight(
+  input: Omit<PlanInterceptInput, 'id'>,
+  weather: WeatherPoint[],
+  weatherBaseMs: number,
+  nextId: () => string,
+  budget: HuntBudget = {},
+): Promise<CatchHunt | null> {
+  let best: { flight: Flight; race: number } | null = null;
+  const run = await runTimeBoxed(() => {
+    const f = buildInterceptFlight({ ...input, id: nextId() }, weather, weatherBaseMs);
+    if (f.caughtAt == null) return false;
+    const race = f.caughtAt - f.departsAt;
+    if (!best || race > best.race) best = { flight: f, race };
+    return race >= FORCE_CATCH_MIN_MS;
+  }, budget);
+  const found = best as { flight: Flight; race: number } | null;
+  if (!found) return null;
+  return { flight: found.flight, tries: run.tries, ms: run.ms, early: found.race >= FORCE_CATCH_MIN_MS };
+}
+
+/** A chaser that catches. Fetches the weather ONCE for target.path and hunts with it. Null: plan the normal way. */
+export async function planForcedInterceptImpl(
+  input: Omit<PlanInterceptInput, 'id'>,
+  nextId: () => string,
+  budget?: HuntBudget,
+): Promise<CatchHunt | null> {
+  const weather = await weatherForPath(input.target.path);
+  return huntCatchFlight(input, weather, realNow(), nextId, budget);
 }
 
 /** Pure. Where a wild pigeon starts: 20 to 80 km from the loft, random bearing (stream 'wild'). */

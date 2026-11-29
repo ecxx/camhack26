@@ -90,3 +90,9 @@ export function resetLocalClock() {
   state = { anchorReal: realNow(), anchorVirtual: realNow(), mult: 1 };
   emit();
 }
+
+/** Local-only jump forward to virtual `targetMs` at 1x. Never moves time back. */
+export function jumpLocalClock(targetMs: number) {
+  state = { anchorReal: realNow(), anchorVirtual: Math.max(now(), targetMs), mult: 1 };
+  emit();
+}

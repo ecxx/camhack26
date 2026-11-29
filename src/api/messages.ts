@@ -34,7 +34,7 @@ import {
 import { notifyConversationsChanged, useConversation } from './conversations';
 import { buildInterceptTeasers, buildViewerMessages, type InterceptTeaser } from './derive';
 import { createFlights, onFlightInsert, useConversationFlights } from './flights';
-import { consumeForcedEvent, readForcedEvent, type ForcedEvent } from './forceEvent';
+import { consumeForcedEvent, readForcedEvent, writeForceRecord, type ForcedEvent, type ForceReason } from './forceEvent';
 import { pigeonJetLagged } from './jetlag';
 import { planForcedFlightImpl } from './plan';
 import { pigeonUpgrades } from './upgrades';
@@ -148,20 +148,31 @@ async function loadMarriageSlots(client: SupabaseClient, me: string): Promise<nu
 // Deliveries (steps 3 and 4 of §8.1)
 // ---------------------------------------------------------------------------------------------
 
-/** A delivery with a forced event, or null (then the normal plan). Never rejects: the send never fails for it. */
-async function planForced(input: PlanDeliveryInput, want: ForcedEvent): Promise<Flight | null> {
+/** What the forced plan of a delivery gave: the flight (null = plan the normal way) and why. */
+interface ForcedPlan {
+  flight: Flight | null;
+  reason: ForceReason;
+  tries?: number;
+  ms?: number;
+}
+
+/** A delivery with a forced event, or no flight (then the normal plan). Never rejects: the send never fails for it. */
+async function planForced(input: PlanDeliveryInput, want: ForcedEvent): Promise<ForcedPlan> {
   if (want === 'married' && !input.canMarry) {
-    console.warn(`forced event '${want}' skipped: the loft cannot marry (it needs ${MARRIAGE_MIN_PIGEONS} or more pigeons)`);
-    return null;
+    console.warn(`forced event '${want}' skipped: the loft cannot marry (it needs ${MARRIAGE_MIN_PIGEONS} or more pigeons); still armed`);
+    return { flight: null, reason: 'no_slot' };
   }
   try {
     const hunt = await planForcedFlightImpl(input, want, newId);
-    if (!hunt) console.warn(`forced event '${want}' not found; normal plan`);
-    else if (!hunt.early) console.warn(`forced event '${want}' is late in the flight (no early one in ${hunt.tries} tries)`);
-    return hunt?.flight ?? null;
+    if (!hunt) {
+      console.warn(`forced event '${want}' not found; normal plan, still armed`);
+      return { flight: null, reason: 'not_found' };
+    }
+    if (!hunt.early) console.warn(`forced event '${want}' is late in the flight (${Math.round(hunt.frac * 100)}%, no early one in ${hunt.tries} tries)`);
+    return { flight: hunt.flight, reason: hunt.early ? 'done' : 'late', tries: hunt.tries, ms: Math.round(hunt.ms) };
   } catch (e) {
-    console.warn(`forced event '${want}' failed; normal plan`, e);
-    return null;
+    console.warn(`forced event '${want}' failed; normal plan, still armed`, e);
+    return { flight: null, reason: 'error' };
   }
 }
 
@@ -177,6 +188,7 @@ async function planAndInsertDeliveries(
   const chars = charLength(message.body);
   // Demo only: the director armed an event for the first delivery of this send (forceEvent.ts).
   const forced = readForcedEvent();
+  let forcedPlan: ForcedPlan | null = null;
   const plan = async (to: string, id: string, canMarry: boolean, force: ForcedEvent | null = null) => {
     const dest = users.get(to);
     if (!dest) throw new ContractError('invalid', `recipient ${to} has no profile`);
@@ -196,7 +208,12 @@ async function planAndInsertDeliveries(
       upgrades,
       canMarry,
     };
-    const flight = (force && (await planForced(input, force))) || (await planFlight(input));
+    let flight: Flight | null = null;
+    if (force) {
+      forcedPlan = await planForced(input, force);
+      flight = forcedPlan.flight;
+    }
+    flight ??= await planFlight(input);
     return {
       flight: { ...flight, kind: 'delivery' as const },
       extra: { conversationId: message.conversation_id, messageId: message.id, fromUser: me.id, toUser: to },
@@ -211,9 +228,20 @@ async function planAndInsertDeliveries(
     married += 1;
     if (married > slots) items[i] = await plan(recipients[i], items[i].flight.id, false);
   }
-  const created = await createFlights(items);
-  // Consumed after the insert: a failed send keeps it armed for the retry.
-  if (forced) consumeForcedEvent(forced);
+  let created: FlightRec[];
+  try {
+    created = await createFlights(items);
+  } catch (e) {
+    if (forced) writeForceRecord({ event: forced, ok: false, reason: 'insert_failed' });
+    throw e;
+  }
+  // Consumed after the insert, and only when the forced flight is in it: otherwise it stays armed.
+  if (forced && forcedPlan) {
+    const { reason, tries, ms } = forcedPlan as ForcedPlan;
+    const ok = reason === 'done' || reason === 'late';
+    if (ok) consumeForcedEvent(forced);
+    writeForceRecord({ event: forced, ok, reason, tries, ms });
+  }
   // A swap error never fails the send: storeSwaps logs it and returns (TECH 8.9).
   await storeSwaps(created);
   return created;

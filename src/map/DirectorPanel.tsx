@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { Link } from 'react-router-dom';
 import { clockWorld, resetClock, setClockMult, useClock, useNow } from '../clock';
 import { supabase } from '../api/supabase';
@@ -18,12 +19,21 @@ function describe(e: unknown): Failure {
 
 const pill = 'rounded-full border-2 px-3 py-1 font-display font-semibold transition-colors disabled:opacity-40';
 
+/** What an extra control under the speed buttons gets: the clock target of the switch, and the busy state. */
+export interface DirectorClockContext {
+  /** The shared server clock (the switch is on), or null for the local preview. */
+  sb: SupabaseClient | null;
+  busy: boolean;
+  /** Run a clock action: the buttons are disabled while it runs, and a refusal shows inline. */
+  run: (fn: () => Promise<void>) => Promise<void>;
+}
+
 /**
  * Director clock: the one speed control. It defaults to a local preview (this tab only).
  * A switch moves it to the shared server clock (directors only). The server clock on 'main' needs a confirm.
  * Every refusal shows inline: do not rely on toasts here.
  */
-export function DirectorPanel({ big }: { big?: boolean }) {
+export function DirectorPanel({ big, extra }: { big?: boolean; extra?: (ctx: DirectorClockContext) => ReactNode }) {
   const { mult } = useClock();
   const t = useNow(500);
   const [error, setError] = useState<Failure | null>(null);
@@ -107,6 +117,7 @@ export function DirectorPanel({ big }: { big?: boolean }) {
           Reset
         </button>
       </div>
+      {extra?.({ sb, busy, run })}
       <p className="text-xs text-paper/60">
         Speed {mult}x · virtual time <span className="font-mono">{new Date(t).toISOString().replace('T', ' ').slice(0, 19)}</span>
       </p>

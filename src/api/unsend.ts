@@ -2,6 +2,7 @@
 // Nothing updates the target flight: the interceptor stores caughtAt, and effectiveEnd reads it.
 
 import { now } from '../clock';
+import type { Flight } from '../engine';
 import {
   canIntercept,
   ContractError,
@@ -12,6 +13,7 @@ import {
   toVirtualMs,
   type FlightRow,
   type MessageRow,
+  type PlanInterceptInput,
   type PigeonRow,
   type UnsendInput,
   type UnsendResult,
@@ -19,11 +21,37 @@ import {
 } from './contract';
 import { notifyConversationsChanged } from './conversations';
 import { createFlights } from './flights';
+import { consumeForceCatch, readForceCatch, writeForceRecord, type ForceReason } from './forceEvent';
 import { requireClient, requireUserId, toContractError, unwrap } from './internal';
 import { pigeonJetLagged } from './jetlag';
+import { planForcedInterceptImpl } from './plan';
 import { pigeonUpgrades } from './upgrades';
 import { pigeonStatuses } from './pigeons';
 import { fetchSwapsFor, storeSwaps } from './swaps';
+
+/** What the forced plan of a chaser gave: the flight (null = plan the normal way) and why. */
+interface ForcedCatch {
+  flight: Flight | null;
+  reason: ForceReason;
+  tries?: number;
+  ms?: number;
+}
+
+/** A chaser that catches its target, or no flight (then the normal plan). Never rejects. */
+async function planForcedCatch(input: Omit<PlanInterceptInput, 'id'>): Promise<ForcedCatch> {
+  try {
+    const hunt = await planForcedInterceptImpl(input, newId);
+    if (!hunt) {
+      console.warn('forced catch not found (the target is too far ahead); normal plan, still armed');
+      return { flight: null, reason: 'not_found' };
+    }
+    if (!hunt.early) console.warn(`forced catch is quick (no race of 10 min or more in ${hunt.tries} tries)`);
+    return { flight: hunt.flight, reason: hunt.early ? 'done' : 'late', tries: hunt.tries, ms: Math.round(hunt.ms) };
+  } catch (e) {
+    console.warn('forced catch failed; normal plan, still armed', e);
+    return { flight: null, reason: 'error' };
+  }
+}
 
 /** Exact body of the system message (INTERFACE §9). */
 export const UNSEND_BODY = 'please ignore my last message';
@@ -95,20 +123,22 @@ export async function unsendMessage(input: UnsendInput): Promise<UnsendResult> {
   // "please ignore my last message" without a chaser).
   const systemMessageId = newId();
   const departsAt = toVirtualMs(now());
+  // Demo only: the director armed "the next unsend always catches" for the first target (forceEvent.ts).
+  const forceCatch = readForceCatch();
+  let forced: ForcedCatch | null = null;
   let items;
   try {
     items = await Promise.all(
-      plan.map(async ({ row, target, pigeon }) => {
+      plan.map(async ({ row, target, pigeon }, i) => {
         // Never rejects: a failed jet lag check gives false (TECH 8.10).
         const [jetLagged, upgrades] = await Promise.all([pigeonJetLagged(pigeon.id, departsAt), pigeonUpgrades(pigeon.id)]);
-        const flight = await planInterceptFlight({
-          id: newId(),
-          target,
-          pigeon: pigeonSpecFromRow(pigeon),
-          departsAt,
-          jetLagged,
-          upgrades,
-        });
+        const input = { target, pigeon: pigeonSpecFromRow(pigeon), departsAt, jetLagged, upgrades };
+        let flight: Flight | null = null;
+        if (forceCatch && i === 0) {
+          forced = await planForcedCatch(input);
+          flight = forced.flight;
+        }
+        flight ??= await planInterceptFlight({ id: newId(), ...input });
         return {
           flight: { ...flight, kind: 'intercept' as const, parentFlightId: target.id },
           extra: {
@@ -145,13 +175,22 @@ export async function unsendMessage(input: UnsendInput): Promise<UnsendResult> {
   notifyConversationsChanged();
 
   // Step 4: insert the chasers in one call.
+  let intercepts;
   try {
-    const intercepts = await createFlights(items);
-    // A swap error never fails the unsend: storeSwaps logs it and returns.
-    await storeSwaps(intercepts);
-    return { systemMessage, intercepts };
+    intercepts = await createFlights(items);
   } catch (e) {
+    if (forceCatch) writeForceRecord({ event: 'catch', ok: false, reason: 'insert_failed' });
     const inner = toContractError(e, 'send interceptors');
     throw new ContractError(inner.code, inner.message, { cause: { systemMessageId: systemMessage.id, error: e } });
   }
+  // Consumed after the insert, and only when the forced chaser is in it: otherwise it stays armed.
+  if (forceCatch && forced) {
+    const { reason, tries, ms } = forced as ForcedCatch;
+    const ok = reason === 'done' || reason === 'late';
+    if (ok) consumeForceCatch();
+    writeForceRecord({ event: 'catch', ok, reason, tries, ms });
+  }
+  // A swap error never fails the unsend: storeSwaps logs it and returns.
+  await storeSwaps(intercepts);
+  return { systemMessage, intercepts };
 }

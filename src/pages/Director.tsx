@@ -7,6 +7,7 @@ import { usePigeonsByIds } from '../api/pigeons';
 import type { FlightRec, PigeonRow, UserRow } from '../api/contract';
 import { DirectorPanel, MultiFlightMap } from '../map';
 import { useDemoWorld } from '../map/useDemoWorld';
+import BringHome from '../components/secrets/BringHome';
 import DemoScript from '../components/secrets/DemoScript';
 import FlightList from '../components/secrets/FlightList';
 import ForceEvent from '../components/secrets/ForceEvent';
@@ -146,7 +147,7 @@ export default function Director() {
               {dayText(t)} · {mult}x speed
             </p>
             <div className="mt-5">
-              <DirectorPanel big />
+              <DirectorPanel big extra={(ctx) => <BringHome {...ctx} />} />
             </div>
           </div>
 

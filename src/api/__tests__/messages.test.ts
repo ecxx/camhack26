@@ -16,7 +16,7 @@ import { setClientForTests } from '../internal';
 import { pigeonJetLagged } from '../jetlag';
 import { pigeonUpgrades } from '../upgrades';
 import { planFlightImpl, planForcedFlightImpl } from '../plan';
-import { FORCE_EVENT_KEY, readForcedEvent, writeForcedEvent } from '../forceEvent';
+import { FORCE_EVENT_KEY, FORCE_EVENT_LAST_KEY, readForceRecord, readForcedEvent, writeForcedEvent } from '../forceEvent';
 import { fakeStorage } from './fakeStorage';
 import { failedMessageId, retryDeliveries, sameViewerMessages, sendMessage, validateBody } from '../messages';
 import { fakeClient, filterValue, pgError, type FakeCall, type FakeResult } from './fakeSupabase';
@@ -283,9 +283,10 @@ describe('sendMessage with a forced event (demo)', () => {
 
   it('forces the event on the first delivery only, then clears the key', async () => {
     const { calls, plan } = setup();
-    planForcedMock.mockImplementation(async (input) => ({ flight: forcedFlight(input), tries: 7, early: true }));
+    planForcedMock.mockImplementation(async (input) => ({ flight: forcedFlight(input), tries: 7, ms: 2, early: true, frac: 0.1 }));
     writeForcedEvent('max');
     await send();
+    expect(readForceRecord(FORCE_EVENT_LAST_KEY)).toMatchObject({ event: 'max', ok: true, reason: 'done', tries: 7 });
     expect(planForcedMock).toHaveBeenCalledTimes(1);
     expect(planForcedMock.mock.calls[0][0]).toMatchObject({ pigeon: { id: 'p1' } });
     expect(planForcedMock.mock.calls[0][1]).toBe('max');
@@ -315,16 +316,44 @@ describe('sendMessage with a forced event (demo)', () => {
     await expect(send()).rejects.toBeInstanceOf(ContractError);
     expect(plan).toHaveBeenCalledTimes(2);
     expect(readForcedEvent()).toBe('max');
+    expect(readForceRecord(FORCE_EVENT_LAST_KEY)).toMatchObject({ ok: false, reason: 'insert_failed' });
   });
 
-  it('skips a forced marriage when the loft cannot marry, and still consumes the key', async () => {
+  it('skips a forced marriage when the loft cannot marry, and keeps the key armed', async () => {
     // 2 pigeons: no marriage slot.
     const { plan } = setup({ members: [ME, BOB], pigeons: [pigeon('p1'), pigeon('p2')] });
     writeForcedEvent('married');
     await sendMessage({ conversationId: CONV, body: 'hi', pigeonByRecipient: { [BOB]: 'p1' } });
     expect(planForcedMock).not.toHaveBeenCalled();
     expect(plan).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem(FORCE_EVENT_KEY)).toBeNull();
+    expect(localStorage.getItem(FORCE_EVENT_KEY)).toBe('married');
+    expect(readForceRecord(FORCE_EVENT_LAST_KEY)).toMatchObject({ event: 'married', ok: false, reason: 'no_slot' });
+  });
+
+  it('keeps the key armed when the hunt finds nothing, and the send is normal', async () => {
+    const { plan } = setup();
+    planForcedMock.mockImplementation(async () => null);
+    writeForcedEvent('lost');
+    await send();
+    expect(plan).toHaveBeenCalledTimes(2);
+    expect(readForcedEvent()).toBe('lost');
+    expect(readForceRecord(FORCE_EVENT_LAST_KEY)).toMatchObject({ event: 'lost', ok: false, reason: 'not_found' });
+    // A late one is used and consumed, and the record says so.
+    planForcedMock.mockImplementation(async (input) => ({ flight: forcedFlight(input), tries: 100_000, ms: 1500, early: false, frac: 0.8 }));
+    await send();
+    expect(readForcedEvent()).toBeNull();
+    expect(readForceRecord(FORCE_EVENT_LAST_KEY)).toMatchObject({ event: 'lost', ok: true, reason: 'late' });
+  });
+
+  it('keeps the key armed when the hunt throws', async () => {
+    setup();
+    planForcedMock.mockImplementation(async () => {
+      throw new Error('boom');
+    });
+    writeForcedEvent('max');
+    await send();
+    expect(readForcedEvent()).toBe('max');
+    expect(readForceRecord(FORCE_EVENT_LAST_KEY)).toMatchObject({ ok: false, reason: 'error' });
   });
 
   it('a real forced marriage (fixture weather) is kept and counts toward the slots', async () => {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { now } from '../../clock';
 import { pathLengthKm, type Flight, type LngLat } from '../../engine';
 import {
   ContractError,
@@ -13,7 +14,9 @@ import { resetFlightStoreForTests } from '../flights';
 import { setClientForTests } from '../internal';
 import { pigeonJetLagged } from '../jetlag';
 import { pigeonUpgrades } from '../upgrades';
-import { canInterceptImpl, planInterceptFlightImpl } from '../plan';
+import { canInterceptImpl, planForcedInterceptImpl, planInterceptFlightImpl } from '../plan';
+import { FORCE_CATCH_KEY, FORCE_CATCH_LAST_KEY, readForceCatch, readForceRecord, writeForceCatch } from '../forceEvent';
+import { fakeStorage } from './fakeStorage';
 import { UNSEND_BODY, unsendMessage } from '../unsend';
 
 // Replace only the planners. contract.ts re-exports unsendMessage from unsend.ts (a circular import),
@@ -24,8 +27,10 @@ vi.mock('../plan', async (importOriginal) => {
     ...mod,
     canInterceptImpl: vi.fn(mod.canInterceptImpl),
     planInterceptFlightImpl: vi.fn(mod.planInterceptFlightImpl),
+    planForcedInterceptImpl: vi.fn(mod.planForcedInterceptImpl),
   };
 });
+const planForcedInterceptMock = vi.mocked(planForcedInterceptImpl);
 const canInterceptMock = vi.mocked(canInterceptImpl);
 const planInterceptMock = vi.mocked(planInterceptFlightImpl);
 // The jet lag check is tested in jetlag.test.ts. Here it only gives an answer.
@@ -149,19 +154,22 @@ const chaserOf = (input: PlanInterceptInput): Flight => ({
   parentFlightId: input.target.id,
 });
 
-function setup(opts: { target?: FlightRow; children?: FlightRow[]; message?: MessageRow; flightsInsert?: (c: FakeCall) => FakeResult; swaps?: unknown[] } = {}) {
+function setup(
+  opts: { target?: FlightRow; targets?: FlightRow[]; pigeons?: PigeonRow[]; children?: FlightRow[]; message?: MessageRow; flightsInsert?: (c: FakeCall) => FakeResult; swaps?: unknown[] } = {},
+) {
   const target = opts.target ?? targetRow();
+  const targets = opts.targets ?? [target];
   const fake = fakeClient((call) => {
     if (call.table === 'messages' && call.op === 'select') return { data: opts.message ?? original, error: null };
     if (call.table === 'messages' && call.op === 'insert') return { data: call.payload, error: null };
     if (call.table === 'flight_swaps') return { data: opts.swaps ?? [], error: null };
     if (call.table === 'users') return { data: me, error: null };
-    if (call.table === 'pigeons') return { data: [pigeon('p-free')], error: null };
+    if (call.table === 'pigeons') return { data: opts.pigeons ?? [pigeon('p-free')], error: null };
     if (call.table === 'flights' && call.op === 'insert') {
       if (opts.flightsInsert) return opts.flightsInsert(call);
       return { data: (call.payload as FlightInsert[]).map(asDb), error: null };
     }
-    if (call.table === 'flights' && filterValue(call, 'id', 'in')) return { data: [target], error: null };
+    if (call.table === 'flights' && filterValue(call, 'id', 'in')) return { data: targets, error: null };
     if (call.table === 'flights' && filterValue(call, 'parent_flight_id', 'in')) return { data: opts.children ?? [], error: null };
     if (call.table === 'flights') return { data: [], error: null };
     return { data: null, error: null };
@@ -184,6 +192,7 @@ afterEach(() => {
   setClientForTests(undefined);
   planInterceptMock.mockReset();
   canInterceptMock.mockReset();
+  planForcedInterceptMock.mockReset();
   jetLagMock.mockClear();
   vi.restoreAllMocks();
 });
@@ -303,5 +312,76 @@ describe('unsendMessage', () => {
     const err = await unsendMessage(input).catch((e) => e);
     expect(err.code).toBe('forbidden');
     expect(err.cause).toMatchObject({ systemMessageId: expect.any(String) });
+  });
+});
+
+describe('unsendMessage with "the next unsend always catches" (demo)', () => {
+  const insertedRows = (calls: FakeCall[]) => calls.find((c) => c.table === 'flights' && c.op === 'insert')!.payload as FlightInsert[];
+  const forcedChaser = (i: Omit<PlanInterceptInput, 'id'>) => ({ ...chaserOf({ ...i, id: 'forced-chaser' }), caughtAt: i.departsAt + 20 * 60_000 });
+
+  beforeEach(() => vi.stubGlobal('localStorage', fakeStorage()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('hunts the chaser of the first target only, inserts it and clears the key', async () => {
+    const second = targetRow({ id: 'f-target-2', pigeon_id: 'p-busy-2' });
+    const { calls, plan } = setup({ targets: [targetRow(), second], pigeons: [pigeon('p-free'), pigeon('p-free-2')] });
+    planForcedInterceptMock.mockImplementation(async (i) => ({ flight: forcedChaser(i), tries: 4, ms: 1, early: true }));
+    writeForceCatch(true);
+    await unsendMessage({
+      messageId: 'm1',
+      targets: [
+        { deliveryFlightId: 'f-target', pigeonId: 'p-free' },
+        { deliveryFlightId: 'f-target-2', pigeonId: 'p-free-2' },
+      ],
+    });
+    expect(planForcedInterceptMock).toHaveBeenCalledTimes(1);
+    expect(planForcedInterceptMock.mock.calls[0][0]).toMatchObject({ target: { id: 'f-target' }, pigeon: { id: 'p-free' } });
+    // The second target is planned the normal way.
+    expect(plan).toHaveBeenCalledTimes(1);
+    expect(plan.mock.calls[0][0].target.id).toBe('f-target-2');
+    const rows = insertedRows(calls);
+    expect(rows.find((r) => r.parent_flight_id === 'f-target')).toMatchObject({ id: 'forced-chaser', kind: 'intercept' });
+    expect(readForceCatch()).toBe(false);
+    expect(localStorage.getItem(FORCE_CATCH_KEY)).toBeNull();
+    expect(readForceRecord(FORCE_CATCH_LAST_KEY)).toMatchObject({ event: 'catch', ok: true, reason: 'done', tries: 4 });
+  });
+
+  it('does nothing when it is off', async () => {
+    const { plan } = setup();
+    await unsendMessage(input);
+    expect(planForcedInterceptMock).not.toHaveBeenCalled();
+    expect(plan).toHaveBeenCalledTimes(1);
+  });
+
+  it('plans the normal way and stays armed when no chaser can catch', async () => {
+    const { plan } = setup();
+    planForcedInterceptMock.mockImplementation(async () => null);
+    writeForceCatch(true);
+    await unsendMessage(input);
+    expect(plan).toHaveBeenCalledTimes(1);
+    expect(readForceCatch()).toBe(true);
+    expect(readForceRecord(FORCE_CATCH_LAST_KEY)).toMatchObject({ ok: false, reason: 'not_found' });
+  });
+
+  it('stays armed when the insert fails', async () => {
+    setup({ flightsInsert: () => ({ data: null, error: pgError('42501', 'rls') }) });
+    planForcedInterceptMock.mockImplementation(async (i) => ({ flight: forcedChaser(i), tries: 1, ms: 0, early: true }));
+    writeForceCatch(true);
+    await expect(unsendMessage(input)).rejects.toBeInstanceOf(ContractError);
+    expect(readForceCatch()).toBe(true);
+    expect(readForceRecord(FORCE_CATCH_LAST_KEY)).toMatchObject({ ok: false, reason: 'insert_failed' });
+  });
+
+  it('a real hunt (fixture weather) stores a chaser that catches', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    // The target left 30 minutes ago (25 km out), so a catch needs a race.
+    const { calls } = setup({ target: targetRow({}, Math.round(now()) - HOUR / 2) });
+    planForcedInterceptMock.mockImplementation(async (...args) => (await vi.importActual<typeof import('../plan')>('../plan')).planForcedInterceptImpl(...args));
+    writeForceCatch(true);
+    await unsendMessage(input);
+    const row = insertedRows(calls)[0];
+    expect(row.caught_at).not.toBeNull();
+    expect(Number(row.caught_at) - Number(row.departs_at)).toBeGreaterThanOrEqual(10 * 60_000);
+    expect(readForceCatch()).toBe(false);
   });
 });

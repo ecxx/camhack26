@@ -87,7 +87,11 @@ export interface Eta {
   speedKmh: number;
 }
 
-/** Naive ETA: remaining km / current ground speed. A stalled flight uses the last flying speed. Null when ended or unknown. */
+/**
+ * Naive ETA: remaining km / current ground speed. A stalled flight uses the last flying speed. A flight
+ * that starts with a stall has no last flying speed: it uses the next flying speed (not a 747 hop). The
+ * ETA never adds the time of a stall or of a future event. Null when ended or unknown.
+ */
 export function computeEta(f: Flight, now: number, children: readonly Flight[] = []): Eta | null {
   const end = flightEndInfo(f, children);
   if (now >= end.atMs || now < f.departsAt) return null;
@@ -95,6 +99,10 @@ export function computeEta(f: Flight, now: number, children: readonly Flight[] =
   const remainingKm = Math.max(0, pathLengthKm(f.path) - km);
   let speed = 0;
   for (let i = segmentIndex; i >= 0 && speed <= 0; i--) speed = f.timeline[i]?.kmPerMs ?? 0;
+  for (let i = segmentIndex + 1; i < f.timeline.length && speed <= 0; i++) {
+    const s = f.timeline[i];
+    if (s.state === 'flying' && s.event !== 'plane') speed = s.kmPerMs;
+  }
   if (speed <= 0) return null;
   return { etaMs: now + remainingKm / speed, remainingKm, speedKmh: speed * 3_600_000 };
 }

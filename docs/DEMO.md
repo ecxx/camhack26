@@ -166,7 +166,7 @@ The director page (`/secrets/director`) has these controls. Use them in the brow
 |---|---|---|
 | "Force the next send" | `cw.forceEvent` | The options are "None", "Flew into Max", "Marriage" and "Hawk loss". The next send of this browser gets the event early in its first delivery. |
 | "Next unsend always catches" | `cw.forceCatch` | The next unsend picks a chaser that catches the target. |
-| "Bring all pigeons home" | – | A button. It moves the shared clock forward until all pigeons of the director loft are home and all of its eggs hatched. Then the speed is 1×. |
+| "Bring all pigeons home" | – | A button. It moves the shared clock forward until all pigeons of the flights that the director can read are home, and all eggs of the director loft hatched. Then the speed is 1×. The button shows the jump (for example "Jump +7 h 12 min"). |
 | Script card | – | A short version of §1.2. |
 
 "Force the next send":
@@ -222,7 +222,9 @@ Caution: close all app tabs of the demo accounts before you run the seed. An ope
 Do this procedure after each run, and before the first run of the day.
 1. In the director tab, press "Bring all pigeons home". Wait until the clock is at 1× again.
 2. On the screen of `adrian`, open `/loft`. Make sure that Nessie, Haggis and Haggis Jr. are at home.
-   - The button watches only the loft of `alice`. If a pigeon of `adrian` is not at home, set the clock to 3600× until it is at home. Then set the clock to 1×.
+   - The button watches all flights that `alice` can read. These include the flights of `adrian` to `alice` and their returns. It does not see a flight of `adrian` to another user.
+   - If a pigeon of `adrian` is not at home, set the clock to 3600× until it is at home. Then set the clock to 1×.
+   - Keep a player tab of `alice` and of `adrian` open. The sweepers of these tabs make the returns, and they lay and hatch the eggs.
 3. Feed the hungry pigeons in the loft of `alice`. Each feed costs 2 seeds.
 4. Feed the hungry pigeons in the loft of `adrian`.
    - Hunger starts 12 virtual hours after a feed, so each run and each jump makes the pigeons hungry. A hungry pigeon flies up to 25% slower.

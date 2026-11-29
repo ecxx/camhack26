@@ -35,6 +35,7 @@ Do not change these to STE:
 - `docs/BACKLOG.md`: ideas that are not in the scope.
 - `docs/INTERFACE.md`: the contract between U1 and U2 (`src/api/contract.ts` is the code version). Change both together.
 - `docs/HANDOFF-U1.md` and `docs/HANDOFF-U2.md`: the state of `main` and the next work of each developer.
+- `docs/HANDOFF-DEMO.md`: the state of the branch `u1/demo-forced-events` (the director controls for a live demo) and its next work.
 - `docs/HANDOFF-TESTS.md`: how to test the app in a headless browser (with WebGL) against the live database.
 - `docs/DEMO.md`: the live demo: the script, the forced events, the preparation checklist and the accounts.
 - `docs/detail/FEATURES.md`: the full feature set, with each event, personality and upgrade and their numbers.
