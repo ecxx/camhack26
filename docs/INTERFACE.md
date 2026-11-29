@@ -345,7 +345,7 @@ Serves TECH.md section 8.9.
 - For a received delivery, the message is `carriedMessageId(rec, swap, otherRec)`. If the swap is before the landing, the recipient reads the message of the other flight.
 - `body` is the carried message, damaged by the rain of my own flight (`rec.flight`).
 - `ViewerMessage.swap` is `{ at, own }` when the carried message is not the message of my flight. Otherwise it is absent or `null`. `own` is `true` when I sent the carried message.
-- The UI shows the label *"🔀 This pigeon seems to have swapped scrolls with another pigeon"*. If `own` is `true`, it also shows `swapCard()`.
+- The UI shows the label *"This pigeon seems to have swapped scrolls with another pigeon"*, with the `swap` icon. If `own` is `true`, it also shows `swapCard()`.
 - `near_label` is not in `ViewerMessage`. The recipient must not learn the route of the pigeon of another user.
 - The receipts of the sender do not change.
 - In a 1:1 crossing, the carried message can be a message that I sent. The list holds it two times: one sent message and one received scroll. The two items have the same `message.id`. Use `direction` and `flight` to make a key.

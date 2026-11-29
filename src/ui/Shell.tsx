@@ -52,7 +52,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               {t.body && <p className="text-sm text-ink-soft">{t.body}</p>}
             </div>
             <button className="ml-auto text-ink-soft hover:text-ink" aria-label="Dismiss" onClick={() => setToasts((all) => all.filter((x) => x.id !== t.id))}>
-              ✕
+              <Icon name="close" size={18} stroke={2.4} />
             </button>
           </div>
         ))}

@@ -10,7 +10,7 @@
       "startMin": 42.7,
       "durationMin": 88.6,
       "startKm": 60,
-      "label": "🥐 Distracted by a Greggs over Peterborough"
+      "label": "Distracted by a Greggs over Peterborough"
     },
     "targetFlightMin": 789,
     "launchWindowMin": [
@@ -58,7 +58,7 @@
       "durationMin": 73.6,
       "startKm": 210,
       "routeFraction": 0.42,
-      "label": "🥐 Distracted by a Greggs over Liverpool"
+      "label": "Distracted by a Greggs over Liverpool"
     },
     "nowIntoFlightMin": 273,
     "flightMin": 726
@@ -71,7 +71,7 @@
     "lostAtMin": 223.1,
     "lostAtKm": 86.1,
     "routeFraction": 0.42,
-    "label": "🦅 Lost to a hawk. Last seen over Oxford"
+    "label": "Lost to a hawk. Last seen over Oxford"
   },
   "swap": {
     "route": "bri<->edi",

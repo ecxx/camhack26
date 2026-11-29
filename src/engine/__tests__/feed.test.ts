@@ -47,7 +47,7 @@ describe('feedWithOutcome', () => {
     const before = feedWithOutcome(f, f.arrivesAt - 1);
     expect(before.some((e) => e.event === 'delivered')).toBe(false);
     const after = feedWithOutcome(f, f.arrivesAt);
-    expect(after[after.length - 1]).toMatchObject({ event: 'delivered', label: '\u{1F4EC} Delivered' });
+    expect(after[after.length - 1]).toMatchObject({ event: 'delivered', label: 'Delivered' });
   });
 
   it('never shows an entry from the future', () => {
@@ -73,7 +73,7 @@ describe('feedWithOutcome', () => {
     const feed = feedWithOutcome(target, target.arrivesAt + 1000, [chaser], towns);
     const last = feed[feed.length - 1];
     expect(last).toMatchObject({ event: 'intercepted', atMs: chaser.caughtAt });
-    expect(last.label).toMatch(/^\u{1F575}️ Intercepted near /u);
+    expect(last.label).toMatch(/^Intercepted near /u);
     for (const e of feed) expect(e.atMs).toBeLessThanOrEqual(chaser.caughtAt as number);
     // not yet caught: no outcome entry
     expect(feedWithOutcome(target, (chaser.caughtAt as number) - 1, [chaser]).some((e) => e.event === 'intercepted')).toBe(false);
@@ -83,7 +83,7 @@ describe('feedWithOutcome', () => {
     const { chaser } = caughtPair();
     const feed = feedWithOutcome(chaser, chaser.arrivesAt + 1000, [], towns);
     expect(feed[feed.length - 1]).toMatchObject({ event: 'caught', atMs: chaser.caughtAt });
-    expect(feed[feed.length - 1].label).toMatch(/^\u{1F3AF} Caught the target near /u);
+    expect(feed[feed.length - 1].label).toMatch(/^Caught the target near /u);
     const escaped: Flight = { ...chaser, caughtAt: null, catchKm: null };
     const f2 = feedWithOutcome(escaped, escaped.arrivesAt, []);
     expect(f2[f2.length - 1].event).toBe('delivered');

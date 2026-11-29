@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useSession, type ViewerMessage } from '../../api/contract';
 import { useState } from 'react';
-import { inFlightLine, lostCard, marriedCard, stampCopy, swapCard } from '../../copy/templates';
+import { inFlightLine, lostCard, marriedCard, swapCard } from '../../copy/templates';
 import Icon from '../../ui/Icon';
 import Pigeon from '../../ui/Pigeon';
 import { Avatar, Meter, cx } from '../../ui/kit';
@@ -36,15 +36,15 @@ function SentStamp({ sentAt, tz, nowMs }: { sentAt: number; tz: string; nowMs: n
       onClick={() => setLocal((v) => !v)}
       aria-label={view.label}
       title={view.label}
-      className="cursor-pointer font-semibold"
+      className="inline-flex cursor-pointer items-center gap-1 font-semibold"
     >
-      sent {view.text} {stampCopy.marker}
+      sent {view.text} <Icon name="clock" size={12} stroke={2.4} />
     </button>
   );
 }
 
 /** Product copy of the swap label (TECH 8.9). The place of the swap is never shown to the recipient. */
-const SWAP_LABEL = '🔀 This pigeon seems to have swapped scrolls with another pigeon';
+const SWAP_LABEL = 'This pigeon seems to have swapped scrolls with another pigeon';
 
 /** Draws block runs (rain damage) as smudged ink. */
 function Body({ text, smudged }: { text: string; smudged: boolean }) {
@@ -133,7 +133,7 @@ export default function MessageBubble({ item, senderName, names, isGroup, nowMs,
           </p>
           {item.swap && (
             <p className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-sky-deep">
-              {SWAP_LABEL}
+              <Icon name="swap" size={13} stroke={2.4} /> {SWAP_LABEL}
             </p>
           )}
           {soggy.length > 0 && (

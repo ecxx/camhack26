@@ -410,10 +410,10 @@ export function estimateEta(input: EtaInput): EtaEstimate {
 }
 
 export function weightLabel(chars: number): string {
-  if (chars <= 40) return '🪶 light';
-  if (chars <= 120) return '✉️ normal';
-  if (chars <= 200) return '🎒 weighty';
-  return '📦 heavy';
+  if (chars <= 40) return 'light';
+  if (chars <= 120) return 'normal';
+  if (chars <= 200) return 'weighty';
+  return 'heavy';
 }
 
 /** "2h 05m", "45m", "3d 4h". */
